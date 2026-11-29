@@ -20,6 +20,14 @@
 | C4 | Tap "I got it" | New (approved Project 3 addition) |
 | C5 | Send a problem note | New (approved Project 3 addition) |
 
+## Clarifications
+
+### Session 2026-11-29
+
+- Q: Should the tracking page show when the order reached its current status, for example "Ready since 11:25" or "Cancelled at 11:40"? → A: Yes, the time of the current status only: "Preparing since {time}", "Ready since {time}", "Collected at {time}", "Cancelled at {time}". Received shows just the time placed. No full timeline and no staff names.
+- Q: When Helen comes back to a tracking page that sat in the background (for example after her phone locked), what should the page show before its first new check returns? → A: It checks right away; if the last successful check is more than 5 seconds old, it shows "Updates unavailable. Last checked {time}" until a new check works.
+- Q: While the "Updates unavailable" warning is showing, should the "I got it" button and the note's Send control still work? → A: Yes, both keep working. If one cannot reach the restaurant, the page shows "Not sent. Try again." and keeps the button or the typed text.
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Open the order from its tracking link (Story C1, Priority: P1)
@@ -56,6 +64,7 @@ Helen leaves the page open while she gathers her things. When Luis marks the ord
 3. **Given** the page is open, **When** a check fails or takes more than 5 seconds, **Then** the page keeps the last status it had, marks it as possibly out of date, and shows "Updates unavailable. Last checked {time}".
 4. **Given** the warning is showing and Luis moved #12 to Ready during the gap, **When** the connection comes back, **Then** within 5 seconds the page shows Ready and clears the warning, and not before that check works.
 5. **Given** the warning is showing, **When** a check works but the next one fails again, **Then** the warning comes back with the new last checked time.
+6. **Given** Helen's phone locked with the page showing Preparing and "Last checked 11:20:04", **When** she unlocks it at 11:31, **Then** the page shows "Updates unavailable. Last checked 11:20:04" at once, checks right away, and shows the current status and clears the warning only when that check works.
 
 ---
 
@@ -69,11 +78,11 @@ Every status tells Helen what it means. Received and Preparing say the restauran
 
 **Acceptance Scenarios**:
 
-1. **Given** #12 is Received, **When** Helen looks at the page, **Then** she sees Received and "The restaurant has your order and will start it soon", and no pickup instructions.
-2. **Given** #12 is Preparing, **When** Helen looks at the page, **Then** she sees Preparing and "The kitchen is working on your meal", and no pickup instructions.
-3. **Given** #12 is Ready, **When** Helen looks at the page, **Then** she sees Ready, "Your order is ready for pickup", the order number #12 in large text, the restaurant's pickup instructions ("Collect at the Mesa Tica pickup counter. Show your order number and pay at collection.") and "Pay at pickup: ₡7,900".
-4. **Given** Luis cancelled #12 with the reason "We ran out of fish today", **When** Helen looks at the page, **Then** she sees Cancelled, "The restaurant cancelled your order", the reason "We ran out of fish today" and the restaurant's contact, and no pickup instructions.
-5. **Given** #12 is Collected, **When** Helen looks at the page, **Then** she sees Collected and "You picked up your order. Enjoy your meal", with the number, items and total still shown.
+1. **Given** #12 is Received, **When** Helen looks at the page, **Then** she sees Received, "Placed 11:02" with no other status time, and "The restaurant has your order and will start it soon", and no pickup instructions.
+2. **Given** #12 is Preparing, **When** Helen looks at the page, **Then** she sees Preparing, "Preparing since 11:10" and "The kitchen is working on your meal", and no pickup instructions.
+3. **Given** #12 is Ready, **When** Helen looks at the page, **Then** she sees Ready, "Ready since 11:25", "Your order is ready for pickup", the order number #12 in large text, the restaurant's pickup instructions ("Collect at the Mesa Tica pickup counter. Show your order number and pay at collection.") and "Pay at pickup: ₡7,900".
+4. **Given** Luis cancelled #12 with the reason "We ran out of fish today", **When** Helen looks at the page, **Then** she sees Cancelled, "Cancelled at 11:40", "The restaurant cancelled your order", the reason "We ran out of fish today" and the restaurant's contact, and no pickup instructions.
+5. **Given** #12 is Collected, **When** Helen looks at the page, **Then** she sees Collected, "Collected at 11:50" and "You picked up your order. Enjoy your meal", with the number, items and total still shown.
 6. **Given** #12 was collected or cancelled 3 days ago, **When** Helen opens the link, **Then** she still sees the order, its final status and, for a cancel, the reason and contact.
 7. **Given** any status, **When** Helen looks at the page, **Then** the status is written in words, not shown by color alone.
 
@@ -96,6 +105,7 @@ Helen picks up her bag at the counter. On the page, while the order is Ready, sh
 5. **Given** #12 is Ready, **When** Helen taps "I got it" twice quickly, or on two phones, **Then** one tap is saved, with the time of the first.
 6. **Given** #12 is Ready and the connection is down, **When** Helen taps "I got it", **Then** the page says "Not sent. Try again." and the button stays.
 7. **Given** #12 was cancelled while Helen's page still showed Ready, **When** she taps "I got it", **Then** nothing is saved and the page shows Cancelled with the reason.
+8. **Given** the "Updates unavailable" warning shows with #12 last seen as Ready, **When** Helen taps "I got it" and the tap reaches the restaurant, **Then** it is saved and the page shows the thanks message; the warning stays until a status check works.
 
 ---
 
@@ -128,11 +138,14 @@ Helen gets home and the iced tea is missing. On the tracking page she writes "On
 - **Status skips past what Helen saw**: if the order went from Preparing to Collected while the page was offline, the next check that works shows Collected. The page shows only the current status, not the steps in between.
 - **A cancel reason with unusual text**: the reason shows exactly as staff wrote it, as plain text, never as formatting or a link.
 - **A problem note with unusual text**: the note shows back as plain text, exactly as written.
+- **Page in the background**: the phone or browser may pause checks while the page is hidden. On return the page treats a last check older than 5 seconds as stale (FR-C2-09), so a paused page never shows an old status as current.
 - **Page left open for hours**: it keeps checking every 2 seconds and keeps showing the last checked time; a Collected or Cancelled order still shows its final status.
 - **Two tabs or two phones with the same link**: both show the same order and status; an "I got it" or a note from one shows on the other within 5 seconds.
 - **"I got it" after the order is Collected**: the button is gone; one sent anyway is refused and nothing is saved.
 - **A note sent just as staff cancel a Ready order**: the note is refused if the order is already Cancelled when it arrives, and the page shows Cancelled.
 - **A note sent while the order is Ready, then the order is Collected**: the note stays and keeps its handled state; the page shows it under Collected.
+- **A note sent while the order is Ready, then the order is Cancelled**: the note still shows with its sent or seen state; only the note field is gone.
+- **A tap or note sent while the page is stale, and the order already changed**: the restaurant checks the real status when it arrives; if the order is no longer Ready (or no longer open for notes), nothing is saved and the page shows the current status (FR-C4-05, FR-C5-03).
 - **Note being typed at midnight**: if the order was collected the day before by the time Send arrives, the note is refused, the typed text stays visible so it can be copied, and the page shows the restaurant contact.
 - **Ready order left uncollected past midnight**: the note window is tied to the day the order was marked Collected, not the day it was placed, so the field stays while the order is Ready.
 - **Link shared with someone else**: anyone with the link sees the order, as the baseline allows; the page shows nothing that says who the customer is, because none is stored.
@@ -155,10 +168,11 @@ Every requirement names its story. C4 and C5 are new stories from the approved P
 - **FR-C1-07**: The system shall not open any order from an order number, or from anything other than its full tracking token.
 - **FR-C1-08**: The system shall give the same answer for every token that does not match an order, so the answer does not reveal whether an order exists.
 - **FR-C1-09**: The system shall not show or send to the tracking page any staff name or any other staff detail.
-- **FR-C1-10**: The system shall not show or send to the tracking page anything beyond what this feature lists: the order number, lines, total, time placed, status, status explanation, cancellation reason, pickup instructions, restaurant contact, the "I got it" time and the customer's own notes with their sent and seen state.
+- **FR-C1-10**: The system shall not show or send to the tracking page anything beyond what this feature lists: the order number, lines, total, time placed, status, the time of the current status, status explanation, cancellation reason, pickup instructions, restaurant contact, the "I got it" time and the customer's own notes with their sent and seen state.
 - **FR-C1-11**: The system shall tell browsers not to keep a copy of the tracking page and not to pass the tracking link on to other sites.
 - **FR-C1-12**: The system shall not load anything on the tracking page from other sites, such as scripts, fonts, images or analytics.
 - **FR-C1-13**: The system shall not write tracking tokens to logs.
+- **FR-C1-15**: The system shall show the time the order reached its current status, in the same format as the time placed: "Preparing since {time}", "Ready since {time}", "Collected at {time}" or "Cancelled at {time}"; for a Received order it shall show only the time placed, and it shall not show earlier status times.
 - **FR-C1-14**: The system shall keep a tracking link working, with the order and its final status, after the order is Collected or Cancelled.
 
 #### C2. Follow the status automatically
@@ -170,6 +184,8 @@ Every requirement names its story. C4 and C5 are new stories from the approved P
 - **FR-C2-05**: The system shall, when a check fails, keep the last status on screen, mark it as possibly out of date, and show "Updates unavailable. Last checked {time}".
 - **FR-C2-06**: The system shall keep checking after a failed check, and when a check works, show the current order and status before it clears the warning.
 - **FR-C2-07**: The system shall clear the "Updates unavailable" warning only after a successful check.
+- **FR-C2-09**: The system shall, when the customer comes back to a tracking page that was in the background, check right away, and if the last successful check is more than 5 seconds old, show "Updates unavailable. Last checked {time}" until a check works.
+- **FR-C2-10**: The system shall keep the "I got it" control and the note's Send control working while the "Updates unavailable" warning shows, as long as the last known status allows them.
 - **FR-C2-08**: The system shall, when the first check after opening the link fails, show "Can't load your order right now. Trying again." and shall not show "This link is not valid" because of a failed check.
 
 #### C3. Know what to do when Ready or Cancelled
@@ -218,12 +234,12 @@ Every requirement names its story. C4 and C5 are new stories from the approved P
 | Can't load | "Can't load your order right now. Trying again." No order data. |
 | Link not valid | "This link is not valid" and a hint to check the link from the confirmation. No order data. |
 | Received | Number, time placed, lines, total, "Received", "The restaurant has your order and will start it soon", "Last checked {time}". |
-| Preparing | As Received, with "Preparing" and "The kitchen is working on your meal". |
-| Ready | "Ready", "Your order is ready for pickup", the number in large text, the pickup instructions, "Pay at pickup: {total}", "I got it", and the note field. |
+| Preparing | As Received, with "Preparing", "Preparing since {time}" and "The kitchen is working on your meal". |
+| Ready | "Ready", "Ready since {time}", "Your order is ready for pickup", the number in large text, the pickup instructions, "Pay at pickup: {total}", "I got it", and the note field. |
 | Ready, tapped | As Ready, with "Thanks. You said you got it at {time}. The restaurant will mark it collected." in place of the button. |
-| Collected | "Collected", "You picked up your order. Enjoy your meal", the order, and the note field. |
-| Cancelled | "Cancelled", "The restaurant cancelled your order", the reason, the restaurant contact, the order. No "I got it" and no note field. |
-| Stale | The last status kept and marked as possibly out of date, with "Updates unavailable. Last checked {time}". |
+| Collected | "Collected", "Collected at {time}", "You picked up your order. Enjoy your meal", the order, and the note field. |
+| Cancelled | "Cancelled", "Cancelled at {time}", "The restaurant cancelled your order", the reason, the restaurant contact, the order. No "I got it" and no note field; a note sent before the cancel still shows with its state. |
+| Stale | The last status kept and marked as possibly out of date, with "Updates unavailable. Last checked {time}". "I got it" and Send stay available if the last status allows them. Also shown at once when the page comes back from the background with a last check older than 5 seconds. |
 | Note form | "Problem with your order?", a field (1 to 200 characters, with a count) and Send. |
 | Note refused | The field kept, with what to fix ("Write what went wrong" or "Keep it under 200 characters"). |
 | Not sent | "Not sent. Try again.", the typed text or the button kept. |
@@ -246,6 +262,7 @@ This feature keeps everything one-pager C and the C1 to C3 diagrams promise. It 
 ### Key Entities
 
 - **Order**: from customer ordering. Number, tracking token, time placed, status, total, cancellation reason, and when the customer tapped "I got it".
+- **Status change**: from staff order management. Only the time of the latest change is sent to the tracking page, never the employee or earlier changes.
 - **Order line**: dish name and quantity saved when the order was accepted (price is not shown here).
 - **Problem note**: a customer's note on one order. Text, time sent, and whether it is handled. Who handled it is saved for staff but never sent to the tracking page.
 - **Restaurant**: setup data. Time zone, pickup instructions, contact.
