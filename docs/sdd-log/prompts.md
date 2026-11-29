@@ -322,3 +322,27 @@ What I changed after the default:
 |---|---|---|
 | `ef65659` | Class diagram: `Dish.containsNuts`, `Cart.isLocked()` and `Cart.unlock()` | The plan needed them and my diagram did not have them. Complexity Tracking is for rule breaks, not for gaps in a diagram. |
 | `6db5b92` | `@playwright/test` for the browser tests instead of the plain library under `node --test` | Its `toHaveScreenshot` compares the reference images with a tolerance, so I don't write my own image diff. |
+
+### 4.2 Staff order management
+
+Branch: `03-plan-staff`, a new Claude Code session.
+
+```text
+/speckit-plan Plan staff orders (specs/002-staff-orders) on top of the customer ordering plan in specs/001-customer-ordering: same stack, same project layout, same database and migrations, same tests. Add only what this feature needs:
+- Map StaffPage, StaffController and StaffStore from docs/project2/diagrams/03-class.mmd to modules, with the OrderStore methods this feature uses (listOrders, getOrder, saveStatus).
+- A status change checks the version the employee saw and writes the status and its history in one transaction, as in B3-update-status.mmd.
+- Passwords are stored with node:crypto scrypt. A sign-in lasts 8 hours in a cookie that is HttpOnly, SameSite=Strict, and Secure on Railway. Staff changes sent from another website are refused (FR-B1-21).
+- The board and the problems list update within 5 seconds.
+- Setup makes the staff accounts luis and elena, and a command takes an employee off the staff.
+```
+
+Context: the staff orders spec, the customer ordering plan it builds on, constitution 1.3.0, and `03-class.mmd`, `B1-view-queue.mmd`, `B2-inspect-order.mmd` and `B3-update-status.mmd`.
+
+Default output (`60e1aca`): `plan.md` with the class-to-module map, one transaction for a status change, the sign-in check in the router, a test plan by requirement and no Complexity Tracking entries; `research.md` with 15 decisions; `data-model.md` with one migration step; `contracts/staff-api.md` and `contracts/staff-commands.md`; `quickstart.md`. It marked with † every name the class diagram did not have.
+
+What I changed after the default:
+
+| Commit | Change | Why |
+|---|---|---|
+| `d2c6ab2` | Diagrams: `Employee`, `Session`, `RefusedSignIn` and the new methods in `03-class.mmd`; B1 to B3 show the server checking the sign-in before it calls `StaffController` | The plan needed these names. I kept the sign-in check in the router: one check covers every staff route, menu admin's too, so no route can forget it. |
+| `da9cc94` | Plan: the † marks are gone | The diagram now has every name the plan uses. |
