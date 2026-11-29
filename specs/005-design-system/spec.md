@@ -381,9 +381,6 @@ None. The baseline says nothing about the look of the pages, and this feature ch
 - **SC-006**: On every page, 0 files are loaded from other sites and 0 font files are downloaded.
 - **SC-007**: All 156 screenshots (78 states × 2 widths) exist and pass every item of the visual checklist before the feature is called done.
 - **SC-008**: In the screenshot review, each order status label, tag, the "Contains nuts" warning, each button kind and each message kind looks the same on every page it shows, in 100% of places.
-- **SC-009**: At least 9 of 10 test users, shown the tracking page on a phone in each status, say the status and whether to go to the counter within 5 seconds, without help.
-- **SC-010**: At least 9 of 10 test users on a phone find and open their cart within 10 seconds, without help.
-- **SC-011**: At least 8 of 10 test users, shown the menu and the tracking page, pick "warm" or "friendly" from a list of words to describe the look, and none says a page looks unfinished.
 
 ## Assumptions
 
@@ -395,7 +392,7 @@ None. The baseline says nothing about the look of the pages, and this feature ch
 - 390 × 700 px stands for a phone screen with the browser's own bars showing.
 - The staff board is read on a desktop at the counter, so the order number, status labels and dish lines on cards use the larger text sizes.
 - There are no dish photos, as menu admin leaves them out.
-- The screenshots are taken in a real browser. A browser tool used only in development needs a Complexity Tracking entry and Ian's approval under principle IV; without one, the screenshots are taken by hand. Either way they are reviewed by hand against the visual checklist.
-- The usability checks (SC-009 to SC-011) get a written test procedure with the pass mark before the code, as principle I requires.
+- The screenshots and the automated checks (SC-002 to SC-006) run in a real browser through Playwright, a development-only tool approved by Ian Hu Pacheco on 2026-11-29 under principle IV. It is never shipped with the app, so the app keeps zero runtime dependencies, and the plan lists it under Complexity Tracking. Ian reviews every screenshot against the visual checklist.
+- This feature has no usability tests with test users, because Ian works alone and has none. The look is checked by the screenshot review (FR-D6-07, SC-007, SC-008) and the automated checks.
 - All text stays in English, and every word on screen comes from the other specs; this feature adds only "May be out of date", "View cart", "Close", "Back to board" and the screen reader step texts.
 - FR-D6-07 is the screenshot part of the constitution's done gate; later page features add their new states to the Screen States table here.
