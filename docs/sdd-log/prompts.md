@@ -130,6 +130,36 @@ What I changed after the default (`0546bc9`):
 | Q2: a note can be sent until the end of the day the order was collected | It matches the staff board, which shows only today's Collected orders. |
 | After that window, the page shows the restaurant's contact in place of the note field (new FR-C5-11) | Without it, a problem found the next morning has no way to be reported from the page. |
 
+### 2.4 Menu admin
+
+Branch: `02-spec-menu-admin`. Output: `specs/004-menu-admin/spec.md`.
+
+```text
+/speckit-specify Menu admin for Mesa Tica. This is new in Project 3 and approved in the constitution. Staff manage the menu from a page on the staff side. What I want:
+- Only signed-in staff can open the menu admin page, with the same sign-in as the staff board.
+- Staff see every dish with its name, description, ingredients, price, tags, the "Contains nuts" warning, stock, sold-out mark and end date.
+- Staff can mark a dish sold out or back in stock.
+- Staff set by hand how many of a dish are left. At 0 the dish shows as sold out on its own.
+- Staff can set or remove an end date for a seasonal dish. After that date customers no longer see it.
+- Staff can change a dish's name, description, ingredients, price and tags, and add new dishes.
+- A change to a dish never changes orders already placed.
+- The customer menu shows a change the next time it loads.
+- Every change records who made it and when.
+- If two staff edit the same dish at the same time, only one change wins, and the other person sees what happened.
+Write every requirement as "The system shall" or "The system shall not".
+```
+
+Context: the constitution's approved additions, the customer ordering spec (stock, tags, "Contains nuts", end dates) and the staff spec (sign-in). Project 2 left menu maintenance out ("handled separately"), so every story here is new.
+
+Default output (`7ac06ef`): 50 requirements in five new stories, M1 to M5. It asked two questions. A first run of this prompt went into an old Claude session by mistake; I set it aside and kept this clean run as the default.
+
+What I changed after the default (`4e4e9d3`):
+
+| Change | Why |
+|---|---|
+| Q1: a typed stock count is refused if orders took some since the page loaded, with "2 were ordered since you opened this. 3 left now." | Otherwise an order can be counted twice or lost without anyone noticing. |
+| Q2: staff set or clear "Contains nuts"; a new dish needs a yes or no; removing it asks first | Allergic customers rely on that warning, so it must never be missing or removed by accident. |
+
 ## 3. Clarify
 
 ### 3.1 Customer ordering
