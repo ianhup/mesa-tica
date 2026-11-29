@@ -161,6 +161,36 @@ What I changed after the default (`4e4e9d3`):
 | Q1: a typed stock count is refused if orders took some since the page loaded, with "2 were ordered since you opened this. 3 left now." | Otherwise an order can be counted twice or lost without anyone noticing. |
 | Q2: staff set or clear "Contains nuts"; a new dish needs a yes or no; removing it asks first | Allergic customers rely on that warning, so it must never be missing or removed by accident. |
 
+### 2.5 Design
+
+Branch: `02-spec-design`. Output: `specs/005-design-system/spec.md`.
+
+```text
+/speckit-specify Design for Mesa Tica. This is its own feature in Project 3, from constitution principle V. It sets one look for every page: the menu (/), the tracking page (/track/{token}), the staff board (/staff) and menu admin (/staff/menu). What I want:
+- The look of a Costa Rican soda, warm and friendly: a cream background, deep green for the main buttons, terracotta for highlights.
+- One shared set of colors, text sizes and spacing that every page uses. System fonts only.
+- The same buttons, fields, cards, messages and status labels on every page. Each order status has its own label with text, never color alone.
+- Tags and the "Contains nuts" warning look the same wherever they show.
+- Each page is designed for desktop first (1280 px), then for a phone (390 px), with no sideways scrolling and no cut-off text.
+- On desktop the cart sits beside the menu. On a phone it is a bar at the bottom that opens the cart.
+- The tracking page shows the status big at the top, with the steps Received, Preparing, Ready and Collected.
+- Every screen state in the other specs is designed too: empty, loading, error, closed, stale, conflict, Ready and Cancelled.
+- Motion is small, and there is none when the device asks for reduced motion.
+- Every page passes the contrast rules and is checked in screenshots at both widths.
+Write every requirement as "The system shall" or "The system shall not".
+```
+
+Context: constitution principles II (contrast, keyboard, reduced motion) and V (a good look, desktop first), and the Screen States tables of the four other specs. The Project 2 baseline says nothing about the look, so every story here is new.
+
+Default output (`b633a13`): 79 requirements in six new stories, D1 to D6. One table lists all 78 screen states of the four pages, so the done gate is 156 screenshots. It proposed starting colors, all checked for contrast on the cream. It asked no questions.
+
+What I changed after the default (`dd689d7`):
+
+| Change | Why |
+|---|---|
+| I approved Playwright as a development-only tool for the screenshots and the automated checks; it never ships with the app | 156 screenshots and the checks for sideways scrolling and contrast need a real browser. By hand they would take a whole day. |
+| Removed SC-009 to SC-011, the checks with test users | I work alone and have no test users. The look is checked by my screenshot review and the automated checks. |
+
 ## 3. Clarify
 
 ### 3.1 Customer ordering
