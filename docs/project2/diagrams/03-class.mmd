@@ -34,6 +34,9 @@ classDiagram
         class TrackingController {
             <<controller>>
             +getTracking(token)
+            +confirmPickup(token)
+            +sendNote(token, text)
+            +canSendNote(order, now)
         }
     }
 
@@ -68,6 +71,8 @@ classDiagram
         +getOrder(number)
         +saveStatus(number, to, reason, employee, at)
         +findByToken(token)
+        +saveConfirmation(number, at)
+        +saveNote(number, text, at)
         +listProblems()
         +markHandled(noteId, employee, at)
     }

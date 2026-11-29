@@ -16,6 +16,27 @@ sequenceDiagram
     Note right of RS: Cancelled: Helen can<br/>make other arrangements.<br/>Received, Preparing:<br/>no instructions yet.
     alt Ready
         TP-->>Helen: Collection instructions, number
+        Helen->>TP: Tap "I got it"
+        TP->>TC: confirmPickup(token)
+        critical One transaction
+            TC->>OS: findByToken(token)
+            OS-->>TC: still Ready
+            TC->>OS: saveConfirmation(number, at)
+        end
+        TC-->>TP: time of the first tap
+        TP-->>Helen: Thanks, staff mark it collected
     else Cancelled
         TP-->>Helen: Staff reason, restaurant contact
+    end
+    opt Ready, or Collected today
+        Helen->>TP: Send a problem note
+        TP->>TC: sendNote(token, text)
+        critical One transaction
+            TC->>OS: findByToken(token)
+            OS-->>TC: status, no note yet
+            TC->>TC: canSendNote(order, now)
+            TC->>OS: saveNote(number, text, at)
+        end
+        TC-->>TP: the note, not seen yet
+        TP-->>Helen: Note and "Sent"
     end

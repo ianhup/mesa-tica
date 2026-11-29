@@ -50,7 +50,7 @@ How to read them:
 - **Shared database handlers.** `RestaurantStore`, `OrderStore` and `StaffStore`.
 - **Saved data.** `Dish`, `Order`, `OrderLine`, `StatusChange`, `ProblemNote`, `Employee`, `Session` and `RefusedSignIn`.
 
-Project 3 added fields for the approved additions in the constitution: `Dish` got `ingredients`, `tags`, `stock` and `endDate`, `Order` got `customerConfirmedAt` for the "I got it" tap, and `ProblemNote` is new. Their methods come from each feature's plan.
+Project 3 added fields for the approved additions in the constitution: `Dish` got `ingredients`, `tags`, `stock` and `endDate`, `Order` got `customerConfirmedAt` for the "I got it" tap, and `ProblemNote` is new. Their methods come from each feature's plan. The tracking plan (specs/003-order-tracking) added `TrackingController.confirmPickup(token)`, `sendNote(token, text)` and `canSendNote(order, now)`, and `OrderStore.saveConfirmation(number, at)` and `saveNote(number, text, at)`.
 
 Each class lists the methods the sequences call, plus the ones a feature plan added. C sits between A and B, so the shared `OrderStore` is in the middle and no lines cross.
 
@@ -180,7 +180,11 @@ Each class lists the methods the sequences call, plus the ones a feature plan ad
 
 **What it shows.** The tracking page asks for the status every 2 seconds and shows the last successful check time. When a check fails, it shows an "updates unavailable" warning. The warning clears only after the next successful check.
 
-**Not drawn.** A check that takes more than 5 seconds counts as failed.
+**Not drawn.**
+
+- A check that takes more than 5 seconds counts as failed.
+- The warning also shows when the last successful check is more than 5 seconds old, for example when Helen comes back to a page that was in the background. The page then checks right away.
+- A missing or unknown token answers 404 once, and the page stops checking.
 
 **Why it is valuable.** Helen can never mistake an old status for the current one.
 
@@ -190,15 +194,20 @@ Each class lists the methods the sequences call, plus the ones a feature plan ad
 
 **What it shows.** The tracking answer carries the status and the cancel reason from the order, plus the restaurant's collection instructions and contact.
 
-- **Ready.** The collection instructions and the order number.
+- **Ready.** The collection instructions and the order number. Helen can tap "I got it": in one transaction the server checks the order is still Ready and saves the time of the first tap.
 - **Cancelled.** The staff reason and the restaurant contact, so Helen can make other arrangements.
+- **Ready, or Collected today.** Helen can send one problem note. In one transaction the server reads the order, `canSendNote(order, now)` checks the status and the day, and `saveNote` saves it.
 
 **Not drawn.**
 
-- Received or Preparing: not ready yet, no collection instructions.
-- Collected: nothing left to do.
+- Received or Preparing: not ready yet, no collection instructions, no "I got it" and no note.
+- "I got it" never changes the status or the version. Only staff mark the order Collected. A second tap saves nothing and returns the first tap's time. A tap on an order that is no longer Ready is refused (422) with the current status.
+- The note is 1 to 200 characters, trimmed, and one per order. Sending the same text again returns the saved note. Different text, or an order that is Received, Preparing, Cancelled or Collected on an earlier day, is refused (422) with the current status. Nothing is saved.
+- `getTracking` also calls `canSendNote(order, now)` to decide whether the page shows the note field.
+- When staff mark the note handled, the next check says "The restaurant has seen your note", with no staff name.
+- Collected on an earlier day with no note: the page shows the restaurant contact in place of the note field.
 - Payment is at collection.
 
 **Why it is valuable.** It shows which data each status needs and where that data comes from.
 
-**Covers.** One-pager C, story C3.
+**Covers.** One-pager C, story C3, and the new stories C4 ("I got it") and C5 (problem note) from specs/003-order-tracking.
