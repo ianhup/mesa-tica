@@ -5,6 +5,7 @@ Twelve Mermaid diagrams: one context model, one architecture diagram, one class 
 How to read them:
 
 - Every box in a sequence diagram, except the person on the left, is a class in `03-class.mmd` with the same name. Every call (solid arrow) is a method of that class, written exactly as in `03-class.mmd`. A person's action is written in words.
+- The one exception is the **Server** box in B1 to B3: the router in `src/server.js`, which checks the staff session before it calls the controller. An arrow into it is an HTTP request, written as its route.
 - A `critical` box is one database transaction, `OrderStore.transaction(work)`: the steps inside happen together or not at all.
 - The pictures are kept small on purpose. Details that are not drawn are listed under **Not drawn** in each entry below. They are part of the design and are just as required as what is drawn.
 - The letters A, B and C mark the three modules. They match the three one-pagers in every diagram.
@@ -41,17 +42,17 @@ How to read them:
 
 ## 03-class: class diagram
 
-**What it shows.** The 15 classes the sequences use, grouped by module:
+**What it shows.** The 18 classes the sequences and the feature plans use, grouped by module:
 
 - **A ordering.** `MenuPage`, `Cart` and `OrderingController`.
 - **C tracking.** `TrackingPage` and `TrackingController`.
 - **B staff queue.** `StaffPage` and `StaffController`.
 - **Shared database handlers.** `RestaurantStore`, `OrderStore` and `StaffStore`.
-- **Saved data.** `Dish`, `Order`, `OrderLine`, `StatusChange` and `ProblemNote`.
+- **Saved data.** `Dish`, `Order`, `OrderLine`, `StatusChange`, `ProblemNote`, `Employee`, `Session` and `RefusedSignIn`.
 
 Project 3 added fields for the approved additions in the constitution: `Dish` got `ingredients`, `tags`, `stock` and `endDate`, `Order` got `customerConfirmedAt` for the "I got it" tap, and `ProblemNote` is new. Their methods come from each feature's plan.
 
-Each class lists only the methods the sequences call. C sits between A and B, so the shared `OrderStore` is in the middle and no lines cross.
+Each class lists the methods the sequences call, plus the ones a feature plan added. C sits between A and B, so the shared `OrderStore` is in the middle and no lines cross.
 
 **Not drawn.**
 
@@ -64,12 +65,9 @@ Each class lists only the methods the sequences call. C sits between A and B, so
   - `Order.version` goes up by 1 on every status change.
 - **Order lines.** `OrderLine` keeps the dish name and price from the moment of acceptance, so an accepted order never changes when the menu changes. `createOrder` writes the lines and computes the total from the current menu prices.
 - **Status changes.** `saveStatus` adds one `StatusChange` row with the employee and the time. On a cancel, it also sets `Order.cancellationReason`.
-- **Staff sessions.** Every `StaffController` method except `signIn` reads the session id from the HttpOnly cookie and calls `StaffStore.findSession(sessionId)` first. No valid session: 401 and no data.
+- **Staff sessions.** Before every staff route except sign-in and sign-out, the server reads the session id from the HttpOnly cookie and calls `StaffStore.findSession(sessionId)`. No valid session: 401, no data, and no controller call. Otherwise it passes the employee to the controller, so `changeStatus` and `markHandled` take `employee`. `signIn` takes the network address for the wrong sign-in limit.
 - **Transactions.** `OrderStore.transaction(work)` runs one SQLite transaction (`BEGIN IMMEDIATE` … `COMMIT`, `ROLLBACK` on error). A3 and B3 use it.
-- **Setup data.** Three more tables hold the data that setup supplies. They are not drawn as classes because no story changes them:
-  - The restaurant row: `name`, `timeZone`, `weeklyHours`, `collectionInstructions`, `contact`. `RestaurantStore.readRestaurant()` returns it. `readMenu()` returns the `Dish` rows.
-  - The staff accounts: `id`, `username`, `name`, `passwordHash`. `StaffStore.findEmployee(username)` returns one.
-  - The sessions: `id`, `employeeId`, `expiresAt`. `StaffStore.createSession(employeeId)` adds one, and `findSession` reads it.
+- **Setup data.** One more table holds the restaurant row that setup supplies: `name`, `timeZone`, `weeklyHours`, `collectionInstructions`, `contact`. It is not drawn as a class because no story changes it. `RestaurantStore.readRestaurant()` returns it, and `readMenu()` returns the `Dish` rows. The staff accounts that setup makes are drawn as `Employee`, because the remove command in specs/002-staff-orders changes them.
 - **One left-out arrow.** `TrackingController` also reads `RestaurantStore.readRestaurant()` (C3). That arrow is left out because it would cross `OrderingController → OrderStore`.
 
 **Why it is valuable.** It is the one list of names every sequence uses, so the code can have one class or function for each. Controllers and database handlers are classes too, as the assignment asks.

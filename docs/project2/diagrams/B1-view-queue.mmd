@@ -2,23 +2,28 @@
 sequenceDiagram
     actor Luis
     participant SP as StaffPage
+    participant SV as Server
     participant SC as StaffController
     participant OS as OrderStore
     participant SS as StaffStore
 
     Luis->>SP: Sign in
-    SP->>SC: signIn(username, password)
+    SP->>SV: POST /api/staff/sign-in
+    SV->>SC: signIn(username, password, address)
     SC->>SS: findEmployee(username)
-    SC->>SS: createSession(employeeId)
-    SC-->>SP: session cookie
+    SC->>SS: createSession(employeeId, at)
+    SC-->>SV: session id
+    SV-->>SP: session cookie
     loop Every 2 s
-        SP->>SC: listOrders(statusFilter)
+        SP->>SV: GET /api/staff/orders
         alt Answer arrives
-            SC->>SS: findSession(sessionId)
-            Note right of SS: Every staff call runs findSession<br/>first. No valid session: 401,<br/>no order data.
+            SV->>SS: findSession(sessionId)
+            Note right of SS: The server runs findSession<br/>before every staff call except<br/>sign-in and sign-out. No valid<br/>session: 401, no order data,<br/>no controller call.
+            SV->>SC: listOrders(statusFilter)
             SC->>OS: listOrders(statusFilter)
             OS-->>SC: orders, oldest first
-            SC-->>SP: orders
+            SC-->>SV: orders
+            SV-->>SP: orders
             SP-->>Luis: Queue, last refresh time
         else Offline
             SP-->>Luis: Last queue, stale-data warning

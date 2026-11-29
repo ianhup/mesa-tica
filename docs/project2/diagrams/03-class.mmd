@@ -43,11 +43,14 @@ classDiagram
         }
         class StaffController {
             <<controller>>
-            +signIn(username, password)
+            +signIn(username, password, address)
+            +signOut(sessionId)
             +listOrders(statusFilter)
             +getOrder(number)
-            +changeStatus(number, version, to, reason)
+            +changeStatus(number, version, to, reason, employee)
             +canChange(from, to, reason)
+            +listProblems()
+            +markHandled(noteId, employee)
         }
     }
 
@@ -63,14 +66,20 @@ classDiagram
         +createOrder(submissionId, items)
         +listOrders(statusFilter)
         +getOrder(number)
-        +saveStatus(number, to, reason, employee)
+        +saveStatus(number, to, reason, employee, at)
         +findByToken(token)
+        +listProblems()
+        +markHandled(noteId, employee, at)
     }
     class StaffStore {
         <<handler>>
         +findEmployee(username)
-        +createSession(employeeId)
+        +createSession(employeeId, at)
         +findSession(sessionId)
+        +endSession(sessionId)
+        +removeEmployee(username)
+        +recentRefusals(address)
+        +recordRefusal(address, at)
     }
 
     namespace SavedData {
@@ -119,6 +128,26 @@ classDiagram
             +DateTime sentAt
             +Boolean handled
             +String handledBy
+            +DateTime handledAt
+        }
+        class Employee {
+            <<entity>>
+            +String username
+            +String displayName
+            +String passwordHash
+            +Boolean onStaff
+        }
+        class Session {
+            <<entity>>
+            +String id
+            +String employeeId
+            +DateTime startedAt
+            +DateTime endsAt
+        }
+        class RefusedSignIn {
+            <<entity>>
+            +String address
+            +DateTime at
         }
     }
 
@@ -136,3 +165,6 @@ classDiagram
     Order "1" *-- "1..*" OrderLine
     Order "1" *-- "0..*" StatusChange
     Order "1" *-- "0..*" ProblemNote
+    StaffStore ..> Employee : saves
+    StaffStore ..> Session : saves
+    StaffStore ..> RefusedSignIn : saves
