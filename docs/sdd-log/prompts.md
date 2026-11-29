@@ -295,3 +295,30 @@ It asked five questions (`b6633a8`).
 | 3 | Is there one decoration that says "Costa Rican soda"? | B: a thin band like the painted oxcarts of Sarchí along the bottom of the header | It gives every page the soda feel, and it never sits behind text, so it can't break contrast. |
 | 4 | What data do the screenshots and checks use? | B: screenshots use the demo data and a fixed clock; the checks also run on the longest text | The machine checks long names and totals, and I still review only 156 screenshots. |
 | 5 | Does the phone cart open full screen or as a sheet? | A: full screen | It is the simplest to build and test, nothing behind it can be reached by mistake, and it matches the staff panels. |
+
+## 4. Plan
+
+### 4.1 Customer ordering
+
+Branch: `03-plan-ordering`, a new Claude Code session.
+
+```text
+/speckit-plan Plan customer ordering (specs/001-customer-ordering) as the first part of one web app that the other four features will build on. The tech choices are already made:
+- Node 24 with only its built-in parts: node:http for the server, node:sqlite for one SQLite file, node:crypto for the tracking tokens, node:test for the tests. No frameworks and no runtime dependencies.
+- Plain HTML, CSS and JavaScript pages with no build step. Every color, text size and spacing comes from the shared design values in specs/005-design-system.
+- One server process serves the pages and a small JSON API. It runs on Railway, with the SQLite file on a Railway disk.
+- The server clock decides open and closed in America/Costa_Rica. Tests and the demo server use a fake clock.
+- Tests first. Playwright and axe-core are the only development tools, both approved in the design spec; list them under Complexity Tracking.
+Map the classes in docs/project2/diagrams/03-class.mmd that this feature uses (MenuPage, Cart, OrderingController, RestaurantStore, OrderStore, Dish, Order, OrderLine) to modules, and make accepting an order one transaction (OrderStore.transaction).
+```
+
+Context: the customer ordering spec, the design spec for the shared design values, constitution 1.3.0, and `docs/project2/diagrams/03-class.mmd` and `A3-place-order.mmd`. I gave the stack myself, from my Project 2 choices.
+
+Default output (`3cfa19e`): `plan.md` with a class-to-module map, one transaction for accepting an order, a test plan by requirement and Complexity Tracking; `research.md` with 19 decisions; `data-model.md`; `contracts/ordering-api.md` and `contracts/cart-module.md`; `quickstart.md`. The Constitution Check passed before and after the design.
+
+What I changed after the default:
+
+| Commit | Change | Why |
+|---|---|---|
+| `ef65659` | Class diagram: `Dish.containsNuts`, `Cart.isLocked()` and `Cart.unlock()` | The plan needed them and my diagram did not have them. Complexity Tracking is for rule breaks, not for gaps in a diagram. |
+| `6db5b92` | `@playwright/test` for the browser tests instead of the plain library under `node --test` | Its `toHaveScreenshot` compares the reference images with a tolerance, so I don't write my own image diff. |
