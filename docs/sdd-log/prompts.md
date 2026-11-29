@@ -346,3 +346,27 @@ What I changed after the default:
 |---|---|---|
 | `d2c6ab2` | Diagrams: `Employee`, `Session`, `RefusedSignIn` and the new methods in `03-class.mmd`; B1 to B3 show the server checking the sign-in before it calls `StaffController` | The plan needed these names. I kept the sign-in check in the router: one check covers every staff route, menu admin's too, so no route can forget it. |
 | `da9cc94` | Plan: the † marks are gone | The diagram now has every name the plan uses. |
+
+### 4.3 Order tracking
+
+Branch: `03-plan-tracking`, a new Claude Code session.
+
+```text
+/speckit-plan Plan order tracking (specs/003-order-tracking) on top of the customer ordering and staff orders plans: same stack, layout, database, migrations and tests. Add only what this feature needs:
+- Map TrackingPage and TrackingController from docs/project2/diagrams/03-class.mmd to modules, with OrderStore.findByToken, as in C1-open-tracking-link.mmd, C2-follow-status.mmd and C3-ready-or-cancelled.mmd.
+- The page at /track/{token} finds the order only by its token. A wrong or broken token shows no order and gives away nothing about which orders exist.
+- The page checks the status every 2 seconds and says updates are unavailable when a check fails or the last one is more than 5 seconds old.
+- "I got it" and the problem note use the Order and ProblemNote tables the staff plan already made. This page never receives staff names.
+- Any class or method the plan adds goes into 03-class.mmd and the C diagrams in this same run. Render them with npx @mermaid-js/mermaid-cli@12.2.0, look at the pictures, and make sure no lines cross.
+```
+
+Context: the order tracking spec, the two plans it builds on, constitution 1.3.0, and `03-class.mmd`, `C1-open-tracking-link.mmd`, `C2-follow-status.mmd` and `C3-ready-or-cancelled.mmd`. The last line of the prompt is new: after two plans where I had to ask for the diagram changes afterwards, I put them in the prompt.
+
+Default output: `plan.md` with the class-to-module map, one transaction each for "I got it" and the note, the same 404 for every wrong token, a test plan by requirement and no Complexity Tracking entries; `research.md` with 13 decisions; `data-model.md` with no migration step; `contracts/tracking-api.md`; `quickstart.md` (`f02acfc`). In the same run it added the new methods to `03-class.mmd` and drew "I got it" and the note inside C3 (`16ddea7`).
+
+What I changed after the default:
+
+| Commit | Change | Why |
+|---|---|---|
+| `3cb8447` | "I got it" and the problem note moved out of C3 into new C4 and C5 diagrams; C3 is back as it was | C3 had grown to three stories in one tall picture. One diagram per story is how A1 to C3 work. That makes 14 diagrams, and I stop there. |
+| `60400e5` | The plan points to C4 and C5 | It still said C3 drew both flows. |
