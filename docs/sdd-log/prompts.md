@@ -277,3 +277,21 @@ Three fixes, then update the checklist:
 | The Feature Branch line says `02-spec-menu-admin` | Clarify set it to `004-menu-admin`, but every other spec names the branch it is on. |
 | Customer ordering gets the Q2 rule: FR-A3-10 widened, new FR-A3-27, the cart line keeps the name, warning and diet tags, A3 scenario 8 and SC-009 | The rule changes what customer ordering refuses, so its own spec and tests must say it. A later step fixed an earlier spec. |
 | FR-B1-21 in staff orders and FR-M1-10 in menu admin: a staff change sent from another website is refused, even with a valid sign-in | Otherwise a bad website could change prices or orders through a staff member who is signed in. The constitution does not cover it. |
+
+### 3.5 Design
+
+Branch: `02-spec-design`, same Claude Code session as the spec.
+
+```text
+/speckit-clarify Look for anything in the design spec that is still unclear and would change what the pages look like, what the screenshots check, or the tests we write.
+```
+
+It asked five questions (`b6633a8`).
+
+| # | Question | My answer | Why |
+|---|---|---|---|
+| 1 | Do approved screenshots become reference images that fail a later test run? | C (Spec Kit suggested A): only 8 key states at both widths, 16 images; the rest are reviewed only | I change the CSS a lot while I build. With 156 references, every small change would break dozens of tests, and the times on screen would break them on every run. |
+| 2 | What runs the automated contrast check? | B (Spec Kit suggested A): axe-core, a second development-only tool | It is the standard WCAG checker, and it also checks labels, headings and ARIA. A contrast script of my own would take hours and prove less. |
+| 3 | Is there one decoration that says "Costa Rican soda"? | B: a thin band like the painted oxcarts of Sarchí along the bottom of the header | It gives every page the soda feel, and it never sits behind text, so it can't break contrast. |
+| 4 | What data do the screenshots and checks use? | B: screenshots use the demo data and a fixed clock; the checks also run on the longest text | The machine checks long names and totals, and I still review only 156 screenshots. |
+| 5 | Does the phone cart open full screen or as a sheet? | A: full screen | It is the simplest to build and test, nothing behind it can be reached by mistake, and it matches the staff panels. |
