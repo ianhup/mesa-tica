@@ -13,7 +13,7 @@
 
 ## Requirement Completeness
 
-- [ ] No [NEEDS CLARIFICATION] markers remain
+- [x] No [NEEDS CLARIFICATION] markers remain
 - [x] Requirements are testable and unambiguous
 - [x] Success criteria are measurable
 - [x] Success criteria are technology-agnostic (no implementation details)
@@ -31,6 +31,8 @@
 
 ## Notes
 
-- Open (2026-11-29): Q1 (one note or several per order, FR-C5-05) and Q2 (how long after Collected a note can be sent, FR-C5-01).
+- All items pass (2026-11-29).
+- Q1 answered (option A): one problem note per order (FR-C5-05).
+- Q2 answered (option A): on a Collected order, a note can be sent until the end of the day it was collected, in restaurant time (FR-C5-01, FR-C5-03); after that the page shows the restaurant contact (FR-C5-11, new). Both are listed under Baseline Changes.
 - The 2-second check, the 5-second timeout, America/Costa_Rica and "no copy kept / link not passed on" (FR-C1-11) are named on purpose. They come from the baseline (C2 diagram, constitution III), not from a tech choice.
 - Every requirement starts with "The system shall" or "The system shall not" and names its story (C1 to C5, or AX for accessibility).

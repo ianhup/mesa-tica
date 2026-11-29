@@ -116,8 +116,8 @@ Helen gets home and the iced tea is missing. On the tracking page she writes "On
 5. **Given** the note field, **When** Helen sends it empty, only spaces, or longer than 200 characters, **Then** nothing is sent and the page says what to fix; the field shows how many characters are left.
 6. **Given** Helen pressed Send twice quickly, **When** the answers arrive, **Then** one note is saved.
 7. **Given** the connection is down, **When** Helen presses Send, **Then** the page says "Not sent. Try again.", and her typed text stays in the field.
-8. **Given** Helen already sent a note on #12, **When** she looks at the page again, **Then** [NEEDS CLARIFICATION: Q1, can she send another note on the same order?].
-9. **Given** #12 was collected some time ago, **When** Helen opens the link, **Then** [NEEDS CLARIFICATION: Q2, for how long after Collected can she still send a note?].
+8. **Given** Helen already sent a note on #12, **When** she looks at the page again, **Then** she sees her note and its state, and no note field; a second note sent anyway is refused and nothing is saved.
+9. **Given** #12 was marked Collected at 21:40 yesterday, **When** Helen opens the link today, **Then** there is no note field, and the page says "To report a problem, contact the restaurant: {contact}". At 23:59 yesterday the field was still there.
 
 ---
 
@@ -133,6 +133,8 @@ Helen gets home and the iced tea is missing. On the tracking page she writes "On
 - **"I got it" after the order is Collected**: the button is gone; one sent anyway is refused and nothing is saved.
 - **A note sent just as staff cancel a Ready order**: the note is refused if the order is already Cancelled when it arrives, and the page shows Cancelled.
 - **A note sent while the order is Ready, then the order is Collected**: the note stays and keeps its handled state; the page shows it under Collected.
+- **Note being typed at midnight**: if the order was collected the day before by the time Send arrives, the note is refused, the typed text stays visible so it can be copied, and the page shows the restaurant contact.
+- **Ready order left uncollected past midnight**: the note window is tied to the day the order was marked Collected, not the day it was placed, so the field stays while the order is Ready.
 - **Link shared with someone else**: anyone with the link sees the order, as the baseline allows; the page shows nothing that says who the customer is, because none is stored.
 - **Restaurant closed**: tracking works at any hour.
 
@@ -190,12 +192,13 @@ Every requirement names its story. C4 and C5 are new stories from the approved P
 
 #### C5. Send a problem note (new)
 
-- **FR-C5-01**: The system shall offer a problem note field only while the order is Ready or Collected [NEEDS CLARIFICATION: Q2, time limit after Collected].
+- **FR-C5-01**: The system shall offer a problem note field only while the order is Ready, or Collected until the end of the day it was marked Collected in restaurant time, and only if no note was sent on the order yet.
 - **FR-C5-02**: The system shall accept a note of 1 to 200 characters that is not only spaces, show how many characters are left, and refuse any other note, saving nothing.
-- **FR-C5-03**: The system shall refuse a note on an order that is Received, Preparing or Cancelled, save nothing, and show the current status.
+- **FR-C5-03**: The system shall refuse a note on an order that is Received, Preparing or Cancelled, or Collected on an earlier day in restaurant time, save nothing, and show the current status.
 - **FR-C5-04**: The system shall save a note once, even when Send is pressed again or the same note is resent after a lost answer.
-- **FR-C5-05**: The system shall allow [NEEDS CLARIFICATION: Q1, one note or several per order] per order.
-- **FR-C5-06**: The system shall show the customer each note they sent on the order, with the time sent and "Sent. The restaurant will look at it." until it is handled.
+- **FR-C5-05**: The system shall allow one problem note per order, and refuse a second one, saving nothing.
+- **FR-C5-11**: The system shall, once a Collected order's note window has ended and no note was sent, show "To report a problem, contact the restaurant: {contact}" in place of the note field.
+- **FR-C5-06**: The system shall show the customer the note they sent on the order, with the time sent and "Sent. The restaurant will look at it." until it is handled.
 - **FR-C5-07**: The system shall show "The restaurant has seen your note" within 5 seconds after staff mark the note handled.
 - **FR-C5-08**: The system shall not show the customer who handled a note, when it was handled, or any reply text.
 - **FR-C5-09**: The system shall, when a note cannot reach the restaurant, say "Not sent. Try again." and keep the typed text in the field.
@@ -226,6 +229,7 @@ Every requirement names its story. C4 and C5 are new stories from the approved P
 | Not sent | "Not sent. Try again.", the typed text or the button kept. |
 | Note sent | The note, the time sent and "Sent. The restaurant will look at it." |
 | Note seen | The note, the time sent and "The restaurant has seen your note". |
+| Note window closed | On a Collected order from an earlier day with no note: "To report a problem, contact the restaurant: {contact}". |
 
 All states are designed for desktop (1280 px) first and then phone (390 px), as the constitution requires.
 
@@ -237,6 +241,7 @@ This feature keeps everything one-pager C and the C1 to C3 diagrams promise. It 
 |---|---|---|
 | An "I got it" tap for the customer on a Ready order. It only confirms; staff still mark Collected. | Ian Hu Pacheco, 2026-11-28 (constitution, approved additions) | Staff see that the customer already has the order. |
 | Problem notes on Ready and Collected orders, with "The restaurant has seen your note" once handled. The C3 diagram says Collected has "nothing left to do"; now it has the note field. | Ian Hu Pacheco, 2026-11-28 (constitution, approved additions); the "seen" message from the staff spec clarify, 2026-11-29 | A customer can report a missing item without an account or a call. |
+| One note per order, and on a Collected order only until the end of the day it was collected (restaurant time). | Ian Hu Pacheco, 2026-11-29 (`/speckit-specify`, Q1 and Q2) | Matches "send one" in the constitution and the staff board's today-only Collected filter, so staff can still find the order. |
 
 ### Key Entities
 
