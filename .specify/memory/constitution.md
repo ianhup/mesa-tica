@@ -1,16 +1,18 @@
 <!--
 Sync Impact Report
-- Version change: 1.1.1 → 1.2.0 (MINOR: new guidance in the approved additions)
-- Changed: the "nuts" tag is now a "nut free" filter tag, and dishes with nuts get a "Contains
-  nuts" warning that is not a filter. Found in /speckit-clarify for customer ordering: with
-  the "every tag picked" rule, a "nuts" filter showed a nut-allergic customer only the dishes
-  they must avoid.
+- Version change: 1.2.0 → 1.3.0 (MINOR: the approved additions grow to match the specs)
+- Changed (Product Baseline and Requirements, approved additions):
+  - the menu admin page also lets staff change a dish's description, ingredients and tags, and
+    set or clear its "Contains nuts" warning (from specs/004-menu-admin);
+  - each accepted order lowers the stock count (from specs/001-customer-ordering, FR-A5-04).
+- Modified principles: none
 - Added sections: none
 - Removed sections: none
 - Templates: not modified.
 - Follow-up TODOs: none.
 
-Earlier: 1.1.0 → 1.1.1 every section in plainer words, same rules and numbers. 1.0.0 → 1.1.0
+Earlier: 1.1.1 → 1.2.0 the "nuts" tag became a "nut free" filter tag plus a "Contains nuts"
+warning that is not a filter. 1.1.0 → 1.1.1 every section in plainer words, same rules and numbers. 1.0.0 → 1.1.0
 shall wording, one owner, the screen reader pass once per page, and the approved Project 3
 additions. Template → 1.0.0, the first version from /speckit-constitution.
 -->
@@ -118,9 +120,11 @@ Why: people judge a restaurant on care, and the ordering page is the first thing
     dish shows only if it has every tag picked, plus a "Contains nuts" warning on every dish
     with nuts, which is not a filter;
   - 1 to 99 of each dish in a cart, and never more than are left in stock;
-  - a stock count for each dish, set by hand by staff; at 0 the dish shows as sold out;
+  - a stock count for each dish, set by hand by staff and lowered by each accepted order; at 0
+    the dish shows as sold out;
   - an end date for seasonal dishes; after that date customers no longer see the dish;
-  - a menu admin page for staff: sold out, stock, end date, a dish's name and price, and new
+  - a menu admin page for staff: sold out, stock, end date, a dish's name, description,
+    ingredients, price and tags, setting or clearing its "Contains nuts" warning, and new
     dishes;
   - the staff board in columns by status; the Collected, Cancelled and All filters show the
     newest first, and the active queue stays oldest first;
@@ -166,4 +170,4 @@ Why: people judge a restaurant on care, and the ordering page is the first thing
 - Every plan's Constitution Check and the done gate check these rules before a merge. If a
   check fails, the merge waits until it is fixed or I approve a change to this constitution.
 
-**Version**: 1.2.0 | **Ratified**: 2026-11-28 | **Last Amended**: 2026-11-29
+**Version**: 1.3.0 | **Ratified**: 2026-11-28 | **Last Amended**: 2026-11-29
