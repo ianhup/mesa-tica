@@ -232,3 +232,17 @@ It asked three questions and then said nothing else that mattered was still open
 | 2 | Is Place order refused when a dish in the cart got "Contains nuts" or a new name, like a price change? | B, plus removed diet tags: refused when the dish got "Contains nuts", a new name, or lost vegan, vegetarian, gluten free or nut free (not spicy) | A dish that loses its gluten free tag is the same safety problem for someone with celiac disease. |
 | 3 | Does every vegan dish also count as vegetarian? | A: picking vegan checks vegetarian too; clearing vegetarian on a vegan dish asks "Remove vegan as well?" | A customer who filters by vegetarian must see every vegan dish. |
 
+What I changed after clarify (`ab4b515`):
+
+```text
+Three fixes, then update the checklist:
+1. Set the Feature Branch line to 02-spec-menu-admin, like the other specs.
+2. Put the FR-M4-16 and FR-M4-17 rule into specs/001-customer-ordering/spec.md: widen FR-A3-10, add the name, warning and diet tags to its cart line, and add a scenario and a success check.
+3. In this spec and in specs/002-staff-orders/spec.md, add: "The system shall refuse a staff change sent from another website, even with a valid sign-in."
+```
+
+| Change | Why |
+|---|---|
+| The Feature Branch line says `02-spec-menu-admin` | Clarify set it to `004-menu-admin`, but every other spec names the branch it is on. |
+| Customer ordering gets the Q2 rule: FR-A3-10 widened, new FR-A3-27, the cart line keeps the name, warning and diet tags, A3 scenario 8 and SC-009 | The rule changes what customer ordering refuses, so its own spec and tests must say it. A later step fixed an earlier spec. |
+| FR-B1-21 in staff orders and FR-M1-10 in menu admin: a staff change sent from another website is refused, even with a valid sign-in | Otherwise a bad website could change prices or orders through a staff member who is signed in. The constitution does not cover it. |
