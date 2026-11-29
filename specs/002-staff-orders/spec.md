@@ -20,6 +20,16 @@
 | B4 | See customer pickups and problem notes | New (approved Project 3 addition) |
 | B5 | Take an employee off the staff | New (approved Project 3 addition) |
 
+## Clarifications
+
+### Session 2026-11-29
+
+- Q: When a staff member marks a problem note handled, should the customer see anything on their tracking page? → A: Yes. The tracking page shows "The restaurant has seen your note" once it is handled, with no staff name and no reply text.
+- Q: What should each order card on the board show, beyond the number and the time it was placed? → A: Each line's dish name and quantity (for example "2 × Iced tea"), plus the total. Prices stay in the opened order.
+- Q: Collected is final, so should Mark collected ask "Mark #12 collected?" before it saves, the way Cancel already asks for a reason? → A: Yes. A confirmation step ("Mark #12 collected?" with Confirm and Go back) comes before Collected is saved.
+- Q: Should the system limit wrong sign-in attempts, and if so, by what? → A: Yes, by network address. After 10 wrong attempts from one address within 15 minutes, attempts from that address are refused for 15 minutes with "Too many tries. Wait 15 minutes.", the same message whether the username exists or not. Usernames are never locked.
+- Q: When an active order was placed on an earlier day, how should its card show the time it was placed? → A: Time only for today's orders; the day and time for older ones ("Yesterday 20:55", "27 Nov 20:55").
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Sign in and view the order board (Story B1, Priority: P1)
@@ -34,9 +44,9 @@ It is the lunch rush. Luis signs in on the counter computer with the username an
 
 1. **Given** Luis's account was made at setup, **When** he signs in with the right username and password, **Then** he sees the board with the Received, Preparing and Ready columns and the time of the last update.
 2. **Given** a wrong password for `luis`, or the username `nobody`, **When** someone tries to sign in, **Then** both attempts show the same message, "Wrong username or password", and no order data.
-3. **Given** orders #12 (11:02), #13 (11:05) and #14 (11:09) are all Received, **When** Luis looks at the board, **Then** the Received column shows #12, #13, #14 in that order.
+3. **Given** orders #12 (11:02), #13 (11:05) and #14 (11:09) are all Received, **When** Luis looks at the board, **Then** the Received column shows #12, #13, #14 in that order, and the #12 card reads "1 × Chicken casado, 1 × Cheese empanada, 2 × Iced tea" with the total ₡7,900.
 4. **Given** Collected orders #12 (11:02) and #14 (11:09), **When** Luis picks the Collected filter, **Then** #14 shows before #12. The same newest-first order holds for the Cancelled and All filters.
-5. **Given** order #9 was collected yesterday and order #10 from yesterday is still Preparing, **When** Luis opens the board today, **Then** #10 shows in the Preparing column and under All, and #9 does not show under Collected or All.
+5. **Given** order #9 was collected yesterday and order #10 from yesterday is still Preparing, **When** Luis opens the board today, **Then** #10 shows in the Preparing column and under All with "Yesterday" before its time, and #9 does not show under Collected or All.
 6. **Given** Luis picked the Cancelled filter, **When** the board updates on its own, **Then** the Cancelled filter stays picked.
 7. **Given** the board is open, **When** a customer places order #15 or Elena moves #12 to Preparing, **Then** Luis sees it on his board within 5 seconds without doing anything, and the last update time changes.
 8. **Given** the board is open, **When** the server stops answering, **Then** the board keeps the last orders it had, shows "Updates stopped. Last update {time}", and clears the warning after the next update that works.
@@ -73,14 +83,15 @@ When the kitchen starts an order, Luis marks it Preparing. When it is packed, Re
 
 **Acceptance Scenarios**:
 
-1. **Given** #12 is Received, **When** Luis presses Start preparing, **Then** it is Preparing and the history records Luis and the time. **Then** Ready, **Then** Collected the same way.
-2. **Given** #12 is Received, **When** Luis tries to move it straight to Ready or Collected, **Then** nothing changes and he sees that the order must go to Preparing first.
-3. **Given** #12 is Preparing, **When** Luis cancels it with the reason "We ran out of fish today", **Then** it is Cancelled, the reason is saved for the customer's tracking page, and the history records Luis and the time.
-4. **Given** #12 is Ready, **When** Luis tries to cancel it with an empty reason or only spaces, **Then** nothing changes and he is asked for a reason.
-5. **Given** #12 is Collected or Cancelled, **When** Luis looks at it, **Then** no status control is offered, and a change sent anyway is refused with nothing saved.
-6. **Given** Luis and Elena both see #12 as Received, **When** Elena marks it Preparing and Luis then marks it Preparing from the same version, **Then** only Elena's change is saved, and Luis sees "Elena changed this order to Preparing at 11:10", the current status and history, and nothing is resent for him.
-7. **Given** the conflict in scenario 6, **When** Luis still wants #12 to move on, **Then** he can choose Mark ready on the current version, and that change is checked again before it is saved.
-8. **Given** Luis typed a cancel reason and Elena changed the order first, **When** Luis sees the conflict, **Then** his typed reason is kept so he can cancel again on purpose if the order is not yet Collected.
+1. **Given** #12 is Received, **When** Luis presses Start preparing, **Then** it is Preparing and the history records Luis and the time. **Then** Mark ready works the same way.
+2. **Given** #12 is Ready, **When** Luis presses Mark collected, **Then** he sees "Mark #12 collected?" with Confirm and Go back. **When** he presses Confirm, **Then** it is Collected and the history records Luis and the time. **When** he presses Go back instead, **Then** nothing is sent and #12 stays Ready.
+3. **Given** #12 is Received, **When** Luis tries to move it straight to Ready or Collected, **Then** nothing changes and he sees that the order must go to Preparing first.
+4. **Given** #12 is Preparing, **When** Luis cancels it with the reason "We ran out of fish today", **Then** it is Cancelled, the reason is saved for the customer's tracking page, and the history records Luis and the time.
+5. **Given** #12 is Ready, **When** Luis tries to cancel it with an empty reason or only spaces, **Then** nothing changes and he is asked for a reason.
+6. **Given** #12 is Collected or Cancelled, **When** Luis looks at it, **Then** no status control is offered, and a change sent anyway is refused with nothing saved.
+7. **Given** Luis and Elena both see #12 as Received, **When** Elena marks it Preparing and Luis then marks it Preparing from the same version, **Then** only Elena's change is saved, and Luis sees "Elena changed this order to Preparing at 11:10", the current status and history, and nothing is resent for him.
+8. **Given** the conflict in scenario 7, **When** Luis still wants #12 to move on, **Then** he can choose Mark ready on the current version, and that change is checked again before it is saved.
+9. **Given** Luis typed a cancel reason and Elena changed the order first, **When** Luis sees the conflict, **Then** his typed reason is kept so he can cancel again on purpose if the order is not yet Collected.
 
 ---
 
@@ -98,7 +109,7 @@ A customer taps "I got it" on the tracking page after picking up. Luis sees that
 2. **Given** the customer tapped "I got it" on #12, **When** Luis marks it Collected, **Then** it moves to Collected as usual.
 3. **Given** there are no unhandled notes, **When** a customer sends a problem note on #12, **Then** within 5 seconds the board shows a problems badge with "1".
 4. **Given** two unhandled notes, **When** Luis opens the problems list, **Then** he sees each note's order number, text and time sent, oldest first, with a link to open the order.
-5. **Given** an unhandled note, **When** Luis marks it handled, **Then** it records Luis and the time, it leaves the unhandled list, and the badge goes down by 1.
+5. **Given** an unhandled note, **When** Luis marks it handled, **Then** it records Luis and the time, it leaves the unhandled list, the badge goes down by 1, and the customer's tracking page shows "The restaurant has seen your note" with no staff name.
 6. **Given** Luis and Elena both mark the same note handled at the same moment, **When** both answers arrive, **Then** the note is handled once, by whoever was first, and the other person sees who handled it.
 7. **Given** no unhandled notes, **When** Luis looks at the board, **Then** no badge number shows and the problems list says "No open problems".
 
@@ -135,6 +146,7 @@ An employee leaves the restaurant. The owner runs a command on the server with t
 - **"I got it" on a Cancelled order**: the tracking page does not offer it; if one arrives anyway, staff do not see it as a pickup.
 - **A problem note on an order that is later cancelled or collected**: the note stays in the list until someone marks it handled.
 - **Updates come back after a gap**: the next update that works shows the current board, including every order placed during the gap, and clears the warning.
+- **Wrong sign-ins from the counter computer**: all staff in the restaurant may share one network address, so 10 wrong tries there block sign-in for everyone on it for 15 minutes. Staff who are already signed in keep working. Successful sign-ins do not count toward the 10.
 - **Two browser tabs signed in as Luis**: both work and both show the same board.
 
 ## Requirements *(mandatory)*
@@ -157,12 +169,14 @@ Every requirement names its story. B4 and B5 are new stories from the approved P
 - **FR-B1-10**: The system shall offer the filters Active (the default), Collected, Cancelled and All, and shall list orders newest first by time placed, then by order number, in the Collected, Cancelled and All filters.
 - **FR-B1-11**: The system shall show under the Collected and Cancelled filters only orders placed today in restaurant time, and under the All filter today's orders plus every Received, Preparing or Ready order from any day.
 - **FR-B1-18**: The system shall show every Received, Preparing and Ready order in the active columns, whatever day it was placed.
-- **FR-B1-12**: The system shall show on each order card its number, the time placed, its item count and its total.
+- **FR-B1-12**: The system shall show on each order card its number, the time placed, each line's dish name and quantity (for example "2 × Iced tea") and the total, and shall not show line prices on the card.
 - **FR-B1-13**: The system shall show new orders and status changes on an open board within 5 seconds, without staff action, and keep the picked filter.
 - **FR-B1-14**: The system shall show the time of the last successful update on the board.
 - **FR-B1-15**: The system shall, when an update fails or takes more than 5 seconds, keep the last board on screen and show "Updates stopped" with the time of the last successful update.
 - **FR-B1-16**: The system shall clear the "Updates stopped" warning only after the next successful update, and that update shall show the current board.
 - **FR-B1-17**: The system shall offer a Sign out control that ends the sign-in at once, so the next request from that browser gets no data and shows the sign-in screen.
+- **FR-B1-19**: The system shall, after 10 refused sign-ins from one network address within 15 minutes, refuse every sign-in from that address for the next 15 minutes, even with a correct password, and show "Too many tries. Wait 15 minutes." whether the username exists or not.
+- **FR-B1-20**: The system shall not lock a username because of wrong sign-ins.
 
 #### B2. Inspect an order
 
@@ -172,6 +186,7 @@ Every requirement names its story. B4 and B5 are new stories from the approved P
 - **FR-B2-04**: The system shall show for a cancelled order its cancellation reason, who cancelled it and when.
 - **FR-B2-05**: The system shall show status changes and new "I got it" taps on an opened order within 5 seconds, without staff action.
 - **FR-B2-06**: The system shall show every time to staff in restaurant time (America/Costa_Rica).
+- **FR-B2-07**: The system shall show the time placed as the time alone ("20:55") for orders placed today in restaurant time, as "Yesterday 20:55" for yesterday, and as the date and time ("27 Nov 20:55") for earlier days, on cards and on the opened order.
 
 #### B3. Move an order through its statuses
 
@@ -187,6 +202,7 @@ Every requirement names its story. B4 and B5 are new stories from the approved P
 - **FR-B3-10**: The system shall not resend a refused change on its own, and shall not overwrite a newer change.
 - **FR-B3-11**: The system shall let the employee choose a move again after a conflict, as a new change on the current version, checked again against the allowed moves.
 - **FR-B3-12**: The system shall keep a typed cancellation reason on screen after a conflict until the employee sends it again or leaves the order.
+- **FR-B3-13**: The system shall ask "Mark #{number} collected?" with Confirm and Go back before it sends a move to Collected, and shall send nothing when the employee presses Go back.
 
 #### B4. Customer pickups and problem notes (new)
 
@@ -198,6 +214,7 @@ Every requirement names its story. B4 and B5 are new stories from the approved P
 - **FR-B4-06**: The system shall let staff mark a problem note handled, and record the employee and the time.
 - **FR-B4-07**: The system shall mark a problem note handled only once, and show the other employee who handled it and when if two mark it at the same time.
 - **FR-B4-08**: The system shall show new problem notes and the updated badge on an open staff page within 5 seconds, without staff action.
+- **FR-B4-09**: The system shall make a handled note show as "The restaurant has seen your note" on the customer's tracking page, and shall not send the customer the name of the employee who handled it or any reply text.
 
 #### B5. Take an employee off the staff (new)
 
@@ -219,10 +236,11 @@ Every requirement names its story. B4 and B5 are new stories from the approved P
 |---|---|
 | Sign in | Username and password fields and a Sign in control. |
 | Sign-in refused | "Wrong username or password", the username kept, the password cleared. |
+| Too many tries | "Too many tries. Wait 15 minutes." The Sign in control stays on, and every try in those 15 minutes is refused. |
 | Sign-in ended | The sign-in screen with "Your sign-in ended. Sign in again." |
 | Signed out | The sign-in screen with "You signed out." |
 | Loading | A loading message in place of the columns. |
-| Board | The Received, Preparing and Ready columns, the filters, "Last update {time}", the problems badge. |
+| Board | The Received, Preparing and Ready columns, the filters, "Last update {time}", the problems badge. Each card shows the number, time placed, each dish with its quantity, and the total. |
 | Empty column | "No orders {status}" inside the column. |
 | Empty filter | "No {filter} orders". |
 | Stale | The last board kept, with "Updates stopped. Last update {time}". |
@@ -230,6 +248,7 @@ Every requirement names its story. B4 and B5 are new stories from the approved P
 | Ready | The order with Mark collected and Cancel offered, and "Customer says picked up, {time}" when tapped. |
 | Collected | The order with its full history and no moves offered. |
 | Cancelled | The order with the reason, who cancelled and when, and no moves offered. |
+| Collect confirm | "Mark #{number} collected?" with Confirm and Go back. |
 | Cancel form | A reason field (1 to 200 characters, with a count), Confirm cancel and Keep order. |
 | Change refused | The order unchanged and why (for example "Move it to Preparing first" or "Enter a reason"). |
 | Conflict | "{Name} changed this order to {status} at {time}", the current order and history, the moves still allowed, and any typed reason kept. |
@@ -241,7 +260,7 @@ All states are designed for desktop (1280 px) first and then phone (390 px), as 
 
 ### Baseline Changes
 
-This feature keeps everything one-pager B and the B1 to B3 diagrams promise. These changes come from the Project 3 additions the constitution approved on 2026-11-28:
+This feature keeps everything one-pager B and the B1 to B3 diagrams promise. The first three changes come from the Project 3 additions the constitution approved on 2026-11-28; the rest I approved while writing and clarifying this spec:
 
 | Change | Approved | Reason |
 |---|---|---|
@@ -249,11 +268,13 @@ This feature keeps everything one-pager B and the B1 to B3 diagrams promise. The
 | The board is in columns by status. The active columns stay oldest first, but the Collected, Cancelled and All filters show the newest first instead of oldest first. | Ian Hu Pacheco, 2026-11-28 (constitution, approved additions) | Staff look up finished orders by how recent they are; the kitchen still works oldest first. |
 | A command takes an employee off the staff. | Ian Hu Pacheco, 2026-11-28 (constitution, approved additions) | Someone who leaves must lose access. |
 | The Collected and Cancelled filters show only today's orders (restaurant time); active orders show whatever day they were placed. | Ian Hu Pacheco, 2026-11-29 (`/speckit-specify`, Q1) | Short lists that match a shift, without hiding an order still in progress. |
+| Wrong sign-ins are limited to 10 per network address in 15 minutes; the baseline had no limit. | Ian Hu Pacheco, 2026-11-29 (`/speckit-clarify`) | The staff page is on the public internet, and a limit by address stops guessing without letting a stranger lock out a staff account. |
 | A Sign out control is added; the baseline had no account screen or sign-out. | Ian Hu Pacheco, 2026-11-29 (`/speckit-specify`, Q2) | On a shared counter computer, the next person must not act under the last person's name. |
 
 ### Key Entities
 
 - **Employee**: a staff account made at setup. Username, display name, password (saved only as a salted hash), and whether they are still on the staff.
+- **Refused sign-in**: one wrong attempt. Network address and time, kept long enough to count the last 15 minutes. No password is kept.
 - **Sign-in session**: one employee's sign-in. Which employee, when it started, when it ends (8 hours later).
 - **Order**: from customer ordering. Number, time placed, status, version, total, cancellation reason, and when the customer tapped "I got it".
 - **Order line**: dish name, price and quantity saved when the order was accepted.
@@ -272,14 +293,14 @@ This feature keeps everything one-pager B and the B1 to B3 diagrams promise. The
 - **SC-006**: Every saved status change and every handled note shows the employee and the time, in 100% of tests.
 - **SC-007**: A refused sign-in looks the same for a wrong password, an unknown username and a removed employee, in message and in time taken (no difference above the normal spread across 100 tries of each).
 - **SC-008**: When updates come back after a failure, the board shows the current orders and clears the warning within 5 seconds.
+- **SC-009**: In automated tests, the 11th wrong sign-in from one address within 15 minutes, and a correct one right after it, are refused with "Too many tries. Wait 15 minutes.", and a sign-in from another address still works.
 
 ## Assumptions
 
 - B4 and B5 are new story numbers for the approved Project 3 additions: B4 is "I got it" and problem notes on the staff side, B5 is taking an employee off the staff. One-pager B only has B1 to B3.
-- The customer's "I got it" tap and sending a problem note are built in the order tracking feature (one-pager C). This feature only shows them to staff and lets staff mark notes handled.
+- The customer's "I got it" tap and sending a problem note are built in the order tracking feature (one-pager C). This feature shows them to staff, lets staff mark notes handled, and gives the tracking page the handled mark (FR-B4-09); the tracking feature shows it.
 - Setup creates the two staff accounts from the Project 2 brief, `luis` (Luis) and `elena` (Elena), with the same permissions. Adding staff after setup is out of scope.
 - "Newest first" and "oldest first" use the time the order was placed, with the order number to break ties.
 - The removal command is run by whoever runs the server; there is no staff screen for it. A removed employee cannot be put back in this release.
-- There is no lockout after many wrong sign-ins in this release.
 - The menu admin page (stock, sold out, end dates, dish name and price) is a separate feature.
 - Staff can change statuses at any hour, including after closing.
