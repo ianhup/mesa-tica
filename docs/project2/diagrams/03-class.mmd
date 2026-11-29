@@ -123,8 +123,8 @@ classDiagram
     MenuPage ..> OrderingController : JSON
     StaffPage ..> StaffController : JSON
     TrackingPage ..> TrackingController : JSON
-    OrderingController --> RestaurantStore
     OrderingController --> OrderStore
+    OrderingController --> RestaurantStore
     StaffController --> OrderStore
     StaffController --> StaffStore
     TrackingController --> OrderStore
