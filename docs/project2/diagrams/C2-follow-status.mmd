@@ -13,7 +13,7 @@ sequenceDiagram
             OS-->>TC: the order
             TC-->>TP: current status
             TP-->>Helen: Status, last check time
-        else Fails, or no answer in 5 s
+        else Failed or late
             TP-->>Helen: Updates unavailable warning
         end
     end
