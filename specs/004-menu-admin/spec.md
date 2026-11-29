@@ -20,6 +20,13 @@
 | M4 | Edit a dish and add new dishes | New (approved Project 3 addition) |
 | M5 | See who changed a dish, and edit safely at the same time | New (approved Project 3 addition) |
 
+## Clarifications
+
+### Session 2026-11-29
+
+- Q: When an employee saves a stock count typed by hand, and orders took some of that dish after they loaded it, what happens? → A: The save is refused, nothing is saved, and the employee sees how many were ordered since and how many are left now ("2 were ordered since you opened this. 3 left now."), so they enter the count again.
+- Q: May staff set and clear the "Contains nuts" warning, and is it required when adding a dish? → A: Yes. Staff can set or clear it on any dish, Add dish requires an explicit Yes or No, and clearing it first asks "Remove Contains nuts from {dish}?" with Remove and Keep warning.
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Sign in and see the whole menu (Story M1, Priority: P1)
@@ -58,7 +65,8 @@ At 12:40 the kitchen runs out of fish. Luis marks the Fish casado sold out, and 
 5. **Given** the Fish casado has 0 left, **When** Luis sets the stock to 15 and it has no sold-out mark, **Then** it is on sale again with 15 left.
 6. **Given** the Iced tea is marked sold out, **When** Luis sets its stock to 20, **Then** the stock is saved, the dish stays marked sold out, and Luis sees "Still marked sold out. Press Back in stock to sell it."
 7. **Given** any dish, **When** Luis types `-1`, `1.5`, `abc`, `1000` or leaves the stock field empty, **Then** nothing is saved, the old stock stays, and he sees "Enter a whole number from 0 to 999".
-8. **Given** Luis opened the Beef empanada when it had 5 left and a customer then ordered 2, **When** Luis saves a stock of 10, **Then** [NEEDS CLARIFICATION: Q1 — what happens to a stock count typed by hand when orders took some of that dish after the employee loaded it?]
+8. **Given** Luis opened the Beef empanada when it had 5 left and a customer then ordered 2, **When** Luis saves a stock of 10, **Then** nothing is saved, Luis sees "2 were ordered since you opened this. 3 left now.", and the stock field shows 3 for him to enter the count again.
+9. **Given** the refusal in scenario 8, **When** Luis enters 10 again and saves, **Then** it is saved if no order or employee changed the stock in between.
 
 ---
 
@@ -96,8 +104,10 @@ The price of chicken goes up. Luis changes the Chicken casado from ₡4,500 to �
 4. **Given** Luis presses Add dish, **When** he enters "Gallo pinto", a description, the ingredients "rice, black beans, onion, cilantro", ₡2,500, the tags vegan and gluten free, and 20 left, and saves, **Then** the dish is listed on the admin page, it is on sale, and the next customer menu load shows it.
 5. **Given** a dish called "Chicken casado" exists, **When** Luis tries to add or rename a dish to "chicken casado " or "Chícken Casado", **Then** nothing is saved and he sees "A dish with this name already exists".
 6. **Given** the edit form, **When** Luis leaves the name, description or ingredients empty, enters a price of 0, a fraction or text, or picks both "nut free" and "Contains nuts", **Then** nothing is saved, everything he typed stays in the form, and each problem is named next to its field.
-7. **Given** a dish is being edited, **When** Luis sets or clears its "Contains nuts" warning, **Then** [NEEDS CLARIFICATION: Q2 — may staff set and clear the "Contains nuts" warning, and is it required when adding a dish?]
-8. **Given** Luis types `<b>Hot</b>` in a description, **When** a customer loads the menu, **Then** the description shows those characters as plain text.
+7. **Given** the Add dish form, **When** Luis saves without answering Yes or No for "Contains nuts", **Then** nothing is saved and he sees "Choose Yes or No for Contains nuts".
+8. **Given** the Gallo pinto has no warning, **When** Luis sets "Contains nuts" and saves, **Then** the next customer menu load shows "Contains nuts" on it.
+9. **Given** the Tres leches has the "Contains nuts" warning, **When** Luis clears it and saves, **Then** he sees "Remove Contains nuts from Tres leches?" with Remove and Keep warning. **When** he presses Remove, **Then** the warning is cleared. **When** he presses Keep warning instead, **Then** nothing is saved and the form keeps his other changes.
+10. **Given** Luis types `<b>Hot</b>` in a description, **When** a customer loads the menu, **Then** the description shows those characters as plain text.
 
 ---
 
@@ -165,7 +175,8 @@ Every requirement names its story. All of M1 to M5 are new stories from the appr
 - **FR-M2-05**: The system shall refuse a stock count that is negative, a fraction, text, empty or above 999, save nothing, and show "Enter a whole number from 0 to 999".
 - **FR-M2-06**: The system shall treat a dish with 0 left as sold out for customers without any staff action.
 - **FR-M2-07**: The system shall not clear a sold-out mark when staff set the stock above 0, and shall tell them "Still marked sold out. Press Back in stock to sell it."
-- **FR-M2-08**: The system shall, when a stock count is saved after orders took some of that dish since the employee loaded it, [NEEDS CLARIFICATION: Q1 — refuse it and show the new count, or save the typed count as the physical count?]
+- **FR-M2-08**: The system shall accept a stock count only when the stock left is still the count the employee loaded, and shall refuse it when an order or another employee changed the stock since.
+- **FR-M2-09**: The system shall, when it refuses a stock count because orders took some, save nothing and show how many were ordered since and how many are left now ("2 were ordered since you opened this. 3 left now.").
 
 #### M3. Seasonal end dates
 
@@ -186,7 +197,9 @@ Every requirement names its story. All of M1 to M5 are new stories from the appr
 - **FR-M4-07**: The system shall require a price in whole colones from 1 to 999,999, accept it with or without "₡" and thousands commas, and refuse 0, negatives, fractions and any other text.
 - **FR-M4-08**: The system shall let staff pick tags only from the set vegan, vegetarian, gluten free, spicy, nut free.
 - **FR-M4-09**: The system shall refuse a dish that has both the "nut free" tag and the "Contains nuts" warning, save nothing, and say why.
-- **FR-M4-10**: The system shall [NEEDS CLARIFICATION: Q2 — let staff set and clear the "Contains nuts" warning on any dish, and require a yes or no when adding one?]
+- **FR-M4-10**: The system shall let staff set and clear the "Contains nuts" warning on any dish.
+- **FR-M4-14**: The system shall require an explicit Yes or No for "Contains nuts" when a dish is added, and refuse the dish without one, saving nothing.
+- **FR-M4-15**: The system shall ask "Remove Contains nuts from {dish}?" with Remove and Keep warning before it saves a change that clears the warning, and shall save nothing when the employee presses Keep warning.
 - **FR-M4-11**: The system shall, when it refuses a save, keep everything the employee typed in the form and name each problem next to its field.
 - **FR-M4-12**: The system shall show text staff type (names, descriptions, ingredients) to customers and staff as plain text, never as page code.
 - **FR-M4-13**: The system shall not offer a way to delete a dish.
@@ -233,6 +246,8 @@ Every requirement names its story. All of M1 to M5 are new stories from the appr
 | Saving | Save off and "Saving…". |
 | Saved | "Saved" and the updated row. |
 | Refused | The form kept, with each problem next to its field (for example "Enter a whole number from 0 to 999", "A dish with this name already exists", "Pick today or a later date"). |
+| Stock changed by orders | "{n} were ordered since you opened this. {m} left now." with the stock field set to {m}. |
+| Remove nuts warning | "Remove Contains nuts from {dish}?" with Remove and Keep warning. |
 | Still marked sold out | "Still marked sold out. Press Back in stock to sell it." |
 | Conflict | "{Name} changed this dish at {time}: {what changed}", the current values, and the employee's typed values kept in the form. |
 | History | Each change with the field, old value → new value, employee and time, newest first, starting from "Added". |
@@ -262,6 +277,8 @@ None. This feature takes nothing away from one-pagers A, B or C. One-pager A lef
 - **SC-006**: In 100% of tests, every saved dish change appears in that dish's history with the old value, the new value, the employee and the time.
 - **SC-007**: A dish with 0 left shows as sold out on the next customer menu load in 100% of tests, with no other staff action.
 - **SC-008**: From the dish list, marking a dish sold out or back in stock (with stock above 0) takes one action and no form.
+- **SC-009**: In 100 tests where an order takes some of a dish while an employee is typing its stock count, the typed count is never saved over the order, and the employee sees the new count every time.
+- **SC-010**: In 100% of tests, the "Contains nuts" warning is never cleared without the Remove confirmation, and no dish is added without a Yes or No for it.
 
 ## Assumptions
 
@@ -270,7 +287,7 @@ None. This feature takes nothing away from one-pagers A, B or C. One-pager A lef
 - Sign-in, the 8-hour limit, the wrong sign-in limit, Sign out and removing an employee all come from staff orders (`specs/002-staff-orders`) and are not repeated here.
 - The admin page path `/staff/menu` is part of the staff side; the plan may move it.
 - Stock counts are whole portions from 0 to 999. There is no "unlimited" stock.
-- A stock change made by an order (customer ordering FR-A5-04) is not a staff change: it does not give the dish a new version and does not appear in the dish history.
+- A stock change made by an order (customer ordering FR-A5-04) is not a staff change: it does not give the dish a new version and does not appear in the dish history. It does refuse a stock count typed before it (FR-M2-08), but not a change to other fields.
 - To take a dish off the menu for good, staff set its end date to today. Deleting dishes is out of scope, so a dish name stays taken.
 - Menu sections or categories, dish photos and the order of dishes on the customer menu are out of scope.
 - Customers do not see menu changes live; the customer menu page only asks the server when it loads or when the customer acts, as in Project 2.

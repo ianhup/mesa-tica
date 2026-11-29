@@ -13,7 +13,7 @@
 
 ## Requirement Completeness
 
-- [ ] No [NEEDS CLARIFICATION] markers remain
+- [x] No [NEEDS CLARIFICATION] markers remain
 - [x] Requirements are testable and unambiguous
 - [x] Success criteria are measurable
 - [x] Success criteria are technology-agnostic (no implementation details)
@@ -31,6 +31,6 @@
 
 ## Notes
 
-- Open: Q1 (stock typed by hand after orders took some, FR-M2-08 and M2 scenario 8) and Q2 ("Contains nuts" editable, FR-M4-10 and M4 scenario 7).
+- Resolved 2026-11-29: Q1 → A (a stock count is refused when orders took some since it was loaded; FR-M2-08, FR-M2-09, SC-009). Q2 → B (staff set and clear "Contains nuts", Yes or No required on Add dish, clearing asks first; FR-M4-10, FR-M4-14, FR-M4-15, SC-010). See Clarifications in spec.md.
 - The page path `/staff/menu` is named the way the constitution names `/`, `/staff` and `/track/{token}`. It is a product page, not an implementation detail.
 - Items marked incomplete require spec updates before `/speckit-clarify` or `/speckit-plan`
