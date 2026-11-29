@@ -75,7 +75,7 @@ Rationale: a private link is the customer's only protection, so nothing may leak
   tests. Pages are plain HTML, CSS and JavaScript with no build step.
 - Runtime npm dependencies shall stay at zero. No frameworks, no ORMs, no CSS frameworks.
 - A dev-only tool may be added only when no built-in feature can do the job. It shall be
-  justified in the plan's Complexity Tracking table and approved by the project owners first.
+  justified in the plan's Complexity Tracking table and approved by Ian first.
 - No external services: no payment, email, SMS, push or hosted analytics. Freshness uses
   polling every 2 seconds, as the baseline sets.
 
@@ -102,7 +102,7 @@ Rationale: a restaurant is judged on care; the ordering page is the first thing 
   `diagrams/README.md` (including every **Not drawn** item), one-pagers A, B and C, and the
   design choices in `docs/project2/README.md`. Every promise there is a requirement.
 - **No silent drops.** A feature may add to the baseline. It shall not remove or weaken a
-  baseline promise unless the project owners approve it explicitly. Each approved change shall
+  baseline promise unless Ian approves it explicitly. Each approved change shall
   be listed in the spec under "Baseline changes" with the approval and the reason.
 - **Scope.** One restaurant, pickup only, guest ordering, payment at collection. Staff accounts
   come from setup; there is no sign-up.
@@ -131,8 +131,8 @@ Rationale: a restaurant is judged on care; the ordering page is the first thing 
 ## Governance
 
 - This constitution overrides any other practice, template or prompt in this repository.
-- Amendments are made only by the project owners, recorded in this file with a Sync Impact
-  Report, and committed on their own.
+- Only Ian Hu Pacheco can change this constitution. Each change is recorded in this file with a
+  Sync Impact Report and committed on its own.
 - Versioning follows semantic versioning: MAJOR for removing or redefining a principle, MINOR
   for adding a principle or section or materially expanding guidance, PATCH for wording fixes.
 - Compliance is checked in every plan's Constitution Check and at the done gate before merge.
