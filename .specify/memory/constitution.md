@@ -47,8 +47,8 @@ Rationale: tests written first are the only proof that each "shall" is actually 
   through an ARIA live region or by moving focus.
 - Text contrast shall be at least 4.5:1 (3:1 for large text and UI parts). Meaning shall not rely
   on color alone. Motion shall respect `prefers-reduced-motion`.
-- Each feature shall record a keyboard-only pass and a screen reader pass (VoiceOver at minimum)
-  for every page it touches, alongside the automated checks.
+- Each feature shall record a keyboard-only pass for every page it touches, alongside the
+  automated checks. The screen reader pass (VoiceOver) is done once per page before the hand-in.
 
 Rationale: customers and staff use phones, tablets and PCs in a hurry; nobody can be left out.
 
@@ -122,7 +122,8 @@ Rationale: a restaurant is judged on care; the ordering page is the first thing 
 4. **Implement.** Red, green, refactor, one requirement at a time.
 5. **Done gate.** A feature merges only when all of these hold:
    - every requirement ID maps to at least one passing test, and the full suite passes;
-   - keyboard and screen reader passes are recorded for each touched page;
+   - a keyboard pass is recorded for each touched page (the screen reader pass comes once per
+     page before the hand-in);
    - no form or API asks for customer personal data, and the tracking privacy rules hold;
    - runtime dependencies are still zero, and any new dev tool was approved;
    - desktop and mobile screenshots were reviewed;
