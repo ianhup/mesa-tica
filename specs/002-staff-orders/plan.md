@@ -57,17 +57,17 @@ There are no violations, and nothing goes in Complexity Tracking.
 
 ## Class to module map
 
-These are the names from `docs/project2/diagrams/03-class.mmd`. The methods marked † are the
-additions waiting for Ian's approval in [research R15](research.md#r15-class-diagram-additions-to-approve).
+These are the names from `docs/project2/diagrams/03-class.mmd`, which has this feature's
+additions since 2026-11-29 ([research R15](research.md#r15-class-diagram-additions)).
 
 | Class | Kind | Module | Methods built here |
 |---|---|---|---|
 | `StaffPage` | page | `public/staff.html` + `public/js/staff-page.js` | The DOM wiring for every staff action: sign in, sign out, filters, polling, open order, moves, the collect confirm, the cancel form, the problems list, mark handled. It is the only staff module that touches `document` and `fetch`. |
-| `StaffController` | controller | `src/staff/staff-controller.js` | `signIn(username, password, address)`, `signOut(sessionId)`†, `listOrders(filter)`, `getOrder(number)`, `changeStatus(number, version, to, reason, employee)`, `canChange(from, to, reason)` (pure, exported), `listProblems()`†, `markHandled(noteId, employee)`†. Built with `{ orderStore, staffStore, now, timeZone }`. |
-| `StaffStore` | handler | `src/data/staff-store.js` | `findEmployee(username)`, `createSession(employeeId, at)`, `findSession(sessionId)`, `endSession(sessionId)`†, `removeEmployee(username)`†, `recentRefusals(address)`†, `recordRefusal(address, at)`† |
-| `OrderStore` | handler | `src/data/order-store.js` (from 001) | adds `listOrders(statusFilter)`, `getOrder(number)`, `saveStatus(number, to, reason, employee, at)`, `listProblems()`†, `markHandled(noteId, employee, at)`† |
-| `StatusChange`, `ProblemNote` | entity | tables | every diagram field, plus `ProblemNote.handledAt`† |
-| `Employee`†, `Session`†, `RefusedSignIn`† | entity | tables | [data-model.md](data-model.md) |
+| `StaffController` | controller | `src/staff/staff-controller.js` | `signIn(username, password, address)`, `signOut(sessionId)`, `listOrders(statusFilter)`, `getOrder(number)`, `changeStatus(number, version, to, reason, employee)`, `canChange(from, to, reason)` (pure, exported), `listProblems()`, `markHandled(noteId, employee)`. Built with `{ orderStore, staffStore, now, timeZone }`. |
+| `StaffStore` | handler | `src/data/staff-store.js` | `findEmployee(username)`, `createSession(employeeId, at)`, `findSession(sessionId)`, `endSession(sessionId)`, `removeEmployee(username)`, `recentRefusals(address)`, `recordRefusal(address, at)` |
+| `OrderStore` | handler | `src/data/order-store.js` (from 001) | adds `listOrders(statusFilter)`, `getOrder(number)`, `saveStatus(number, to, reason, employee, at)`, `listProblems()`, `markHandled(noteId, employee, at)` |
+| `StatusChange`, `ProblemNote` | entity | tables | every diagram field |
+| `Employee`, `Session`, `RefusedSignIn` | entity | tables | [data-model.md](data-model.md) |
 
 Two small helpers that aren't classes: `src/staff/password.js` (`hashPassword`, `checkPassword`,
 used by the controller and by setup) and `src/time.js` (`todayIn`, `midnightIn`, `timeLabel`,

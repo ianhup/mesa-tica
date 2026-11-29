@@ -1,7 +1,7 @@
 # Data Model: Staff Order Management
 
 The conventions are the same as [001 data-model](../001-customer-ordering/data-model.md): names
-from `03-class.mmd` (plus the additions in [research R15](research.md#r15-class-diagram-additions-to-approve)),
+from `03-class.mmd` (with the additions in [research R15](research.md#r15-class-diagram-additions)),
 `"Order"` always quoted, money as whole colones, times as ISO 8601 UTC `TEXT`.
 
 ## Migration step 2 (`src/db.js`)
