@@ -412,3 +412,34 @@ What I changed after the default:
 |---|---|---|
 | `ff8f0eb` | The customer ordering, staff, tracking and menu admin plans now say what the design plan says: the shared confirm dialog, the staff reference images, every page test through one shared check, the focus ring and the stale warning | No plan should say something different from another, or analyze and the build would follow the wrong one. |
 | `ab19e12` | The design spec asked for two dishes that could not exist; it now names two real ones | A dish can't be nut free and contain nuts, or be sold out with some left. A later step fixed an earlier spec. |
+
+## 5. Tasks
+
+### 5.1 Customer ordering
+
+Branch: `04-tasks-ordering`, a new Claude Code session.
+
+```text
+/speckit-tasks Make the tasks for customer ordering (specs/001-customer-ordering). It is the first feature built, so its first tasks set up the project the other four features build on: package.json, the server, the database and its migrations, setup, the shared design files the plan starts, and the test harness. Every requirement's test comes before its code, as the constitution says. Group the tasks by story (A1 to A5) so each story can be built and checked on its own, and mark the tasks that can run in parallel.
+```
+
+Context: the customer ordering plan, research, data model, contracts and quickstart, and the design plan's shared files.
+
+Default output (`b6c8934`): `tasks.md` with 64 tasks: 4 for the project files, 18 for the shared base, then A1 (8), A2 (5), A3 (10), A4 (5), A5 (9) and 5 for polish. 32 are marked as able to run in parallel. Every story's tests come before its code, and every FR and SC in the spec appears in at least one task.
+
+What I changed after the default: nothing. Its five choices all made sense to me: story labels A1 to A5 to match the spec, the long-text checks wait for menu admin (only menu admin can make those dishes), the shared design test files start here because this page is built first, one extra setup test that protects the database on Railway, and a status file for the keyboard pass.
+
+Sample of 10 tasks:
+
+| Task | What it shows |
+|---|---|
+| T001 | The project starts with no runtime libraries |
+| T007 | A test is written before the database rule it checks |
+| T011 | Migrations that are safe on Railway's disk |
+| T019 | One shared check for design and accessibility |
+| T036 | Place-order tests against a real server |
+| T040 | One transaction per order |
+| T048 | Search ignores accents ("pina" finds "piña") |
+| T052 | Tests for two orders racing for the last stock |
+| T056 | Stock is lowered inside the order |
+| T061 | Reference images only after I approve them |
