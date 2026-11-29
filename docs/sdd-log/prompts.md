@@ -370,3 +370,22 @@ What I changed after the default:
 |---|---|---|
 | `3cb8447` | "I got it" and the problem note moved out of C3 into new C4 and C5 diagrams; C3 is back as it was | C3 had grown to three stories in one tall picture. One diagram per story is how A1 to C3 work. That makes 14 diagrams, and I stop there. |
 | `60400e5` | The plan points to C4 and C5 | It still said C3 drew both flows. |
+
+### 4.4 Menu admin
+
+Branch: `03-plan-menu-admin`, a new Claude Code session.
+
+```text
+/speckit-plan Plan menu admin (specs/004-menu-admin) on top of the customer ordering, staff orders and order tracking plans: same stack, layout, database, migrations and tests. Add only what this feature needs:
+- The page is /staff/menu. It uses the staff sign-in, the router's session check and the cross-site check from the staff plan.
+- A dish save checks the version the employee saw, and writes only the changed fields and one history entry per field in one transaction. A typed stock count is refused when orders took some since the page loaded.
+- A change never touches orders already placed, and the customer menu shows it on its next load.
+- The menu admin list updates within 5 seconds, like the staff board.
+- Any class or method the plan adds goes into 03-class.mmd in this same run. Make no new diagram files: describe the menu admin flows under Not drawn in the diagrams README instead. Render 03-class.mmd with npx @mermaid-js/mermaid-cli@12.2.0, look at the picture, and make sure no lines cross.
+```
+
+Context: the menu admin spec, the three plans it builds on, constitution 1.3.0, and `03-class.mmd`. Menu admin is new in Project 3, so no sequence diagram covers it. I decided to stop at 14 diagrams, so its flows are written in the README instead of drawn.
+
+Default output: `plan.md` with the class-to-module map, one transaction per dish save, a test plan by requirement and no Complexity Tracking entries; `research.md` with 15 decisions; `data-model.md` with migration step 3; `contracts/menu-admin-api.md`; `quickstart.md` (`0f4967e`). In the same run it added the M group, `DishChange` and the new `RestaurantStore` methods to `03-class.mmd`, checked by eye and by a script that no lines cross, and wrote the flows into the README (`62d3092`).
+
+What I changed after the default: nothing. I read its four review points and kept each one. Two links are left out of the class diagram because every layout crossed them; `DishChange` hangs off `RestaurantStore` like `Session` off `StaffStore`; the unique dish name is checked inside the save's transaction, which only one writer can be in at a time; and the shared polling loop moves code that is not written yet.
