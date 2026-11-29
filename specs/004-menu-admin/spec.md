@@ -1,6 +1,6 @@
 # Feature Specification: Menu Admin
 
-**Feature Branch**: not created yet (the spec was written on `02-spec-tracking`)
+**Feature Branch**: `004-menu-admin`
 
 **Created**: 2026-11-29
 
@@ -26,6 +26,9 @@
 
 - Q: When an employee saves a stock count typed by hand, and orders took some of that dish after they loaded it, what happens? → A: The save is refused, nothing is saved, and the employee sees how many were ordered since and how many are left now ("2 were ordered since you opened this. 3 left now."), so they enter the count again.
 - Q: May staff set and clear the "Contains nuts" warning, and is it required when adding a dish? → A: Yes. Staff can set or clear it on any dish, Add dish requires an explicit Yes or No, and clearing it first asks "Remove Contains nuts from {dish}?" with Remove and Keep warning.
+- Q: When an employee saves the edit form, does the save change and check only the fields they edited, or every field in the form? → A: Only the changed fields are saved and checked. One save gives the dish one new version and writes one history entry per changed field, all with the same employee and time. A save with no changes sends nothing.
+- Q: If staff add the "Contains nuts" warning to a dish or rename it while a customer has it in their cart, should the next Place order be refused and the change listed, like a price change? → A: Yes, and also when the dish lost a diet tag (vegan, vegetarian, gluten free or nut free). Each change is listed ("now contains nuts", "now called {name}", "no longer vegan"). Description and ingredient changes, adding a tag, and adding or removing "spicy" don't refuse.
+- Q: Should every dish tagged "vegan" also count as "vegetarian"? → A: Yes. Picking vegan also checks vegetarian, a vegan dish without vegetarian is refused with "A vegan dish is also vegetarian", and removing vegetarian from a vegan dish asks "Remove vegan as well?" and removes both.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -107,7 +110,11 @@ The price of chicken goes up. Luis changes the Chicken casado from ₡4,500 to �
 7. **Given** the Add dish form, **When** Luis saves without answering Yes or No for "Contains nuts", **Then** nothing is saved and he sees "Choose Yes or No for Contains nuts".
 8. **Given** the Gallo pinto has no warning, **When** Luis sets "Contains nuts" and saves, **Then** the next customer menu load shows "Contains nuts" on it.
 9. **Given** the Tres leches has the "Contains nuts" warning, **When** Luis clears it and saves, **Then** he sees "Remove Contains nuts from Tres leches?" with Remove and Keep warning. **When** he presses Remove, **Then** the warning is cleared. **When** he presses Keep warning instead, **Then** nothing is saved and the form keeps his other changes.
-10. **Given** Luis types `<b>Hot</b>` in a description, **When** a customer loads the menu, **Then** the description shows those characters as plain text.
+10. **Given** Maya has the Tres leches in her cart, **When** Luis adds "Contains nuts" to it, or renames it "Tres leches de coco", or removes its "gluten free" tag, and Maya then presses Place order, **Then** no order is created and Maya sees each change listed ("Tres leches now contains nuts", "now called Tres leches de coco", "no longer gluten free") and must press Place order again.
+11. **Given** Maya has the Gallo pinto in her cart, **When** Luis changes only its description or ingredients, adds the "vegetarian" tag, or adds or removes "spicy", and Maya presses Place order, **Then** the order is accepted as usual.
+12. **Given** the Add dish form, **When** Luis picks "vegan", **Then** "vegetarian" is checked too. **When** a dish with vegan but not vegetarian is sent anyway, **Then** nothing is saved and he sees "A vegan dish is also vegetarian".
+13. **Given** the Gallo pinto is vegan and vegetarian, **When** Luis clears "vegetarian", **Then** he sees "Remove vegan as well?". **When** he confirms, **Then** both tags are removed when he saves. **When** he declines, **Then** both tags stay checked.
+14. **Given** Luis types `<b>Hot</b>` in a description, **When** a customer loads the menu, **Then** the description shows those characters as plain text.
 
 ---
 
@@ -128,6 +135,10 @@ Elena wonders why the Iced tea went up. She opens its history and sees "Price �
 5. **Given** the conflict in scenario 4, **When** Luis saves his price again, **Then** it is checked again on the current version and saved if no one changed the dish in between.
 6. **Given** Luis and Elena both press Mark sold out on the same dish at the same moment, **When** both answers arrive, **Then** the dish is marked once, the history has one entry, and the other person sees "Elena already marked it sold out at 12:41".
 7. **Given** Luis and Elena both add a dish named "Gallo pinto" at the same moment, **When** both answers arrive, **Then** exactly one Gallo pinto exists, and the other person sees that the name is taken, with their form kept.
+8. **Given** Luis opens the Iced tea and changes its price from ₡1,000 to ₡1,200 and its description in one save at 11:10, **When** anyone opens its history, **Then** there are two entries, "Price ₡1,000 → ₡1,200, Luis, 11:10" and one for the description, with the same employee and time, and the dish has one new version.
+9. **Given** the Pumpkin soup's end date 27 Nov has passed, **When** Luis changes only its price and saves, **Then** the price is saved, the end date stays 27 Nov, and no "Pick today or a later date" message shows.
+10. **Given** Luis opened the Beef empanada with 5 left and a customer then ordered 2, **When** Luis changes only its description and saves, **Then** the description is saved and the stock stays at 3.
+11. **Given** Luis opens the edit form and changes nothing, **When** he presses Save, **Then** nothing is sent, no history entry is written and the dish version stays the same.
 
 ---
 
@@ -143,6 +154,7 @@ Elena wonders why the Iced tea went up. She opens its history and sees "Price �
 - **The list cannot load**: "The menu could not load" with a Try again control.
 - **Updates stop while the page is open**: the last list stays with "Updates stopped. Last update {time}", the same as the staff board, and clears after the next update that works.
 - **The dish changes while its form is open**: the form keeps what the employee typed. The save is checked against the version the form was opened on.
+- **Editing a dish whose end date passed**: a save that leaves the end date alone keeps it and is not refused for it. Only setting or changing the end date to a past day is refused.
 - **Very long text**: the name takes up to 60 characters and the description up to 300, each with a count of what is left.
 - **Price typed with a symbol or commas** ("₡4,800", "4,800"): accepted as 4800. Any other character is refused.
 - **A removed employee's changes**: their name stays in the dish history.
@@ -175,13 +187,13 @@ Every requirement names its story. All of M1 to M5 are new stories from the appr
 - **FR-M2-05**: The system shall refuse a stock count that is negative, a fraction, text, empty or above 999, save nothing, and show "Enter a whole number from 0 to 999".
 - **FR-M2-06**: The system shall treat a dish with 0 left as sold out for customers without any staff action.
 - **FR-M2-07**: The system shall not clear a sold-out mark when staff set the stock above 0, and shall tell them "Still marked sold out. Press Back in stock to sell it."
-- **FR-M2-08**: The system shall accept a stock count only when the stock left is still the count the employee loaded, and shall refuse it when an order or another employee changed the stock since.
+- **FR-M2-08**: The system shall, for a save that changes the stock, accept the new count only when the stock left is still the count the employee loaded, and shall refuse it when an order or another employee changed the stock since.
 - **FR-M2-09**: The system shall, when it refuses a stock count because orders took some, save nothing and show how many were ordered since and how many are left now ("2 were ordered since you opened this. 3 left now.").
 
 #### M3. Seasonal end dates
 
 - **FR-M3-01**: The system shall let staff set an end date on any dish, as a calendar day of today or later in restaurant time.
-- **FR-M3-02**: The system shall refuse an end date before today in restaurant time, save nothing, and show "Pick today or a later date".
+- **FR-M3-02**: The system shall refuse a save that sets or changes an end date to a day before today in restaurant time, save nothing, and show "Pick today or a later date". An end date the save leaves unchanged is not checked again.
 - **FR-M3-03**: The system shall let staff change or remove a dish's end date, including after the date has passed.
 - **FR-M3-04**: The system shall show a dish to customers through the end of its end date in restaurant time and shall not show it in the customer menu or search from the next day on.
 - **FR-M3-05**: The system shall show a dish to customers again on the next menu load after its end date is removed or moved to today or later.
@@ -200,13 +212,20 @@ Every requirement names its story. All of M1 to M5 are new stories from the appr
 - **FR-M4-10**: The system shall let staff set and clear the "Contains nuts" warning on any dish.
 - **FR-M4-14**: The system shall require an explicit Yes or No for "Contains nuts" when a dish is added, and refuse the dish without one, saving nothing.
 - **FR-M4-15**: The system shall ask "Remove Contains nuts from {dish}?" with Remove and Keep warning before it saves a change that clears the warning, and shall save nothing when the employee presses Keep warning.
+- **FR-M4-18**: The system shall refuse a dish tagged "vegan" without the "vegetarian" tag, save nothing, and show "A vegan dish is also vegetarian".
+- **FR-M4-19**: The system shall check "vegetarian" when staff pick "vegan", and shall ask "Remove vegan as well?" when staff clear "vegetarian" on a vegan dish, removing both if they confirm and keeping both if they decline.
+- **FR-M4-16**: The system shall, for a customer submission not already accepted, refuse it when, since the customer added a dish to the cart, that dish got the "Contains nuts" warning, was renamed, or lost any of the tags vegan, vegetarian, gluten free or nut free, and shall list each of these changes with the other menu changes and require the customer to press Place order again.
+- **FR-M4-17**: The system shall not refuse a customer submission because a dish's description or ingredients changed, a tag was added, or the "spicy" tag was added or removed.
 - **FR-M4-11**: The system shall, when it refuses a save, keep everything the employee typed in the form and name each problem next to its field.
 - **FR-M4-12**: The system shall show text staff type (names, descriptions, ingredients) to customers and staff as plain text, never as page code.
 - **FR-M4-13**: The system shall not offer a way to delete a dish.
 
 #### M5. Change history and edits at the same time
 
-- **FR-M5-01**: The system shall record, for every saved change to a dish, the field changed, the old value, the new value, the employee who made it (taken from their sign-in) and the time.
+- **FR-M5-12**: The system shall save and check only the fields a save changes, and shall leave every other field as it is stored.
+- **FR-M5-13**: The system shall give a dish one new version per save, however many fields the save changes.
+- **FR-M5-14**: The system shall send nothing, write no history and keep the dish version when the employee saves without changing any field.
+- **FR-M5-01**: The system shall record one history entry for every field a save changes, each with the field changed, the old value, the new value, the employee who made it (taken from their sign-in) and the time.
 - **FR-M5-02**: The system shall record a new dish as an "Added" entry with the employee and the time.
 - **FR-M5-03**: The system shall show a dish's history on the menu admin page, newest first, with times in restaurant time.
 - **FR-M5-04**: The system shall keep a removed employee's name in the history of the dishes they changed.
@@ -248,6 +267,7 @@ Every requirement names its story. All of M1 to M5 are new stories from the appr
 | Refused | The form kept, with each problem next to its field (for example "Enter a whole number from 0 to 999", "A dish with this name already exists", "Pick today or a later date"). |
 | Stock changed by orders | "{n} were ordered since you opened this. {m} left now." with the stock field set to {m}. |
 | Remove nuts warning | "Remove Contains nuts from {dish}?" with Remove and Keep warning. |
+| Remove vegan too | "Remove vegan as well?" with Remove both and Keep both. |
 | Still marked sold out | "Still marked sold out. Press Back in stock to sell it." |
 | Conflict | "{Name} changed this dish at {time}: {what changed}", the current values, and the employee's typed values kept in the form. |
 | History | Each change with the field, old value → new value, employee and time, newest first, starting from "Added". |
@@ -260,10 +280,11 @@ None. This feature takes nothing away from one-pagers A, B or C. One-pager A lef
 
 ### Key Entities
 
-- **Dish**: from customer ordering. Name, description, ingredients, price in whole colones, filter tags, "Contains nuts" mark, sold-out mark, stock left, optional end date, and a version that changes with each saved staff change.
-- **Dish change**: one saved staff change to a dish. Which dish, the field, the old value, the new value, the employee and the time. A new dish gets one "Added" change.
+- **Dish**: from customer ordering. Name, description, ingredients, price in whole colones, filter tags (a vegan dish always also has vegetarian, and a dish with "Contains nuts" never has nut free), "Contains nuts" mark, sold-out mark, stock left, optional end date, and a version that changes with each saved staff change.
+- **Dish change**: one changed field from a staff save. Which dish, the field, the old value, the new value, the employee, the time and the dish version the save created. One save that changes several fields writes several changes with the same version, employee and time. A new dish gets one "Added" change.
 - **Employee**: from staff orders. The name shown in the history comes from here.
 - **Order line**: from customer ordering. Keeps the dish name and price from when the order was accepted, so dish changes never reach it.
+- **Cart line**: from customer ordering, kept on the customer's device. Besides the price the customer saw, it keeps the name, the "Contains nuts" warning and the diet tags they saw, so a submission can be checked against FR-M4-16.
 
 ## Success Criteria *(mandatory)*
 
@@ -279,6 +300,7 @@ None. This feature takes nothing away from one-pagers A, B or C. One-pager A lef
 - **SC-008**: From the dish list, marking a dish sold out or back in stock (with stock above 0) takes one action and no form.
 - **SC-009**: In 100 tests where an order takes some of a dish while an employee is typing its stock count, the typed count is never saved over the order, and the employee sees the new count every time.
 - **SC-010**: In 100% of tests, the "Contains nuts" warning is never cleared without the Remove confirmation, and no dish is added without a Yes or No for it.
+- **SC-011**: In 100% of stale-cart tests, no order is accepted for a dish that got "Contains nuts", was renamed, or lost a diet tag after the customer added it, until the customer has seen the change listed.
 
 ## Assumptions
 
@@ -290,4 +312,6 @@ None. This feature takes nothing away from one-pagers A, B or C. One-pager A lef
 - A stock change made by an order (customer ordering FR-A5-04) is not a staff change: it does not give the dish a new version and does not appear in the dish history. It does refuse a stock count typed before it (FR-M2-08), but not a change to other fields.
 - To take a dish off the menu for good, staff set its end date to today. Deleting dishes is out of scope, so a dish name stays taken.
 - Menu sections or categories, dish photos and the order of dishes on the customer menu are out of scope.
+- FR-M4-16 widens customer ordering's FR-A3-10 (which checks price, sold out, stock and season) and adds fields to its cart line. `specs/001-customer-ordering/spec.md` should get the same rule so its tests cover it.
+- The seed menu from setup follows FR-M4-18 too: every vegan dish is also tagged vegetarian.
 - Customers do not see menu changes live; the customer menu page only asks the server when it loads or when the customer acts, as in Project 2.
