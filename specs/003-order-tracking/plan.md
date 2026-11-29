@@ -15,7 +15,7 @@ gives up on a check after 5 seconds, and says "Updates unavailable" when a check
 good one is more than 5 seconds old, as in `C2-follow-status.mmd`. Ready shows the pickup
 instructions and "Pay at pickup", Cancelled the reason and the contact (`C3-ready-or-cancelled.mmd`).
 "I got it" sets `Order.customerConfirmedAt` once, and a problem note adds one `ProblemNote` row,
-each in one `OrderStore.transaction`. This feature builds on 001 and 002: the same server, SQLite
+each in one `OrderStore.transaction` (`C4-confirm-pickup.mmd`, `C5-send-note.mmd`). This feature builds on 001 and 002: the same server, SQLite
 file, migrations, headers, `src/time.js`, design values and test harness, with no new table and
 no migration step. It adds one controller, two store methods and one page.
 
@@ -78,7 +78,7 @@ route takes an order number.
 
 **A tap or a note is one transaction.** `confirmPickup` calls `OrderStore.transaction(() => {
 findByToken → Ready? → saveConfirmation })`, and `sendNote` calls `OrderStore.transaction(() => {
-findByToken → note already there? → canSendNote → saveNote })`, the order drawn in C3. The status
+findByToken → note already there? → canSendNote → saveNote })`, the order drawn in C4 and C5. The status
 and `version` never change, so a tap never makes a staff move stale (research R6, R7).
 
 ## Project Structure

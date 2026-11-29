@@ -79,7 +79,7 @@ tracking adds.
 
 ## R13. Class diagram additions
 
-The spec needs these, and `docs/project2/diagrams/03-class.mmd` didn't have them. They were added in this run, with no new class and no new line, so the diagram still has no crossing lines. `C3-ready-or-cancelled.mmd` now draws both new flows, with the same names.
+The spec needs these, and `docs/project2/diagrams/03-class.mmd` didn't have them. They were added in this run, with no new class and no new line, so the diagram still has no crossing lines. Two new sequence diagrams draw the new flows with the same names: `C4-confirm-pickup.mmd` ("I got it") and `C5-send-note.mmd` (the problem note). `C3-ready-or-cancelled.mmd` stays as it was.
 
 - `TrackingController`: `+confirmPickup(token)` (C4), `+sendNote(token, text)` and `+canSendNote(order, now)` (C5). `canSendNote` is pure, like `StaffController.canChange`.
 - `OrderStore`: `+saveConfirmation(number, at)` (C4) and `+saveNote(number, text, at)` (C5). The tap and the note belong to `Order`, so they go in `OrderStore`, and they take the time as `at` from the controller's clock, as in 002 R15.
