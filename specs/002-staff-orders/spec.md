@@ -36,10 +36,12 @@ It is the lunch rush. Luis signs in on the counter computer with the username an
 2. **Given** a wrong password for `luis`, or the username `nobody`, **When** someone tries to sign in, **Then** both attempts show the same message, "Wrong username or password", and no order data.
 3. **Given** orders #12 (11:02), #13 (11:05) and #14 (11:09) are all Received, **When** Luis looks at the board, **Then** the Received column shows #12, #13, #14 in that order.
 4. **Given** Collected orders #12 (11:02) and #14 (11:09), **When** Luis picks the Collected filter, **Then** #14 shows before #12. The same newest-first order holds for the Cancelled and All filters.
-5. **Given** Luis picked the Cancelled filter, **When** the board updates on its own, **Then** the Cancelled filter stays picked.
-6. **Given** the board is open, **When** a customer places order #15 or Elena moves #12 to Preparing, **Then** Luis sees it on his board within 5 seconds without doing anything, and the last update time changes.
-7. **Given** the board is open, **When** the server stops answering, **Then** the board keeps the last orders it had, shows "Updates stopped. Last update {time}", and clears the warning after the next update that works.
-8. **Given** Luis signed in at 08:00, **When** he acts at 16:00 or later, **Then** he is asked to sign in again and sees no order data until he does.
+5. **Given** order #9 was collected yesterday and order #10 from yesterday is still Preparing, **When** Luis opens the board today, **Then** #10 shows in the Preparing column and under All, and #9 does not show under Collected or All.
+6. **Given** Luis picked the Cancelled filter, **When** the board updates on its own, **Then** the Cancelled filter stays picked.
+7. **Given** the board is open, **When** a customer places order #15 or Elena moves #12 to Preparing, **Then** Luis sees it on his board within 5 seconds without doing anything, and the last update time changes.
+8. **Given** the board is open, **When** the server stops answering, **Then** the board keeps the last orders it had, shows "Updates stopped. Last update {time}", and clears the warning after the next update that works.
+9. **Given** Luis signed in at 08:00, **When** he acts at 16:00 or later, **Then** he is asked to sign in again and sees no order data until he does.
+10. **Given** Luis is signed in on the counter computer, **When** he presses Sign out, **Then** the sign-in screen shows, and the next staff request from that browser gets no data until someone signs in again.
 
 ---
 
@@ -153,13 +155,14 @@ Every requirement names its story. B4 and B5 are new stories from the approved P
 - **FR-B1-08**: The system shall show the board in columns by status, with the Received, Preparing and Ready columns shown by default.
 - **FR-B1-09**: The system shall list orders in the Received, Preparing and Ready columns oldest first by time placed, then by order number.
 - **FR-B1-10**: The system shall offer the filters Active (the default), Collected, Cancelled and All, and shall list orders newest first by time placed, then by order number, in the Collected, Cancelled and All filters.
-- **FR-B1-11**: The system shall show orders under the Collected, Cancelled and All filters from [NEEDS CLARIFICATION: which orders do the Collected, Cancelled and All filters show: every order ever, only today's (restaurant time), or the last N?].
+- **FR-B1-11**: The system shall show under the Collected and Cancelled filters only orders placed today in restaurant time, and under the All filter today's orders plus every Received, Preparing or Ready order from any day.
+- **FR-B1-18**: The system shall show every Received, Preparing and Ready order in the active columns, whatever day it was placed.
 - **FR-B1-12**: The system shall show on each order card its number, the time placed, its item count and its total.
 - **FR-B1-13**: The system shall show new orders and status changes on an open board within 5 seconds, without staff action, and keep the picked filter.
 - **FR-B1-14**: The system shall show the time of the last successful update on the board.
 - **FR-B1-15**: The system shall, when an update fails or takes more than 5 seconds, keep the last board on screen and show "Updates stopped" with the time of the last successful update.
 - **FR-B1-16**: The system shall clear the "Updates stopped" warning only after the next successful update, and that update shall show the current board.
-- **FR-B1-17**: The system shall [NEEDS CLARIFICATION: should staff have a Sign out control, so the next person on a shared counter computer does not act under the last person's name?].
+- **FR-B1-17**: The system shall offer a Sign out control that ends the sign-in at once, so the next request from that browser gets no data and shows the sign-in screen.
 
 #### B2. Inspect an order
 
@@ -206,7 +209,7 @@ Every requirement names its story. B4 and B5 are new stories from the approved P
 
 #### Accessibility on the staff page
 
-- **FR-AX-01**: The system shall let every action on the staff page (sign in, pick a filter, open an order, change a status, cancel with a reason, open the problems list, mark a note handled) be done with a keyboard alone, with visible focus.
+- **FR-AX-01**: The system shall let every action on the staff page (sign in, sign out, pick a filter, open an order, change a status, cancel with a reason, open the problems list, mark a note handled) be done with a keyboard alone, with visible focus.
 - **FR-AX-02**: The system shall announce to screen readers, without a page load, a new order on the board, the "Updates stopped" warning and its clearing, a saved status change, a refused change, a conflict message and a change in the problems badge.
 - **FR-AX-03**: The system shall show each status in text on cards and columns, not by color alone.
 
@@ -217,6 +220,7 @@ Every requirement names its story. B4 and B5 are new stories from the approved P
 | Sign in | Username and password fields and a Sign in control. |
 | Sign-in refused | "Wrong username or password", the username kept, the password cleared. |
 | Sign-in ended | The sign-in screen with "Your sign-in ended. Sign in again." |
+| Signed out | The sign-in screen with "You signed out." |
 | Loading | A loading message in place of the columns. |
 | Board | The Received, Preparing and Ready columns, the filters, "Last update {time}", the problems badge. |
 | Empty column | "No orders {status}" inside the column. |
@@ -244,6 +248,8 @@ This feature keeps everything one-pager B and the B1 to B3 diagrams promise. The
 | A sign-in lasts 8 hours instead of the brief's 12. | Ian Hu Pacheco, 2026-11-28 (constitution, approved additions) | 8 hours matches one shift. |
 | The board is in columns by status. The active columns stay oldest first, but the Collected, Cancelled and All filters show the newest first instead of oldest first. | Ian Hu Pacheco, 2026-11-28 (constitution, approved additions) | Staff look up finished orders by how recent they are; the kitchen still works oldest first. |
 | A command takes an employee off the staff. | Ian Hu Pacheco, 2026-11-28 (constitution, approved additions) | Someone who leaves must lose access. |
+| The Collected and Cancelled filters show only today's orders (restaurant time); active orders show whatever day they were placed. | Ian Hu Pacheco, 2026-11-29 (`/speckit-specify`, Q1) | Short lists that match a shift, without hiding an order still in progress. |
+| A Sign out control is added; the baseline had no account screen or sign-out. | Ian Hu Pacheco, 2026-11-29 (`/speckit-specify`, Q2) | On a shared counter computer, the next person must not act under the last person's name. |
 
 ### Key Entities
 

@@ -13,7 +13,7 @@
 
 ## Requirement Completeness
 
-- [ ] No [NEEDS CLARIFICATION] markers remain
+- [x] No [NEEDS CLARIFICATION] markers remain
 - [x] Requirements are testable and unambiguous
 - [x] Success criteria are measurable
 - [x] Success criteria are technology-agnostic (no implementation details)
@@ -31,6 +31,8 @@
 
 ## Notes
 
-- Open (2026-11-29): FR-B1-11 (which orders the Collected, Cancelled and All filters show) and FR-B1-17 (a Sign out control).
+- All items pass (2026-11-29).
+- Q1 answered (option A, plus a rule): the Collected and Cancelled filters show only today's orders in restaurant time (FR-B1-11), and active orders show whatever day they were placed (FR-B1-18, new). The All filter is today's orders plus every active one.
+- Q2 answered (option A): a Sign out control ends the sign-in at once (FR-B1-17). Listed under Baseline Changes.
 - The order version, the America/Costa_Rica time zone and the removal command are named on purpose. They come from the baseline (B3 diagram, one-pager A) and from the user's request, not from a tech choice.
 - Every requirement starts with "The system shall" or "The system shall not" and names its story (B1 to B5, or AX for accessibility).
