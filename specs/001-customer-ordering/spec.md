@@ -52,7 +52,7 @@ Maya adds her lunch to the cart. She notices she picked two drinks, changes the 
 
 1. **Given** an empty cart, **When** Maya adds 1 Chicken casado (₡4,500), 1 Cheese empanada (₡1,400) and 2 Iced tea (₡1,000 each), **Then** the lines show subtotals ₡4,500, ₡1,400 and ₡2,000 and the total is ₡7,900.
 2. **Given** that cart, **When** Maya sets Iced tea to 3, **Then** its subtotal becomes ₡3,000 and the total becomes ₡8,900.
-3. **Given** that cart, **When** Maya removes the Cheese empanada, **Then** the line is gone and the total is recalculated.
+3. **Given** the cart from scenario 1 (total ₡7,900), **When** Maya removes the Cheese empanada, **Then** the line is gone and the total is ₡6,500.
 4. **Given** a line in the cart, **When** Maya types `0`, `-1`, `1.5`, `abc`, `100` or leaves the field empty, **Then** the cart keeps the previous quantity and she sees a message saying to enter a whole number from 1 to 99.
 5. **Given** a cart with items, **When** Maya reloads the page on the same device, **Then** the cart is still there.
 
@@ -138,7 +138,7 @@ Every requirement names its story. A4 and A5 are new stories from the approved P
 #### A1. Browse the menu
 
 - **FR-A1-01**: The system shall show every dish in season with its name, description, price and tags.
-- **FR-A1-02**: The system shall show prices in whole colones in the form ₡4,500, and prices shall include taxes.
+- **FR-A1-02**: The system shall show prices in whole colones in the form ₡4,500, and the price shown shall be the final price, with no taxes or fees added.
 - **FR-A1-03**: The system shall keep sold-out dishes on the menu and mark each one "Sold out" in text, not by color alone.
 - **FR-A1-04**: The system shall not let a customer add a sold-out dish to the cart.
 - **FR-A1-05**: The system shall treat a dish as sold out when staff marked it sold out or when its stock is 0.
@@ -177,7 +177,7 @@ Every requirement names its story. A4 and A5 are new stories from the approved P
 - **FR-A3-14**: The system shall compute the order total from the current menu prices at acceptance, not from prices sent by the customer's device.
 - **FR-A3-15**: The system shall save each order line with the dish name and price at acceptance, so later menu changes do not change an accepted order.
 - **FR-A3-16**: The system shall give each accepted order a unique order number and the status Received.
-- **FR-A3-17**: The system shall give each accepted order a private tracking link that cannot be guessed from the order number or from other links.
+- **FR-A3-17**: The system shall give each accepted order a private tracking link whose token has at least 128 bits of randomness, so it cannot be guessed from the order number or from other links.
 - **FR-A3-18**: The system shall show on the confirmation the order number, the tracking link, the status Received, a Copy link control, a tip to paste the link into a note or bookmark the tracking page, and that payment is at pickup.
 - **FR-A3-19**: The system shall confirm a successful Copy link with a message, and when copying fails, show the link selected in a read-only field.
 - **FR-A3-20**: The system shall, when no answer arrives, say "Not confirmed yet", keep the cart and its submission identifier, and send the same identifier when Place order is pressed again.
@@ -200,11 +200,12 @@ Every requirement names its story. A4 and A5 are new stories from the approved P
 - **FR-A5-01**: The system shall keep a stock count for each dish: how many are left.
 - **FR-A5-02**: The system shall not let a line's quantity go above the stock left for that dish, and shall tell the customer how many are left when they try.
 - **FR-A5-03**: The system shall refuse a submission not already accepted when any line asks for more than the stock left, and set that line to the stock left for the customer to review.
-- **FR-A5-04**: The system shall reduce a dish's stock by the quantity ordered when an order is accepted, in the same step that creates the order. [NEEDS CLARIFICATION: Should an accepted order lower the stock count, or does stock change only when staff set it by hand?]
+- **FR-A5-04**: The system shall reduce a dish's stock by the quantity ordered when an order is accepted, in the same step that creates the order.
 - **FR-A5-05**: The system shall not accept two orders that together take more of a dish than is left, even when they arrive at the same time.
 - **FR-A5-06**: The system shall let a dish have an optional end date.
 - **FR-A5-07**: The system shall show a dish with an end date through the end of that day in restaurant time, and shall not show it, in the menu or in search, from the next day on.
 - **FR-A5-08**: The system shall refuse a submission not already accepted when it holds a dish past its end date, and remove that dish from the cart for the customer to review.
+- **FR-A5-09**: The system shall not give stock back when an order is cancelled; staff correct the count by hand on the menu admin page.
 
 #### Accessibility on the menu page
 

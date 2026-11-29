@@ -13,7 +13,7 @@
 
 ## Requirement Completeness
 
-- [ ] No [NEEDS CLARIFICATION] markers remain
+- [x] No [NEEDS CLARIFICATION] markers remain
 - [x] Requirements are testable and unambiguous
 - [x] Success criteria are measurable
 - [x] Success criteria are technology-agnostic (no implementation details)
@@ -31,6 +31,8 @@
 
 ## Notes
 
-- One open marker: FR-A5-04 (does an accepted order lower the stock?). It decides whether FR-A5-05 stays.
+- All items pass (2026-11-28).
+- Q1 answered (option A): an accepted order lowers the stock (FR-A5-04), and a cancel does not give it back; staff fix the count by hand on the menu admin page (FR-A5-09, new). FR-A5-05 stays.
+- Fixes after review: FR-A1-02 now says the shown price is final, with no taxes or fees added (matches the Project 2 brief). User Story 2, scenario 3 uses the brief's check value (₡6,500). FR-A3-17 requires at least 128 bits of randomness in the tracking token (constitution III).
 - The server clock, the America/Costa_Rica time zone and the submission identifier are named on purpose. They come from the baseline (one-pager A business rules and the A3 diagram), not from a tech choice.
 - Every requirement starts with "The system shall" or "The system shall not" and names its story (A1 to A5, or AX for accessibility).
