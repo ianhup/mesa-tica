@@ -36,3 +36,4 @@
 - Fixes after review: FR-A1-02 now says the shown price is final, with no taxes or fees added (matches the Project 2 brief). User Story 2, scenario 3 uses the brief's check value (₡6,500). FR-A3-17 requires at least 128 bits of randomness in the tracking token (constitution III).
 - The server clock, the America/Costa_Rica time zone and the submission identifier are named on purpose. They come from the baseline (one-pager A business rules and the A3 diagram), not from a tech choice.
 - Every requirement starts with "The system shall" or "The system shall not" and names its story (A1 to A5, or AX for accessibility).
+- Added from menu admin (2026-11-29): FR-A3-10 also refuses a cart whose dish got "Contains nuts", was renamed or lost a diet tag; FR-A3-27 lists what does not refuse; the Cart entity keeps the name, warning and diet tags seen; A3 scenario 8 and SC-009 test it. All items still pass.

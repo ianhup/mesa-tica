@@ -1,6 +1,6 @@
 # Feature Specification: Menu Admin
 
-**Feature Branch**: `004-menu-admin`
+**Feature Branch**: `02-spec-menu-admin`
 
 **Created**: 2026-11-29
 
@@ -170,6 +170,7 @@ Every requirement names its story. All of M1 to M5 are new stories from the appr
 
 - **FR-M1-01**: The system shall give the menu admin page the same sign-in as the staff board, so an employee signed in on one is signed in on the other.
 - **FR-M1-02**: The system shall refuse every menu admin request without a valid sign-in, including an ended sign-in and a removed employee, return no dish data, save nothing and show the sign-in screen.
+- **FR-M1-10**: The system shall refuse a staff change sent from another website, even with a valid sign-in.
 - **FR-M1-03**: The system shall give every signed-in employee the same menu admin permissions.
 - **FR-M1-04**: The system shall offer a link from the staff board to the menu admin page and back.
 - **FR-M1-05**: The system shall list every dish on the menu admin page, including sold-out dishes and dishes whose end date has passed, in name order.
@@ -312,6 +313,6 @@ None. This feature takes nothing away from one-pagers A, B or C. One-pager A lef
 - A stock change made by an order (customer ordering FR-A5-04) is not a staff change: it does not give the dish a new version and does not appear in the dish history. It does refuse a stock count typed before it (FR-M2-08), but not a change to other fields.
 - To take a dish off the menu for good, staff set its end date to today. Deleting dishes is out of scope, so a dish name stays taken.
 - Menu sections or categories, dish photos and the order of dishes on the customer menu are out of scope.
-- FR-M4-16 widens customer ordering's FR-A3-10 (which checks price, sold out, stock and season) and adds fields to its cart line. `specs/001-customer-ordering/spec.md` should get the same rule so its tests cover it.
+- FR-M4-16 and FR-M4-17 are also in customer ordering (`specs/001-customer-ordering/spec.md`: FR-A3-10, FR-A3-27, the Cart entity, A3 scenario 8 and SC-009), so its tests cover them too.
 - The seed menu from setup follows FR-M4-18 too: every vegan dish is also tagged vegetarian.
 - Customers do not see menu changes live; the customer menu page only asks the server when it loads or when the customer acts, as in Project 2.

@@ -36,3 +36,4 @@
 - Q2 answered (option A): a Sign out control ends the sign-in at once (FR-B1-17). Listed under Baseline Changes.
 - The order version, the America/Costa_Rica time zone and the removal command are named on purpose. They come from the baseline (B3 diagram, one-pager A) and from the user's request, not from a tech choice.
 - Every requirement starts with "The system shall" or "The system shall not" and names its story (B1 to B5, or AX for accessibility).
+- Added from menu admin (2026-11-29): FR-B1-21 refuses a staff change sent from another website, even with a valid sign-in. All items still pass.

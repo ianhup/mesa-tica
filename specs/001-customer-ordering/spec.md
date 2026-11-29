@@ -85,6 +85,7 @@ Maya places her pickup order without an account. She gets an order number and a 
 5. **Given** the answer to Place order was lost, **When** Maya presses Place order again, even after closing, **Then** she gets the confirmation of the same order and no second order is made.
 6. **Given** the restaurant closed while Maya was filling her cart, **When** she presses Place order for a new order, **Then** no order is created, her cart is kept, and she sees the next opening day and time.
 7. **Given** an order was accepted, **When** Maya looks at the confirmation or the tracking page, **Then** she finds no way to change or cancel the order.
+8. **Given** Maya has the Tres leches in her cart, **When** staff add "Contains nuts" to it, rename it "Tres leches de coco", or remove its "gluten free" tag, and Maya presses Place order, **Then** no order is created, she sees each change listed ("Tres leches now contains nuts", "now called Tres leches de coco", "no longer gluten free"), and she must press Place order again. **When** staff only change its description or ingredients, add a tag, or add or remove "spicy", **Then** the order is accepted as usual.
 
 ---
 
@@ -181,7 +182,7 @@ Every requirement names its story. A4 and A5 are new stories from the approved P
 - **FR-A3-07**: The system shall, for a submission not already accepted, refuse an empty cart.
 - **FR-A3-08**: The system shall, for a submission not already accepted, refuse any quantity that is not a whole number from 1 to 99.
 - **FR-A3-09**: The system shall, for a submission not already accepted, refuse it when the restaurant is closed and include the next opening day and time in the answer.
-- **FR-A3-10**: The system shall, for a submission not already accepted, refuse it when any dish's price, sold-out status, stock or season no longer matches the current menu.
+- **FR-A3-10**: The system shall, for a submission not already accepted, refuse it when any dish's price, sold-out status, stock or season no longer matches the current menu, or when, since the customer added a dish to the cart, that dish got the "Contains nuts" warning, was renamed, or lost any of the tags vegan, vegetarian, gluten free or nut free.
 - **FR-A3-11**: The system shall, when it refuses a submission because the menu changed, list every change for the customer, update the cart to the current menu, and require the customer to press Place order again.
 - **FR-A3-12**: The system shall not create an order, or change any stock, for a refused submission, and shall keep the customer's cart and submission identifier.
 - **FR-A3-13**: The system shall let a fixed submission be accepted when it is sent again, because refusals are not remembered as orders.
@@ -198,6 +199,7 @@ Every requirement names its story. A4 and A5 are new stories from the approved P
 - **FR-A3-24**: The system shall not let the customer add, change or remove cart lines while a submission is waiting for its answer or not confirmed yet, and shall unlock the cart when a refusal arrives.
 - **FR-A3-25**: The system shall keep the last confirmation (order number, tracking link and status at acceptance) on the customer's device and show it on the menu page after a reload, until the customer presses Dismiss or a new order is confirmed.
 - **FR-A3-26**: The system shall not send the kept confirmation to the server or to any other site.
+- **FR-A3-27**: The system shall not refuse a submission because a dish's description or ingredients changed, a tag was added, or the "spicy" tag was added or removed.
 
 #### A4. Find a dish (new)
 
@@ -247,7 +249,7 @@ Every requirement names its story. A4 and A5 are new stories from the approved P
 | Quantity refused | The previous quantity and a message next to the field: "Enter a whole number from 1 to 99" or "Only {n} left". |
 | Submitting | Place order off, the cart locked, and "Placing your order…". |
 | Not confirmed yet | "Not confirmed yet. Press Place order to try again." The cart is kept and locked. |
-| Menu changed (conflict) | A list of each change (new price, fewer left, sold out, no longer on the menu), the updated cart and total, and Place order on again. |
+| Menu changed (conflict) | A list of each change (new price, fewer left, sold out, no longer on the menu, now contains nuts, new name, lost diet tag), the updated cart and total, and Place order on again. |
 | Refused: closed | "We are closed. Opens {day} at {time}". The cart is kept. |
 | Confirmed | Order number, status Received, tracking link, Copy link, the tip to save the link, "Pay at pickup". |
 | Last order kept | After a reload: the last order number and tracking link with Copy link and a Dismiss control, above the menu. |
@@ -267,7 +269,7 @@ This feature keeps everything one-pager A and the A1 to A3 diagrams promise, and
 
 - **Dish**: something on the menu. Code, name, description, price in whole colones, sold-out mark, ingredients, filter tags, a contains-nuts mark, stock left, optional end date.
 - **Restaurant**: the one restaurant. Time zone, weekly opening hours, collection instructions, contact.
-- **Cart**: kept on the customer's device. Lines (dish, quantity, the price the customer saw) and one submission identifier while an order attempt is open.
+- **Cart**: kept on the customer's device. Lines (dish, quantity, and the price, name, "Contains nuts" warning and diet tags the customer saw) and one submission identifier while an order attempt is open.
 - **Last confirmation**: kept on the customer's device only. Order number, tracking link and status at acceptance. Replaced by the next confirmation, removed by Dismiss.
 - **Order**: an accepted pickup order. Unique number, submission identifier (one order per identifier), private tracking token, time submitted, status (starts at Received), total. No customer personal data.
 - **Order line**: one dish in an order, with the dish name, price and quantity saved at acceptance.
@@ -284,6 +286,7 @@ This feature keeps everything one-pager A and the A1 to A3 diagrams promise, and
 - **SC-006**: In every test, no order is accepted outside opening hours, with a total that differs from the current menu prices, or for more of a dish than is left.
 - **SC-007**: No screen and no request in the ordering flow asks for a name, phone number, email or address.
 - **SC-008**: A customer whose cart went stale sees every change listed before any order is created, in 100% of stale-cart tests.
+- **SC-009**: In 100% of stale-cart tests, no order is accepted for a dish that got "Contains nuts", was renamed, or lost a diet tag after the customer added it, until the customer has seen the change listed.
 
 ## Assumptions
 
