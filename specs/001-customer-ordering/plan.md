@@ -20,11 +20,11 @@ Features 002 to 005 add to these and don't replace them.
 
 **Language/Version**: JavaScript (ES modules) on Node 24 (`"engines": {"node": "24.x"}`; checked locally on v24.5.0).
 
-**Primary Dependencies**: None at runtime. Only Node built-ins: `node:http`, `node:sqlite` (`DatabaseSync`), `node:crypto`, `node:fs`, `node:path`. Development only: `playwright` and `axe-core` (see Complexity Tracking).
+**Primary Dependencies**: None at runtime. Only Node built-ins: `node:http`, `node:sqlite` (`DatabaseSync`), `node:crypto`, `node:fs`, `node:path`. Development only: `@playwright/test` and `axe-core` (see Complexity Tracking).
 
 **Storage**: One SQLite file, `$DATA_DIR/mesa.sqlite` (`./data` locally, `/data` on a Railway volume). The cart and the last confirmation are kept in the browser's localStorage.
 
-**Testing**: `node --test` with `node:assert`. `npm test` runs offline with no browser and a temporary `DATA_DIR` per test file. `npm run test:browser` uses Playwright and axe-core, also under `node --test`.
+**Testing**: `node --test` with `node:assert` for everything except the browser. `npm test` runs offline with no browser and a temporary `DATA_DIR` per test file. `npm run test:browser` runs `playwright test` (the `@playwright/test` runner) with axe-core, and its `toHaveScreenshot` compares the reference images within a tolerance (005 FR-D6-08).
 
 **Target Platform**: Linux container on Railway (UTC, HTTPS in front). Customers use current browsers on phones, tablets and computers.
 
@@ -59,11 +59,11 @@ These are the names from `docs/project2/diagrams/03-class.mmd`, used exactly.
 | Class | Kind | Module | Methods built here |
 |---|---|---|---|
 | `MenuPage` | page | `public/index.html` + `public/js/menu-page.js` | The DOM wiring for every page action: open menu, search, tags, add, quantity, remove, Place order, Copy link, Dismiss. It is the only module that touches `document`, `fetch` and `localStorage`. |
-| `Cart` | localStorage | `public/js/cart.js`, a DOM-free ES module with the storage passed in | `add(dish)`, `setQuantity(dishCode, quantity)`, `remove(dishCode)`, `total()`, `getSubmission()`, `updatePrices(menu)`, `clear()`. Added: `isLocked()` and `unlock()` (R18). |
+| `Cart` | localStorage | `public/js/cart.js`, a DOM-free ES module with the storage passed in | `add(dish)`, `setQuantity(dishCode, quantity)`, `remove(dishCode)`, `total()`, `getSubmission()`, `updatePrices(menu)`, `clear()`. `isLocked()`, `unlock()` (R18). |
 | `OrderingController` | controller | `src/ordering/ordering-controller.js` | `getMenu()`, `openStatus(now)`, `placeOrder(submissionId, items)`, `validate(items, now)`. The clock `now()` is passed in. |
 | `RestaurantStore` | handler | `src/data/restaurant-store.js` | `readMenu()`, `readRestaurant()` |
 | `OrderStore` | handler | `src/data/order-store.js` | `transaction(work)`, `findBySubmission(submissionId)`, `createOrder(submissionId, items)`. Features 002 and 003 add `listOrders`, `getOrder`, `saveStatus` and `findByToken` here. |
-| `Dish` | entity | table `Dish` | Every diagram field plus `containsNuts` (R16) |
+| `Dish` | entity | table `Dish` | Every diagram field, `containsNuts` included (R16) |
 | `Order` | entity | table `"Order"` | Every diagram field, created in full now so later features don't need a column migration |
 | `OrderLine` | entity | table `OrderLine` | `dishName`, `price`, `quantity`, plus the `orderNumber` link |
 
@@ -90,7 +90,8 @@ specs/001-customer-ordering/
 ```text
 package.json              # type: module, engines node 24.x, scripts, devDependencies only
 railway.json              # startCommand: npm run setup && npm start
-.gitignore                # data/, node_modules/, test/browser/screenshots/
+playwright.config.js      # testDir test/browser, Chromium, screenshot tolerance, updateSnapshots 'none'
+.gitignore                # data/, node_modules/, test/browser/screenshots/, test-results/, playwright-report/
 src/
 ├── server.js             # node:http: routes, static whitelist, headers, clock from TEST_NOW, listen 0.0.0.0:$PORT
 ├── db.js                 # open DatabaseSync, pragmas, migrations by PRAGMA user_version
@@ -122,10 +123,11 @@ test/
 ├── privacy-stack.test.js
 ├── sc-load.test.js
 └── browser/
-    └── menu-page.test.js # Playwright + axe-core: states, keyboard, live regions, widths, screenshots
+    ├── menu-page.test.js # @playwright/test + axe-core: states, keyboard, live regions, widths, screenshots
+    └── menu-page.test.js-snapshots/  # reference images, committed: menu Open at 1280 and 390 (FR-D6-08)
 ```
 
-**Structure Decision**: one project with the server in `src/` and the pages in `public/`. The code is grouped by module the way `01-context.mmd` groups it: `src/ordering/` is module A, and 002 and 003 add `src/staff/` and `src/tracking/` next to it. The stores shared by every module live in `src/data/`. `public/js/cart.js`, `menu-filter.js` and `format.js` have no DOM, so `node --test` imports them directly.
+**Structure Decision**: one project with the server in `src/` and the pages in `public/`. The code is grouped by module the way `01-context.mmd` groups it: `src/ordering/` is module A, and 002 and 003 add `src/staff/` and `src/tracking/` next to it. The stores shared by every module live in `src/data/`. `public/js/cart.js`, `menu-filter.js` and `format.js` have no DOM, so `node --test` imports them directly. `test/browser/` is the only folder `playwright test` reads, and `npm test` never reads it.
 
 ## Test Plan (requirement → test file)
 
@@ -140,7 +142,7 @@ Each test name starts with its ID, for example `FR-A3-05 same submission twice a
 | `a5-stock-season.test.js` | FR-A5-01, -06, -07 (shown on 30 Nov and gone on 1 Dec Costa Rica time), -10 ("Only {n} left" for 1 to 5 only). FR-A5-09 is tested by 002, which owns cancel. |
 | `privacy-stack.test.js` | FR-A3-01, -02, -26, SC-007; constitution III and IV: no personal fields in the contract, the token never appears in server output, the headers, no non-`node:` imports, `dependencies` empty, no `http(s)://` URLs in `public/` |
 | `sc-load.test.js` | SC-001 run locally (100 concurrent menu loads, p95 < 2 s). The same script runs against Railway with `BASE_URL`. |
-| `browser/menu-page.test.js` | FR-A1-03 and -10, FR-A2-08, FR-A3-06, -18 to -20, -25, -26, FR-AX-01 to -03. Every Screen State at 1280 and 390 px: axe has 0 violations, there's no sideways scroll, and a screenshot is saved for review (005 FR-D6-07). |
+| `browser/menu-page.test.js` | FR-A1-03 and -10, FR-A2-08, FR-A3-06, -18 to -20, -25, -26, FR-AX-01 to -03. Every Screen State at 1280 and 390 px: axe has 0 violations, there's no sideways scroll, and a screenshot is saved for review (005 FR-D6-07). Menu Open at 1280 and 390 is also compared with its reference image by `toHaveScreenshot` (005 FR-D6-08, SC-009). |
 
 SC-002 (9 of 10 users in 3 minutes) gets a written procedure with a pass mark before the page code. It is marked "not measured" until test users exist (R14).
 
@@ -148,7 +150,5 @@ SC-002 (9 of 10 users in 3 minutes) gets a written procedure with a pass mark be
 
 | Addition | Why needed | Simpler alternative rejected because |
 |---|---|---|
-| `playwright` (devDependency, not shipped) | The menu states, the 1280 and 390 px layouts, keyboard-only use, focus in the phone cart, live-region announcements and screenshots need a real browser. Node has no built-in browser. Approved by Ian Hu Pacheco on 2026-11-29 in specs/005-design-system. | Manual checks can't be repeated on every run. `node --test` on the pure modules covers the logic but not layout or focus. jsdom is also a dependency, and it has no layout or rendering. The library runs under `node --test` (not the `@playwright/test` runner), so there is still one test runner. The browser is installed once by hand and never downloaded by a test. |
+| `@playwright/test` (devDependency, not shipped) | The menu states, the 1280 and 390 px layouts, keyboard-only use, focus in the phone cart, live-region announcements and screenshots need a real browser. Node has no built-in browser. 005 FR-D6-08 also needs reference images compared within a small tolerance. Playwright approved by Ian Hu Pacheco on 2026-11-29 in specs/005-design-system; the `@playwright/test` runner chosen by Ian on 2026-11-29 for `toHaveScreenshot`. | Manual checks can't be repeated on every run. `node --test` on the pure modules covers the logic but not layout or focus. jsdom is also a dependency, and it has no layout or rendering. The plain `playwright` library under `node --test` would mean writing our own image diff and tolerance, which `toHaveScreenshot` already does. The cost is a second runner, kept to `test/browser/` only; `node --test` still runs everything else. The browser is installed once by hand and never downloaded by a test. |
 | `axe-core` (devDependency, not shipped) | The WCAG 2.2 A and AA checks, contrast included, need a rules engine run in the browser. Approved by Ian Hu Pacheco on 2026-11-29 in specs/005-design-system. | Writing contrast and ARIA rules by hand would be a worse, untested copy of axe. It is loaded into the page with `page.addScriptTag({ path })` from `node_modules`, so no wrapper package is needed. |
-| `containsNuts` column on `Dish`, not in `03-class.mmd` | The spec requires a "Contains nuts" warning that isn't a filter tag (FR-A4-08 and -09, Baseline Changes). | Keeping it inside `tags` would make it filterable and break FR-A4-03. The diagram should gain `+Boolean containsNuts` (R16). |
-| `Cart.isLocked()` and `Cart.unlock()`, not in `03-class.mmd` | FR-A3-24 locks the cart while a submission is waiting or not confirmed, and every refusal must unlock it. | Unlocking only in `updatePrices(menu)` would refresh prices on a "closed" refusal without listing the changes, which breaks FR-A3-11. |

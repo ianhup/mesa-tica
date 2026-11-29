@@ -30,7 +30,7 @@ Read by `RestaurantStore.readRestaurant()`, with `weeklyHours` parsed.
 | `available` | INTEGER NOT NULL | `0` or `1`; `0` is the staff "sold out" mark |
 | `ingredients` | TEXT NOT NULL | JSON array of strings, default `[]` |
 | `tags` | TEXT NOT NULL | JSON array, each one of `vegan`, `vegetarian`, `gluten free`, `spicy`, `nut free` |
-| `containsNuts` | INTEGER NOT NULL | `0` or `1`, default `0`; not in the diagram (research R16) |
+| `containsNuts` | INTEGER NOT NULL | `0` or `1`, default `0` (research R16) |
 | `stock` | INTEGER NOT NULL | `CHECK (stock >= 0)` |
 | `endDate` | TEXT | `NULL` or `YYYY-MM-DD` |
 

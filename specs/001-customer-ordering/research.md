@@ -77,9 +77,9 @@ brief and the diagrams leave open. The probes were run locally on Node v24.5.0.
 
 ## R13. Tests
 
-- **Decision**: Everything runs under `node --test`. API tests use `test/helpers.js`, which makes a temporary `DATA_DIR`, runs the migrations and seed, starts the server on port 0 with a fixed clock, and returns `baseUrl`. Pure browser modules are imported straight from `public/js/`. Browser tests use the `playwright` library (Chromium) and inject `axe-core` from `node_modules`. Scripts: `"test": "node --test test/*.test.js"` (offline, no browser) and `"test:browser": "node --test test/browser/*.test.js"`. Chromium is installed once with `npx playwright install chromium`, never by a test.
-- **Rationale**: There is one runner and one style of assertion. `npm test` stays fast and needs no download. A test can't silently download a browser, which an earlier run did.
-- **Alternatives considered**: the `@playwright/test` runner (a second runner; 005 may still add it if its reference-image comparison needs `toHaveScreenshot`); mocking `fetch` in place of a real server (FR-A3-05 has to hit the real transaction).
+- **Decision**: Everything except the browser tests runs under `node --test`. API tests use `test/helpers.js`, which makes a temporary `DATA_DIR`, runs the migrations and seed, starts the server on port 0 with a fixed clock, and returns `baseUrl`. Pure browser modules are imported straight from `public/js/`. Browser tests use the `@playwright/test` runner (Chromium) and inject `axe-core` from `node_modules`; they start the server with the same `test/helpers.js` in `beforeAll`. `playwright.config.js` sets `testDir: 'test/browser'`, `expect.toHaveScreenshot.maxDiffPixelRatio` (the FR-D6-08 tolerance, starting at `0.01`) and `updateSnapshots: 'none'`, so a reference image is only written by `npx playwright test --update-snapshots` after Ian approves it (FR-D6-09). The reference images live in `test/browser/menu-page.test.js-snapshots/` and are committed; the review screenshots for FR-D6-07 go to `test/browser/screenshots/` and are not. Scripts: `"test": "node --test test/*.test.js"` (offline, no browser) and `"test:browser": "playwright test"`. Chromium is installed once with `npx playwright install chromium`, never by a test.
+- **Rationale**: `toHaveScreenshot` already does the reference comparison with a tolerance, disables animations and waits for a stable picture, so we don't write an image diff. `npm test` stays fast and needs no download. A test can't silently download a browser, which an earlier run did. The two runners never overlap: `node --test` reads `test/*.test.js` and `playwright test` reads only `test/browser/`.
+- **Alternatives considered**: the plain `playwright` library under `node --test` (one runner, but we would write and test our own PNG diff and tolerance); mocking `fetch` in place of a real server (FR-A3-05 has to hit the real transaction).
 
 ## R14. Usability target SC-002
 
@@ -93,10 +93,11 @@ brief and the diagrams leave open. The probes were run locally on Node v24.5.0.
 - **Rationale**: Locally it proves the server isn't the bottleneck. The Railway run is the real evidence. The script doesn't simulate the 10 Mbps connection, which is recorded as a limit.
 - **Alternatives considered**: k6 or autocannon (dependencies).
 
-## R16. Gap: `containsNuts` is missing from 03-class.mmd
+## R16. `Dish.containsNuts`
 
 - **Decision**: Add the `Dish.containsNuts` boolean column, and a DB `CHECK` that a dish with `containsNuts = 1` has no `nut free` tag (FR-A4-09). JSON key: `containsNuts`.
-- **Follow-up for Ian**: add `+Boolean containsNuts` to `Dish` in `docs/project2/diagrams/03-class.mmd`. I didn't edit the diagram.
+- **Rationale**: The spec requires a "Contains nuts" warning that isn't a filter tag (FR-A4-08 and -09). Keeping it inside `tags` would make it filterable and break FR-A4-03.
+- **Diagram**: `+Boolean containsNuts` was added to `Dish` in `docs/project2/diagrams/03-class.mmd` on 2026-11-29, together with `Cart.isLocked()` and `Cart.unlock()` (R18).
 
 ## R17. Railway
 
@@ -106,7 +107,7 @@ brief and the diagrams leave open. The probes were run locally on Node v24.5.0.
 ## R18. Cart lock and retry answers
 
 - **Decision**: `getSubmission()` creates the id if it is missing, sets `locked = true`, saves, and returns `{ submissionId, items }`. While the cart is locked, `add`, `setQuantity` and `remove` return `{ ok: false, error: 'locked' }`. A 200 makes the page save the last confirmation and call `clear()`. A 422 `menu_changed` calls `updatePrices(menu)`, which rewrites the lines and unlocks. Any other 422 calls `unlock()`. A network error or no answer within 10 s (`AbortSignal.timeout(10000)`) keeps the cart locked and shows "Not confirmed yet". After a reload, a locked cart shows the same state. A retry returns the order's current status, which can be past Received if staff already moved it.
-- **Rationale**: This follows the clarification of 2026-11-28 and FR-A3-20, -21 and -24.
+- **Rationale**: This follows the clarification of 2026-11-28 and FR-A3-20, -21 and -24. `isLocked()` and `unlock()` are separate methods (now in `03-class.mmd`) because unlocking only in `updatePrices(menu)` would refresh prices on a `closed` refusal without listing the changes, which breaks FR-A3-11.
 
 ## R19. Seed data
 
