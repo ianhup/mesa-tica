@@ -1,19 +1,16 @@
 <!--
 Sync Impact Report
-- Version change: template (unversioned) → 1.0.0
-- Modified principles (template slot → new title):
-  - PRINCIPLE_1 → I. Test-First (NON-NEGOTIABLE)
-  - PRINCIPLE_2 → II. Accessible to Everyone
-  - PRINCIPLE_3 → III. Customer Privacy
-  - PRINCIPLE_4 → IV. Simple Stack
-  - PRINCIPLE_5 → V. Design Quality, Desktop First
-- Added sections: Product Baseline and Requirements; Development Workflow and Quality Gates;
-  Governance (filled)
+- Version change: 1.0.0 → 1.1.0 (MINOR: new baseline guidance)
+- Changed: the rules use shall and shall not instead of MUST; Ian is the only owner; the
+  screen reader pass is done once per page before the hand-in (II and the done gate).
+- Added: "Approved additions for Project 3" in Product Baseline and Requirements, and the
+  items left for later in Scope.
 - Removed sections: none
-- Templates: plan, spec and tasks templates read this file at runtime; not modified here.
-- Follow-up TODOs: none. Note: docs/project2/README.md and diagrams/README.md point to
-  `context/one-pagers/` and `prompts/`; in this repo the one-pagers are at
-  `docs/project2/one-pagers/` and `prompts/` is absent.
+- Templates: not modified.
+- Follow-up TODOs: none. Note: docs/project2/README.md points to `context/one-pagers/`; in
+  this repo the one-pagers are at `docs/project2/one-pagers/`.
+
+Earlier: template (unversioned) → 1.0.0, the first version from /speckit-constitution.
 -->
 # Mesa Tica Constitution
 
@@ -104,8 +101,25 @@ Rationale: a restaurant is judged on care; the ordering page is the first thing 
 - **No silent drops.** A feature may add to the baseline. It shall not remove or weaken a
   baseline promise unless Ian approves it explicitly. Each approved change shall
   be listed in the spec under "Baseline changes" with the approval and the reason.
+- **Approved additions for Project 3.** Ian approved these on 2026-11-28. They add to the
+  baseline, and the specs do not need to ask again:
+  - menu search by dish name and by ingredient (searching "chicken" finds the cordon bleu);
+  - tags on dishes (vegan, vegetarian, gluten free, spicy, nuts) and a tag filter, where a dish
+    shows only if it has every tag picked;
+  - 1 to 99 of each dish in a cart, and never more than are left in stock;
+  - a stock count per dish, set by hand by staff; at 0 the dish shows as sold out;
+  - an end date for seasonal dishes; after that date customers no longer see the dish;
+  - a menu admin page for staff: sold out, stock, end date, a dish's name and price, and new
+    dishes;
+  - the staff board in columns by status; the Collected, Cancelled and All filters list newest
+    first, and the active queue stays oldest first;
+  - staff sign-in lasts 8 hours, and a command takes an employee off the staff;
+  - an "I got it" tap for the customer, which only confirms; staff still mark Collected;
+  - problem notes: a customer can send one once the order is Ready or Collected; staff see a
+    problems list with a badge and mark each note handled.
 - **Scope.** One restaurant, pickup only, guest ordering, payment at collection. Staff accounts
-  come from setup; there is no sign-up.
+  come from setup; there is no sign-up. Left for later: coupons, a light and dark switch, and a
+  second restaurant.
 - **Requirement language.** Each requirement is one sentence that starts with "The system
   shall" or "The system shall not", has a unique ID, and is testable. Each requirement traces
   to a baseline story (A1–C3) or is marked as new.
@@ -139,4 +153,4 @@ Rationale: a restaurant is judged on care; the ordering page is the first thing 
 - Compliance is checked in every plan's Constitution Check and at the done gate before merge.
   A failed check blocks the merge until it is fixed or an amendment is approved.
 
-**Version**: 1.0.0 | **Ratified**: 2026-11-28 | **Last Amended**: 2026-11-28
+**Version**: 1.1.0 | **Ratified**: 2026-11-28 | **Last Amended**: 2026-11-28
