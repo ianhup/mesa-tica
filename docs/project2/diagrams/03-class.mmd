@@ -13,6 +13,8 @@ classDiagram
             +remove(dishCode)
             +total()
             +getSubmission()
+            +isLocked()
+            +unlock()
             +updatePrices(menu)
             +clear()
         }
@@ -81,6 +83,7 @@ classDiagram
             +Boolean available
             +List~String~ ingredients
             +List~String~ tags
+            +Boolean containsNuts
             +Integer stock
             +Date endDate
         }
