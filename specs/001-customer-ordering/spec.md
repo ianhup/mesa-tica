@@ -20,6 +20,16 @@
 | A4 | Find a dish by search and tags | New (approved Project 3 addition) |
 | A5 | Order only what is in stock and in season | New (approved Project 3 addition) |
 
+## Clarifications
+
+### Session 2026-11-28
+
+- Q: After an order goes "Not confirmed yet", may the customer still edit the cart before pressing Place order again? → A: No. The cart is locked while a submission is waiting or not confirmed; a confirmation clears it, and a refusal unlocks it with the reason shown.
+- Q: Should the "nuts" tag mean the dish contains nuts, even though filtering by it then shows only dishes with nuts? → A: Use both: a "nut free" filter tag, and a "Contains nuts" warning on dishes that is shown but cannot be filtered by.
+- Q: If the customer reloads or closes the page after the confirmation, should the order number and tracking link still be there on that device? → A: Yes. The last confirmation is kept on the device and shown on the menu page until the customer presses Dismiss or a new order is confirmed.
+- Q: Should the menu show customers how many of each dish are left? → A: Show "Only {n} left" on the dish card when 5 or fewer are left; show nothing above 5.
+- Q: Should each dish card list the dish's ingredients? → A: Yes. Every dish card shows an "Ingredients:" line under the description.
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Browse the menu and see if the restaurant is open (Story A1, Priority: P1)
@@ -32,7 +42,7 @@ Maya has 30 minutes between classes. She opens the menu and sees every dish on s
 
 **Acceptance Scenarios**:
 
-1. **Given** the restaurant is open, **When** Maya opens the menu, **Then** she sees every dish in season with its name, description, price (for example ₡4,500), tags and availability, and the page says the restaurant is open.
+1. **Given** the restaurant is open, **When** Maya opens the menu, **Then** she sees every dish in season with its name, description, ingredients, price (for example ₡4,500), tags and availability, and the page says the restaurant is open.
 2. **Given** a dish is sold out, **When** Maya views the menu, **Then** the dish is still listed, it is marked "Sold out" in text, and its Add control is off.
 3. **Given** it is 09:59 Costa Rica time and the restaurant opens at 10:00, **When** Maya opens the menu, **Then** the page says it is closed and opens today at 10:00, she can still browse and fill her cart, and Place order is off.
 4. **Given** it is exactly 21:00 and the restaurant closes at 21:00, **When** Maya opens the menu, **Then** the page says it is closed and names the next opening day and time.
@@ -88,7 +98,7 @@ Maya wants something with chicken, or something vegan and gluten free. She types
 
 **Acceptance Scenarios**:
 
-1. **Given** the menu has a cordon bleu whose ingredients include chicken, **When** Maya searches "chicken", **Then** the cordon bleu shows, and so does every other dish with "chicken" in its name or ingredients.
+1. **Given** the menu has a cordon bleu whose ingredients include chicken, **When** Maya searches "chicken", **Then** the cordon bleu shows with chicken in its "Ingredients:" line, and so does every other dish with "chicken" in its name or ingredients.
 2. **Given** Maya searches "CHICKEN" or "Chicken", **When** the results show, **Then** they are the same as for "chicken".
 3. **Given** Maya picks the tags vegan and gluten free, **When** the menu updates, **Then** only dishes that have both tags show.
 4. **Given** a search and tags that match nothing, **When** the menu updates, **Then** Maya sees "No dishes match" and a control that clears the search and tags.
@@ -106,11 +116,12 @@ Staff keep a count of how many of each dish are left and set an end date for sea
 
 **Acceptance Scenarios**:
 
-1. **Given** 3 Beef empanadas are left, **When** Maya sets the quantity to 4, **Then** the cart keeps the previous quantity and tells her only 3 are left.
-2. **Given** Maya has 3 Beef empanadas in her cart and another order takes 2 of them, **When** she presses Place order, **Then** no order is created and she sees that only 1 is left. Her cart line is set to 1 for her to review.
-3. **Given** a dish in Maya's cart sold out after she added it, **When** she presses Place order, **Then** no order is created, she sees that the dish sold out, and it is taken out of her cart for her to review.
-4. **Given** a seasonal dish has an end date of 30 November, **When** Maya opens the menu on 30 November, **Then** the dish shows. **When** she opens it on 1 December, **Then** the dish does not show and search does not find it.
-5. **Given** a seasonal dish in Maya's cart passed its end date, **When** she presses Place order, **Then** no order is created and she sees the dish is no longer on the menu.
+1. **Given** 3 Beef empanadas are left, **When** Maya views the menu, **Then** the dish card says "Only 3 left". **When** a dish has 6 or more left, **Then** no count is shown.
+2. **Given** 3 Beef empanadas are left, **When** Maya sets the quantity to 4, **Then** the cart keeps the previous quantity and tells her only 3 are left.
+3. **Given** Maya has 3 Beef empanadas in her cart and another order takes 2 of them, **When** she presses Place order, **Then** no order is created and she sees that only 1 is left. Her cart line is set to 1 for her to review.
+4. **Given** a dish in Maya's cart sold out after she added it, **When** she presses Place order, **Then** no order is created, she sees that the dish sold out, and it is taken out of her cart for her to review.
+5. **Given** a seasonal dish has an end date of 30 November, **When** Maya opens the menu on 30 November, **Then** the dish shows. **When** she opens it on 1 December, **Then** the dish does not show and search does not find it.
+6. **Given** a seasonal dish in Maya's cart passed its end date, **When** she presses Place order, **Then** no order is created and she sees the dish is no longer on the menu.
 
 ---
 
@@ -127,7 +138,7 @@ Staff keep a count of how many of each dish are left and set an end date for sea
 - **Menu cannot load**: Maya sees an error message and a Try again control. The cart she already has is kept.
 - **Every dish is out of season or the menu is empty**: Maya sees "No dishes available right now", not a blank page.
 - **Empty cart**: Place order is off, and the cart says it is empty.
-- **No answer from the server**: the page says "Not confirmed yet", keeps the cart and its submission, and Place order sends the same submission again.
+- **No answer from the server**: the page says "Not confirmed yet", keeps the cart and its submission, and Place order sends the same submission again. The cart stays locked until an answer arrives, so a confirmation always matches the cart on screen.
 
 ## Requirements *(mandatory)*
 
@@ -137,7 +148,7 @@ Every requirement names its story. A4 and A5 are new stories from the approved P
 
 #### A1. Browse the menu
 
-- **FR-A1-01**: The system shall show every dish in season with its name, description, price and tags.
+- **FR-A1-01**: The system shall show every dish in season with its name, description, an "Ingredients:" line, price and tags.
 - **FR-A1-02**: The system shall show prices in whole colones in the form ₡4,500, and the price shown shall be the final price, with no taxes or fees added.
 - **FR-A1-03**: The system shall keep sold-out dishes on the menu and mark each one "Sold out" in text, not by color alone.
 - **FR-A1-04**: The system shall not let a customer add a sold-out dish to the cart.
@@ -184,16 +195,21 @@ Every requirement names its story. A4 and A5 are new stories from the approved P
 - **FR-A3-21**: The system shall clear the cart only after a confirmation arrives.
 - **FR-A3-22**: The system shall not take online payment.
 - **FR-A3-23**: The system shall not let the customer change or cancel an order after it is accepted.
+- **FR-A3-24**: The system shall not let the customer add, change or remove cart lines while a submission is waiting for its answer or not confirmed yet, and shall unlock the cart when a refusal arrives.
+- **FR-A3-25**: The system shall keep the last confirmation (order number, tracking link and status at acceptance) on the customer's device and show it on the menu page after a reload, until the customer presses Dismiss or a new order is confirmed.
+- **FR-A3-26**: The system shall not send the kept confirmation to the server or to any other site.
 
 #### A4. Find a dish (new)
 
 - **FR-A4-01**: The system shall let the customer search the menu by text.
 - **FR-A4-02**: The system shall show a dish in search results when the search text appears in its name or in any of its ingredients, ignoring case, accents and spaces at the start and end.
-- **FR-A4-03**: The system shall give each dish zero or more tags from this set: vegan, vegetarian, gluten free, spicy, nuts.
+- **FR-A4-03**: The system shall give each dish zero or more filter tags from this set: vegan, vegetarian, gluten free, spicy, nut free.
 - **FR-A4-04**: The system shall let the customer pick one or more tags and show only the dishes that have every picked tag.
 - **FR-A4-05**: The system shall apply the search and the tags together, showing only dishes that match both.
 - **FR-A4-06**: The system shall show "No dishes match" and a control that clears the search and the tags when nothing matches.
 - **FR-A4-07**: The system shall include sold-out dishes in search and filter results, marked "Sold out".
+- **FR-A4-08**: The system shall show a "Contains nuts" warning in text on every dish that contains nuts, and shall not offer it as a filter.
+- **FR-A4-09**: The system shall not give the "nut free" tag to a dish that has the "Contains nuts" warning.
 
 #### A5. Stock and seasonal dishes (new)
 
@@ -206,6 +222,7 @@ Every requirement names its story. A4 and A5 are new stories from the approved P
 - **FR-A5-07**: The system shall show a dish with an end date through the end of that day in restaurant time, and shall not show it, in the menu or in search, from the next day on.
 - **FR-A5-08**: The system shall refuse a submission not already accepted when it holds a dish past its end date, and remove that dish from the cart for the customer to review.
 - **FR-A5-09**: The system shall not give stock back when an order is cancelled; staff correct the count by hand on the menu admin page.
+- **FR-A5-10**: The system shall show "Only {n} left" on a dish's card when 1 to 5 are left, and shall not show the stock count when more than 5 are left.
 
 #### Accessibility on the menu page
 
@@ -224,26 +241,34 @@ Every requirement names its story. A4 and A5 are new stories from the approved P
 | Closed | Dishes, cart, "Closed. Opens {day} at {time}". Place order is off. |
 | No matches | "No dishes match" and a Clear search and tags control. |
 | Sold out dish | The dish card with "Sold out" in text and Add off. |
+| Low stock | The dish card with "Only {n} left" in text when 1 to 5 are left. |
+| Contains nuts | The dish card with a "Contains nuts" warning in text. |
 | Empty cart | "Your cart is empty". Place order is off. |
 | Quantity refused | The previous quantity and a message next to the field: "Enter a whole number from 1 to 99" or "Only {n} left". |
-| Submitting | Place order off and "Placing your order…". |
-| Not confirmed yet | "Not confirmed yet. Press Place order to try again." The cart is kept. |
+| Submitting | Place order off, the cart locked, and "Placing your order…". |
+| Not confirmed yet | "Not confirmed yet. Press Place order to try again." The cart is kept and locked. |
 | Menu changed (conflict) | A list of each change (new price, fewer left, sold out, no longer on the menu), the updated cart and total, and Place order on again. |
 | Refused: closed | "We are closed. Opens {day} at {time}". The cart is kept. |
 | Confirmed | Order number, status Received, tracking link, Copy link, the tip to save the link, "Pay at pickup". |
+| Last order kept | After a reload: the last order number and tracking link with Copy link and a Dismiss control, above the menu. |
 | Copy failed | The link selected in a read-only field with "Copy the link by hand". |
 
 All states are designed for desktop (1280 px) first and then phone (390 px), as the constitution requires.
 
 ### Baseline Changes
 
-None. This feature keeps everything one-pager A and the A1 to A3 diagrams promise, and adds only the Project 3 items the constitution already approves (search, tags, 1 to 99, stock, end dates).
+This feature keeps everything one-pager A and the A1 to A3 diagrams promise, and adds the Project 3 items the constitution already approves (search, tags, 1 to 99, stock, end dates). One approved change to those additions:
+
+| Change | Approved | Reason |
+|---|---|---|
+| The "nuts" tag becomes a "nut free" filter tag, plus a "Contains nuts" warning on dishes that is not a filter. | Ian Hu Pacheco, 2026-11-28 (`/speckit-clarify`) | With the "every tag picked" rule, a "nuts" filter would show a nut-allergic customer only the dishes they must avoid. |
 
 ### Key Entities
 
-- **Dish**: something on the menu. Code, name, description, price in whole colones, sold-out mark, ingredients, tags, stock left, optional end date.
+- **Dish**: something on the menu. Code, name, description, price in whole colones, sold-out mark, ingredients, filter tags, a contains-nuts mark, stock left, optional end date.
 - **Restaurant**: the one restaurant. Time zone, weekly opening hours, collection instructions, contact.
 - **Cart**: kept on the customer's device. Lines (dish, quantity, the price the customer saw) and one submission identifier while an order attempt is open.
+- **Last confirmation**: kept on the customer's device only. Order number, tracking link and status at acceptance. Replaced by the next confirmation, removed by Dismiss.
 - **Order**: an accepted pickup order. Unique number, submission identifier (one order per identifier), private tracking token, time submitted, status (starts at Received), total. No customer personal data.
 - **Order line**: one dish in an order, with the dish name, price and quantity saved at acceptance.
 
