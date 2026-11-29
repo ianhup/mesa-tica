@@ -216,3 +216,19 @@ It asked three questions and then said nothing else was unclear (`b0b15a6`).
 | 2 | What shows when the page comes back from the background? | A: check at once, and warn if the last check is over 5 seconds old | An old status must never look current, even for a moment. |
 | 3 | Do "I got it" and Send work while updates are unavailable? | A: yes, with "Not sent. Try again." if they fail | Signal at a counter is often bad, and the server still checks the real status when they arrive. |
 
+### 3.4 Menu admin
+
+Branch: `02-spec-menu-admin`, same Claude Code session as the spec.
+
+```text
+/speckit-clarify Look for anything in the menu admin spec that is still unclear and would change what we store, what staff see, or the tests we write.
+```
+
+It asked three questions and then said nothing else that mattered was still open (`754a32a`).
+
+| # | Question | My answer | Why |
+|---|---|---|---|
+| 1 | Does a save of the edit form change and check only the fields the employee edited, or every field? | A: only the changed fields, one history entry for each, one new version of the dish per save; a save with no changes sends nothing | A price change must not be refused for an end date or a stock count Luis never touched. |
+| 2 | Is Place order refused when a dish in the cart got "Contains nuts" or a new name, like a price change? | B, plus removed diet tags: refused when the dish got "Contains nuts", a new name, or lost vegan, vegetarian, gluten free or nut free (not spicy) | A dish that loses its gluten free tag is the same safety problem for someone with celiac disease. |
+| 3 | Does every vegan dish also count as vegetarian? | A: picking vegan checks vegetarian too; clearing vegetarian on a vegan dish asks "Remove vegan as well?" | A customer who filters by vegetarian must see every vegan dish. |
+
