@@ -137,13 +137,13 @@ sit together.
 
 ### Changes to the earlier plans
 
-These come from this spec and replace what the earlier plans said. The earlier plan files are
-not edited in this run.
+This spec changed these in the earlier plan files, on 2026-11-29, so they say the same as this plan:
 
-- **001 R12**: `tokens.css` and `parts.css` follow [contracts/tokens-and-parts.md](contracts/tokens-and-parts.md). The raw-value test is `test/d1-tokens.test.js`, and its one allowed exception is the breakpoint `60em`, not any `px` width.
+- **001 R12**: `tokens.css` and `parts.css` follow [contracts/tokens-and-parts.md](contracts/tokens-and-parts.md), the focus ring is 3 px, and the raw-value test is `test/d1-tokens.test.js`, with `60em` as its one allowed exception.
 - **002 R13**: Mark collected opens the shared confirm dialog on top of the order dialog, in place of swapping the order dialog's controls (005 FR-D2-17). The cancel reason stays a step inside the order dialog, since it is a form and not a question.
-- **002 plan**: the staff test keeps reference images for Board, Ready and Cancelled at both widths (005 FR-D6-08). The 002 plan did not list them.
-- **All four browser tests**: their states come from `test/browser/states.js`, and each state runs through `checkState` with both data sets (R9, R11).
+- **002 plan**: the staff test keeps reference images for Board, Ready and Cancelled at both widths (005 FR-D6-08), in `staff-page.test.js-snapshots/`.
+- **003 R10**: the stale warning sits above the status, not under it (005 FR-D4-08).
+- **All four browser tests** (plans and quickstarts): their states come from `test/browser/states.js`, and each state runs through `checkState` with both data sets (R9, R11).
 
 ## Test Plan (requirement → test file)
 

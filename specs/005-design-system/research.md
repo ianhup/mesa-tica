@@ -38,7 +38,7 @@ they are except for the changes listed in the plan.
 
 - **Decision**: One part, `dialog.confirm`, for "Mark #{number} collected?", "Remove Contains nuts from {dish}?" and "Remove vegan as well?". It holds a `<form method="dialog">` with the question as `<h2>`, the safe button first with `value="safe"` and `autofocus`, and the action button with `value="confirm"`. The page calls `showModal()`, and on `close` acts only when `returnValue === 'confirm'`. Escape fires the native `cancel`, which closes with an empty `returnValue`, so it is the safe choice and sends nothing. On `close` the page moves focus back to the control that opened it. On the staff page it opens on top of the order dialog. At 390 px the buttons stack, safe one first.
 - **Rationale**: The native modal dialog moves focus in and keeps it in (FR-D2-18) with no trap code, and stacking two modal dialogs is native. Focus return is written out because browsers have differed on it.
-- **Alternatives considered**: 002 R13's swap of the order dialog's controls (it isn't the same part as menu admin's question, which FR-D2-17 needs); a shared `confirm.js` module (the native form already does the work; each page needs only its `close` handler).
+- **Alternatives considered**: swapping the order dialog's controls, which 002 R13 first planned and now replaces with this dialog (it isn't the same part as menu admin's question, which FR-D2-17 needs); a shared `confirm.js` module (the native form already does the work; each page needs only its `close` handler).
 
 ## R7. Motion
 
@@ -68,7 +68,7 @@ they are except for the changes listed in the plan.
 ## R11. The long-text set
 
 - **Decision**: A second database for the same tests, filled through the real API after setup: 11 dishes added through `POST /api/staff/menu` (60-character names, one of them a single word with no spaces; 300-character descriptions with a 40-character unbroken word; prices of ₡999,999), orders numbered #99945 to #99999 after the next order number is set in the temporary database, a cancel reason and a note of 200 characters, and a cart of 99 × ₡999,999 = ₡98,999,901. The full list is in [data-model.md](data-model.md#long-text-set). Each state's setup reaches dishes and orders by role (`soldOut`, `lowStock`, `nuts`, `ready`…), so the same setup runs on both sets.
-- **Rationale**: The spec's edge case asks for "every tag plus Contains nuts" and "Sold out and Only {n} left on one card", but 001 FR-A4-09 refuses nut free with Contains nuts, and a dish can't be sold out and low at once. So the long-text set has one dish with four tags plus Contains nuts and one with all five tags and "Only 3 left". Setting only the next order number is the one direct database write, because no route sets it.
+- **Rationale**: The spec's edge case first asked for "every tag plus Contains nuts" and "Sold out and Only {n} left on one card", but 001 FR-A4-09 refuses nut free with Contains nuts, and a dish can't be sold out and low at once. So the long-text set has one dish with four tags, Contains nuts and Sold out, and one with all five tags and "Only 3 left". The spec's D3 scenario 5 and its "Many labels on one dish" edge case were changed on 2026-11-29 to name these two dishes. Setting only the next order number is the one direct database write, because no route sets it.
 - **Alternatives considered**: a second setup script (setup never overwrites, by 001's rule); writing every row by SQL (skips the checks the real routes make).
 
 ## R12. Class diagram

@@ -84,7 +84,7 @@ On the counter computer, Luis sees the Received, Preparing and Ready columns sid
 2. **Given** the menu page at 390 px with 2 items in the cart, **When** Maya looks at the bottom of the screen, **Then** she sees a bar with the number of items, the total and View cart.
 3. **Given** that bar, **When** Maya taps View cart, **Then** the cart opens full screen with its heading and Close at the top and the total and Place order fixed at the bottom, focus moves to the cart heading, and the menu behind cannot be reached by keyboard, tap or screen reader. **When** she closes it, **Then** focus returns to the bar.
 4. **Given** the menu at 390 px, **When** Maya tabs to the last dish's Add button, **Then** it is not hidden behind the cart bar.
-5. **Given** a dish with a 60-character name, a 300-character description and every tag plus "Contains nuts", **When** its card shows at 390 px, **Then** all the text shows in full, wraps, and nothing overlaps.
+5. **Given** two dishes with 60-character names and 300-character descriptions, one with the tags vegan, vegetarian, gluten free and spicy, "Contains nuts" and "Sold out", and one whose name is a single word with no spaces, with all five tags and "Only 3 left", **When** their cards show at 390 px, **Then** all the text shows in full, wraps, and nothing overlaps.
 6. **Given** the staff board at 390 px, **When** Luis opens it, **Then** the Received, Preparing and Ready columns are stacked in that order, each with its heading and count, and nothing scrolls sideways.
 7. **Given** the menu admin list at 390 px, **When** Elena opens it, **Then** each dish shows as a card with its labelled values, not a wide table.
 8. **Given** any page, **When** the text is enlarged to 200%, **Then** all text and controls still show in full with no sideways scrolling.
@@ -151,7 +151,7 @@ When the cart opens or a status changes, it moves a little and quickly, then sto
 ### Edge Cases
 
 - **Longest text**: dish names of 60 characters, descriptions of 300, cancel reasons and notes of 200, a single word with no spaces, prices up to ₡999,999 and cart totals up to ₡98,999,901, order numbers up to #99999. All wrap or fit, and none are cut off or overlap. This is the long-text set the automated checks run on (FR-D6-12); screenshots use the demo data.
-- **Many labels on one dish**: all five tags, "Contains nuts", "Sold out" and "Only {n} left" on one card wrap to new lines and stay readable.
+- **Many labels on one dish**: a dish can't be nut free and contain nuts, or be sold out with some left, so the most labels show on two cards: vegan, vegetarian, gluten free, spicy, "Contains nuts" and "Sold out" on one, and all five tags and "Only {n} left" on the other. On both, the labels wrap to new lines and stay readable.
 - **Long cart on desktop**: with 20 lines, the cart's lines scroll inside the cart and the total and Place order stay in view.
 - **Long column on the board**: 50 orders in one column make the page longer; the column headings and counts stay readable and nothing scrolls sideways.
 - **Phone keyboard open**: in the cart, a form, or the note field at 390 px, the focused field and its Save, Send or Place order control can still be reached. In the full-screen cart, the lines scroll between the heading and the fixed total and Place order.

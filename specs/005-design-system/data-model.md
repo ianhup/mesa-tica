@@ -68,7 +68,7 @@ Same clocks. Built after setup through the real routes (research R11).
 |---|---|---|---|---|---|
 | `plain` | 60 characters, several words | 300 characters with one 40-character word | ₡999,999 | 999 | vegan, vegetarian, gluten free, spicy, Contains nuts |
 | `lowStock` | 60 characters, one word with no spaces | 300 characters | ₡999,999 | 3 | all five tags |
-| `soldOut` | 60 characters | 300 characters | ₡999,999 | 0 | none |
+| `soldOut` | 60 characters, several words | 300 characters | ₡999,999 | 0 | vegan, vegetarian, gluten free, spicy, Contains nuts |
 | `nuts` | same dish as `plain` | | | | |
 | 8 more | 60 characters each | 300 characters | ₡999,999 | 999 | none |
 
