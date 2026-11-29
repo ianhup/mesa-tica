@@ -79,6 +79,10 @@ classDiagram
             +String description
             +Integer price
             +Boolean available
+            +List~String~ ingredients
+            +List~String~ tags
+            +Integer stock
+            +Date endDate
         }
         class Order {
             <<entity>>
@@ -90,6 +94,7 @@ classDiagram
             +Integer version
             +Integer total
             +String cancellationReason
+            +DateTime customerConfirmedAt
         }
         class OrderLine {
             <<entity>>
@@ -104,6 +109,13 @@ classDiagram
             +String employeeId
             +DateTime changedAt
             +String reason
+        }
+        class ProblemNote {
+            <<entity>>
+            +String text
+            +DateTime sentAt
+            +Boolean handled
+            +String handledBy
         }
     }
 
@@ -120,3 +132,4 @@ classDiagram
     OrderStore ..> Order : saves
     Order "1" *-- "1..*" OrderLine
     Order "1" *-- "0..*" StatusChange
+    Order "1" *-- "0..*" ProblemNote
