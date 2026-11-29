@@ -7,8 +7,7 @@ Sync Impact Report
   items left for later in Scope.
 - Removed sections: none
 - Templates: not modified.
-- Follow-up TODOs: none. Note: docs/project2/README.md points to `context/one-pagers/`; in
-  this repo the one-pagers are at `docs/project2/one-pagers/`.
+- Follow-up TODOs: none.
 
 Earlier: template (unversioned) → 1.0.0, the first version from /speckit-constitution.
 -->
