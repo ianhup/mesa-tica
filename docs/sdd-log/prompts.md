@@ -170,3 +170,19 @@ Five questions. I took the recommended answer each time, after checking each one
 | 4 | Are wrong sign-ins limited? | B: 10 wrong tries from one network address in 15 minutes block it for 15 minutes; usernames never lock | It stops guessing, and a stranger cannot lock Luis out by typing his username. |
 | 5 | How does a card show the time of an order from an earlier day? | B: "Yesterday 20:55" or "27 Nov 20:55" | An old forgotten order must not look new. |
 
+### 3.3 Order tracking
+
+Branch: `02-spec-tracking`, same Claude Code session as the spec.
+
+```text
+/speckit-clarify Look for anything in the order tracking spec that is still unclear and would change what we store, what the customer sees, or the tests we write.
+```
+
+It asked three questions and then said nothing else was unclear (`b0b15a6`).
+
+| # | Question | My answer | Why |
+|---|---|---|---|
+| 1 | Does the page show when the order reached its status? | A: the current status only ("Ready since 11:25"), no staff names | Helen can tell if her food has been waiting, with one time and nothing about staff. |
+| 2 | What shows when the page comes back from the background? | A: check at once, and warn if the last check is over 5 seconds old | An old status must never look current, even for a moment. |
+| 3 | Do "I got it" and Send work while updates are unavailable? | A: yes, with "Not sent. Try again." if they fail | Signal at a counter is often bad, and the server still checks the real status when they arrive. |
+
