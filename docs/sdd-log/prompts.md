@@ -122,3 +122,22 @@ It asked five questions, one at a time, each with a recommended answer. I picked
 | 5 | Do dish cards list ingredients? | A: yes | A | A search for "chicken" has to show why the cordon bleu came up. |
 
 Result: 66 requirements, no open markers, checklist 16 of 16.
+
+### 3.2 Staff order management
+
+Branch: `02-spec-staff`, same Claude Code session as the spec.
+
+```text
+/speckit-clarify Look for anything in the staff order management spec that is still unclear and would change what we store, what staff see, or the tests we write.
+```
+
+Five questions. I took the recommended answer each time, after checking each one (`825025d`).
+
+| # | Question | My answer | Why |
+|---|---|---|---|
+| 1 | Does the customer see anything when staff mark a problem note handled? | B: "The restaurant has seen your note", no staff name | The customer learns the note did something, and nothing new is stored. |
+| 2 | What does an order card on the board show? | B: each dish and its quantity, plus the total | In a rush the kitchen reads the board, not each order. Prices stay in the opened order. |
+| 3 | Does Mark collected ask before it saves? | B: "Mark #12 collected?" with Confirm and Go back | Collected is final, so one slip on a busy counter cannot be undone. |
+| 4 | Are wrong sign-ins limited? | B: 10 wrong tries from one network address in 15 minutes block it for 15 minutes; usernames never lock | It stops guessing, and a stranger cannot lock Luis out by typing his username. |
+| 5 | How does a card show the time of an order from an earlier day? | B: "Yesterday 20:55" or "27 Nov 20:55" | An old forgotten order must not look new. |
+
