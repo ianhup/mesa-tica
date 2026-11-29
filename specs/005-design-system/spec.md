@@ -21,6 +21,16 @@
 | D5 | Every screen state designed | New (constitution principle V) |
 | D6 | Calm motion, readable contrast, checked in screenshots | New (constitution principles II and V) |
 
+## Clarifications
+
+### Session 2026-11-29
+
+- Q: Once Ian approves a screenshot, should it become a reference image that fails a later test run when the state looks different, or are screenshots for review only? → A: Reference images only for a key set: one main state per page (menu Open, tracking Received, staff Board, menu admin List) plus Ready and Cancelled on the tracking page and the staff board, at both widths (8 states, 16 images). Every other state is reviewed only.
+- Q: Which tool runs the automated contrast check on all 78 states: an own script in the Playwright tests, or axe-core as a second development-only tool? → A: axe-core, approved as a second development-only tool. It runs its contrast rule and its other WCAG 2.2 A and AA rules on every state at both widths, and the plan lists it under Complexity Tracking.
+- Q: Beyond the colors and rounded cards, should the pages have one decorative touch that says "Costa Rican soda", and which one? → A: A thin painted-pattern band along the bottom of the Mesa Tica header, with simple shapes in green and terracotta like the painted oxcarts of Sarchí, drawn in the app's own files and never behind text.
+- Q: What should the screenshots and the automated checks show: only the demo menu and orders, or also a set with the longest text the specs allow? → A: Screenshots and reference images use the demo data with a fixed clock. The automated checks (no sideways scrolling, no cut-off text, accessibility and contrast, target size) run on the demo set and on a long-text set too.
+- Q: On a phone, should View cart open the cart full screen, or as a sheet that leaves part of the menu showing? → A: Full screen. The cart replaces the menu on screen, with its heading and Close at the top and the total and Place order fixed at the bottom; the menu behind cannot be reached until it closes.
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - One warm look on every page (Story D1, Priority: P1)
@@ -37,6 +47,7 @@ Maya opens the menu on her phone and it feels like the soda near campus: a cream
 2. **Given** the menu page, **When** Maya looks at a dish card, **Then** the price is in the shared terracotta highlight and the card uses the shared card look.
 3. **Given** the styles of all four pages, **When** they are checked, **Then** no color, text size or spacing value appears that is not in the shared set.
 4. **Given** any page, **When** it loads, **Then** it uses the device's own fonts, downloads no font file, and loads nothing from another site.
+5. **Given** any page at 1280 px or 390 px, **When** it loads, **Then** the painted-pattern band runs along the bottom of the Mesa Tica header, across the full width, with no text on top of it, and a screen reader skips it.
 
 ---
 
@@ -71,7 +82,7 @@ On the counter computer, Luis sees the Received, Preparing and Ready columns sid
 
 1. **Given** the menu page at 1280 px, **When** Maya scrolls through the dishes, **Then** the cart stays beside the dishes and in view, with its lines, total and Place order.
 2. **Given** the menu page at 390 px with 2 items in the cart, **When** Maya looks at the bottom of the screen, **Then** she sees a bar with the number of items, the total and View cart.
-3. **Given** that bar, **When** Maya taps View cart, **Then** the cart opens over the menu with its heading, lines, total, Place order and a Close control, and focus moves to the cart heading. **When** she closes it, **Then** focus returns to the bar.
+3. **Given** that bar, **When** Maya taps View cart, **Then** the cart opens full screen with its heading and Close at the top and the total and Place order fixed at the bottom, focus moves to the cart heading, and the menu behind cannot be reached by keyboard, tap or screen reader. **When** she closes it, **Then** focus returns to the bar.
 4. **Given** the menu at 390 px, **When** Maya tabs to the last dish's Add button, **Then** it is not hidden behind the cart bar.
 5. **Given** a dish with a 60-character name, a 300-character description and every tag plus "Contains nuts", **When** its card shows at 390 px, **Then** all the text shows in full, wraps, and nothing overlaps.
 6. **Given** the staff board at 390 px, **When** Luis opens it, **Then** the Received, Preparing and Ready columns are stacked in that order, each with its heading and count, and nothing scrolls sideways.
@@ -139,11 +150,11 @@ When the cart opens or a status changes, it moves a little and quickly, then sto
 
 ### Edge Cases
 
-- **Longest text**: dish names of 60 characters, descriptions of 300, cancel reasons and notes of 200, a single word with no spaces, prices up to ₡999,999 and cart totals up to ₡98,999,901, order numbers up to #99999. All wrap or fit, and none are cut off or overlap.
+- **Longest text**: dish names of 60 characters, descriptions of 300, cancel reasons and notes of 200, a single word with no spaces, prices up to ₡999,999 and cart totals up to ₡98,999,901, order numbers up to #99999. All wrap or fit, and none are cut off or overlap. This is the long-text set the automated checks run on (FR-D6-12); screenshots use the demo data.
 - **Many labels on one dish**: all five tags, "Contains nuts", "Sold out" and "Only {n} left" on one card wrap to new lines and stay readable.
 - **Long cart on desktop**: with 20 lines, the cart's lines scroll inside the cart and the total and Place order stay in view.
 - **Long column on the board**: 50 orders in one column make the page longer; the column headings and counts stay readable and nothing scrolls sideways.
-- **Phone keyboard open**: in the cart, a form, or the note field at 390 px, the focused field and its Save, Send or Place order control can still be reached.
+- **Phone keyboard open**: in the cart, a form, or the note field at 390 px, the focused field and its Save, Send or Place order control can still be reached. In the full-screen cart, the lines scroll between the heading and the fixed total and Place order.
 - **Cart bar with the confirmation**: after an order is confirmed on a phone, the confirmation shows where the cart was, and the bar shows the cart is empty.
 - **Dialogs on a phone**: the confirm dialog fits 390 px with its buttons stacked, the safe choice first, and no text cut off.
 - **Width between 390 and 1280** (a tablet): not designed on its own, but nothing scrolls sideways and no text is cut off at any width from 320 to 1920 px.
@@ -172,6 +183,8 @@ Every requirement names its story. D1 to D6 are new stories from constitution pr
 - **FR-D1-09**: The system shall use at most 6 named text sizes, with body text of at least 16 px and no text smaller than 14 px.
 - **FR-D1-10**: The system shall use at most 8 named spacing steps for every margin, padding and gap.
 - **FR-D1-11**: The system shall show the same Mesa Tica header, with the name in the same place and look, at the top of every page.
+- **FR-D1-13**: The system shall show, along the bottom of the Mesa Tica header on every page, a thin painted-pattern band of simple shapes in the shared green and terracotta, in the style of the painted oxcarts of Sarchí, drawn in the app's own files.
+- **FR-D1-14**: The system shall not place the band behind any text or control, shall hide it from screen readers as decoration, shall not animate it, and shall fill the header's full width at every window width without sideways scrolling.
 - **FR-D1-12**: The system shall show on the staff pages, in the same place on both, the links Board and Menu, the problems badge and Sign out.
 
 #### D2. The same parts everywhere
@@ -210,7 +223,8 @@ Every requirement names its story. D1 to D6 are new stories from constitution pr
 - **FR-D3-07**: The system shall, on the menu page at 1280 px, show the search, the tag filters and the dishes in a grid of at least two columns, with the cart in a column beside them that stays in view while the dishes scroll.
 - **FR-D3-08**: The system shall, when the cart at 1280 px is taller than the window, scroll the cart lines inside the cart and keep the total and Place order in view.
 - **FR-D3-09**: The system shall, on the menu page at 390 px, show the dishes in one column and a bar fixed to the bottom of the screen with the number of items, the total and View cart, or "Your cart is empty".
-- **FR-D3-10**: The system shall, when View cart is pressed, open the cart over the menu with its heading, lines, total, Place order and a Close control, move focus to the cart heading, and return focus to the bar when it closes.
+- **FR-D3-10**: The system shall, when View cart is pressed at 390 px, open the cart full screen in place of the menu, with its heading and a Close control at the top, its lines in between, and the total and Place order fixed at the bottom; it shall move focus to the cart heading and return focus to the bar when the cart closes.
+- **FR-D3-20**: The system shall not let keyboard focus, taps or a screen reader reach the menu behind the open phone cart until the cart closes.
 - **FR-D3-11**: The system shall not let the phone cart bar or any fixed header cover page content at the end of the page or the control that has focus.
 - **FR-D3-12**: The system shall show the restaurant's open or closed message at the top of the menu page at both widths.
 - **FR-D3-13**: The system shall show the tracking page as one column of readable width at both widths.
@@ -255,6 +269,11 @@ Every requirement names its story. D1 to D6 are new stories from constitution pr
 - **FR-D6-05**: The system shall give control borders, icons that carry meaning, and the focus ring a contrast of at least 3:1 against the colors next to them.
 - **FR-D6-06**: The system shall keep status labels, tags, the "Contains nuts" warning, messages and the focus ring visible in the device's forced colors or high contrast mode.
 - **FR-D6-07**: The system shall have, before this feature or any page feature is called done, one screenshot of every state in the Screen States table at 1280 px and at 390 px, each reviewed against the visual checklist (no sideways scrolling, no cut-off or overlapping text, shared parts used, contrast passed) with the result recorded.
+- **FR-D6-08**: The system shall keep the approved screenshots of the key states (menu Open, tracking Received, staff Board, menu admin List, and Ready and Cancelled on the tracking page and the staff board) at both widths as reference images, and every test run shall take them again and fail when one differs from its reference beyond a small tolerance.
+- **FR-D6-09**: The system shall replace a reference image only after Ian reviews and approves the new screenshot.
+- **FR-D6-10**: The system shall pass the automated WCAG 2.2 A and AA checks, contrast included, in every state of the Screen States table at 1280 px and at 390 px.
+- **FR-D6-11**: The system shall take every screenshot and reference image with the demo data and a fixed clock, so the same state always gives the same picture.
+- **FR-D6-12**: The system shall run the automated checks (no sideways scrolling, no cut-off or overlapping text, accessibility and contrast, target size) on every state with the demo data and again with a long-text set: dish names of 60 characters, descriptions of 300, cancel reasons and notes of 200, a single word with no spaces, prices of ₡999,999, a cart total of ₡98,999,901 and order number #99999.
 
 ### Screen States (all four pages)
 
@@ -367,20 +386,22 @@ None. The baseline says nothing about the look of the pages, and this feature ch
 - **Design values**: the one shared set. Colors by role (page background, card surface, text, muted text, border, primary green, terracotta highlight, info, success, warning, error, one color per order status, focus ring), up to 6 text sizes with their line heights, up to 8 spacing steps, corner radii and border widths. Each has a name, and pages use the names, not raw values.
 - **Shared part**: one designed piece used on several pages (button, field, card, message, status label, dish label, tag, "Contains nuts" warning, confirm dialog, loading, empty and error blocks, freshness line, badge). It has its looks for each state (focus, hover, pressed, off, busy, refused).
 - **Screen state**: one row of the Screen States table. Page, state name, the shared parts it uses, and the spec it comes from.
-- **Screenshot**: one picture of one screen state at one width (1280 or 390 px), with the date, who reviewed it, and the result of each item on the visual checklist.
+- **Screenshot**: one picture of one screen state at one width (1280 or 390 px), with the date, who reviewed it, and the result of each item on the visual checklist. The 16 screenshots of the key states are also kept as reference images (FR-D6-08). Always taken with the demo data and a fixed clock.
+- **Check data set**: the data a state is shown with during checks. The demo set (the seed menu and orders from setup) and the long-text set (the longest text, prices and order numbers the specs allow).
 
 ## Success Criteria *(mandatory)*
 
 ### Measurable Outcomes
 
 - **SC-001**: In an automated check of every page's styles, 100% of colors, text sizes and spacing values come from the shared set.
-- **SC-002**: In automated checks of all 78 states at 320, 390, 768, 1280 and 1920 px, no page scrolls sideways, in 100% of checks.
-- **SC-003**: An automated contrast check of all 78 states at 1280 and 390 px finds 0 failures.
+- **SC-002**: In automated checks of all 78 states at 320, 390, 768, 1280 and 1920 px, with the demo data and with the long-text set, no page scrolls sideways and no text is cut off, in 100% of checks.
+- **SC-003**: An automated accessibility check of all 78 states at 1280 and 390 px, with both data sets, finds 0 contrast failures and 0 failures of any other WCAG 2.2 A or AA rule it checks.
 - **SC-004**: At 390 px, 100% of controls in every state (except links inside sentences) are at least 44 × 44 px.
 - **SC-005**: With reduced motion on, 0 animations or transitions run in any state; with it off, none lasts longer than 200 ms.
 - **SC-006**: On every page, 0 files are loaded from other sites and 0 font files are downloaded.
 - **SC-007**: All 156 screenshots (78 states × 2 widths) exist and pass every item of the visual checklist before the feature is called done.
 - **SC-008**: In the screenshot review, each order status label, tag, the "Contains nuts" warning, each button kind and each message kind looks the same on every page it shows, in 100% of places.
+- **SC-009**: In 100% of test runs, all 16 reference images are taken again and compared, and a run fails when any one differs beyond the tolerance.
 
 ## Assumptions
 
@@ -392,7 +413,7 @@ None. The baseline says nothing about the look of the pages, and this feature ch
 - 390 × 700 px stands for a phone screen with the browser's own bars showing.
 - The staff board is read on a desktop at the counter, so the order number, status labels and dish lines on cards use the larger text sizes.
 - There are no dish photos, as menu admin leaves them out.
-- The screenshots and the automated checks (SC-002 to SC-006) run in a real browser through Playwright, a development-only tool approved by Ian Hu Pacheco on 2026-11-29 under principle IV. It is never shipped with the app, so the app keeps zero runtime dependencies, and the plan lists it under Complexity Tracking. Ian reviews every screenshot against the visual checklist.
+- The screenshots and the automated checks (SC-002 to SC-006) run in a real browser through Playwright, and the accessibility and contrast checks (FR-D6-10, SC-003) through axe-core. Both are development-only tools approved by Ian Hu Pacheco on 2026-11-29 under principle IV. Neither is ever shipped with the app, so the app keeps zero runtime dependencies, and the plan lists both under Complexity Tracking. Ian reviews every screenshot against the visual checklist.
 - This feature has no usability tests with test users, because Ian works alone and has none. The look is checked by the screenshot review (FR-D6-07, SC-007, SC-008) and the automated checks.
 - All text stays in English, and every word on screen comes from the other specs; this feature adds only "May be out of date", "View cart", "Close", "Back to board" and the screen reader step texts.
 - FR-D6-07 is the screenshot part of the constitution's done gate; later page features add their new states to the Screen States table here.
