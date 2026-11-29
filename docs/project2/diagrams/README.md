@@ -8,7 +8,7 @@ How to read them:
 - The one exception is the **Server** box in B1 to B3: the router in `src/server.js`, which checks the staff session before it calls the controller. An arrow into it is an HTTP request, written as its route.
 - A `critical` box is one database transaction, `OrderStore.transaction(work)`: the steps inside happen together or not at all.
 - The pictures are kept small on purpose. Details that are not drawn are listed under **Not drawn** in each entry below. They are part of the design and are just as required as what is drawn.
-- The letters A, B and C mark the three modules. They match the three one-pagers in every diagram.
+- The letters A, B and C mark the three modules. They match the three one-pagers in every diagram. In `03-class` the letter M marks menu admin, the staff page that Project 3 added (specs/004-menu-admin, stories M1 to M5).
 
 ## 01-context: context model
 
@@ -35,6 +35,7 @@ How to read them:
 - The server uses `node:http` only: no frameworks, no npm dependencies.
 - There are no external services: no payment, email, SMS or push.
 - The API routes, one per controller method, are listed in `prompts/one-shot-brief.md`, section 3.
+- Since Project 3 the staff side has a second page, menu admin `/staff/menu`, with its own `MenuAdminController` (see `03-class`). It uses the staff sign-in and `RestaurantStore`.
 
 **Why it is valuable.** It names what gets deployed and where the data lives, so the code has one clear shape and runs on Railway.
 
@@ -42,17 +43,18 @@ How to read them:
 
 ## 03-class: class diagram
 
-**What it shows.** The 18 classes the sequences and the feature plans use, grouped by module:
+**What it shows.** The 21 classes the sequences and the feature plans use, grouped by module:
 
 - **A ordering.** `MenuPage`, `Cart` and `OrderingController`.
 - **C tracking.** `TrackingPage` and `TrackingController`.
 - **B staff queue.** `StaffPage` and `StaffController`.
+- **M menu admin.** `MenuAdminPage` and `MenuAdminController`.
 - **Shared database handlers.** `RestaurantStore`, `OrderStore` and `StaffStore`.
-- **Saved data.** `Dish`, `Order`, `OrderLine`, `StatusChange`, `ProblemNote`, `Employee`, `Session` and `RefusedSignIn`.
+- **Saved data.** `Dish`, `DishChange`, `Order`, `OrderLine`, `StatusChange`, `ProblemNote`, `Employee`, `Session` and `RefusedSignIn`.
 
-Project 3 added fields for the approved additions in the constitution: `Dish` got `ingredients`, `tags`, `stock` and `endDate`, `Order` got `customerConfirmedAt` for the "I got it" tap, and `ProblemNote` is new. Their methods come from each feature's plan. The tracking plan (specs/003-order-tracking) added `TrackingController.confirmPickup(token)`, `sendNote(token, text)` and `canSendNote(order, now)`, and `OrderStore.saveConfirmation(number, at)` and `saveNote(number, text, at)`.
+Project 3 added fields for the approved additions in the constitution: `Dish` got `ingredients`, `tags`, `stock` and `endDate`, `Order` got `customerConfirmedAt` for the "I got it" tap, and `ProblemNote` is new. Their methods come from each feature's plan. The tracking plan (specs/003-order-tracking) added `TrackingController.confirmPickup(token)`, `sendNote(token, text)` and `canSendNote(order, now)`, and `OrderStore.saveConfirmation(number, at)` and `saveNote(number, text, at)`. The menu admin plan (specs/004-menu-admin) added the M group, `RestaurantStore.addDish(values, employee, at)`, `updateDish(code, version, values, employee, at)` and `readChanges(code)`, `Dish.version`, and `DishChange`. `RestaurantStore` now saves dishes as well as reading them.
 
-Each class lists the methods the sequences call, plus the ones a feature plan added. C sits between A and B, so the shared `OrderStore` is in the middle and no lines cross.
+Each class lists the methods the sequences call, plus the ones a feature plan added. C sits between A and B, so the shared `OrderStore` is in the middle. M sits next to A, so both reach `RestaurantStore` on the right, and no lines cross.
 
 **Not drawn.**
 
@@ -68,11 +70,20 @@ Each class lists the methods the sequences call, plus the ones a feature plan ad
 - **Staff sessions.** Before every staff route except sign-in and sign-out, the server reads the session id from the HttpOnly cookie and calls `StaffStore.findSession(sessionId)`. No valid session: 401, no data, and no controller call. Otherwise it passes the employee to the controller, so `changeStatus` and `markHandled` take `employee`. `signIn` takes the network address for the wrong sign-in limit.
 - **Transactions.** `OrderStore.transaction(work)` runs one SQLite transaction (`BEGIN IMMEDIATE` … `COMMIT`, `ROLLBACK` on error). A3 and B3 use it.
 - **Setup data.** One more table holds the restaurant row that setup supplies: `name`, `timeZone`, `weeklyHours`, `collectionInstructions`, `contact`. It is not drawn as a class because no story changes it. `RestaurantStore.readRestaurant()` returns it, and `readMenu()` returns the `Dish` rows. The staff accounts that setup makes are drawn as `Employee`, because the remove command in specs/002-staff-orders changes them.
-- **One left-out arrow.** `TrackingController` also reads `RestaurantStore.readRestaurant()` (C3). That arrow is left out because it would cross `OrderingController → OrderStore`.
+- **Left-out arrows.**
+  - `TrackingController` also reads `RestaurantStore.readRestaurant()` (C3). That arrow is left out because it would cross `OrderingController → OrderStore`.
+  - `MenuAdminController` also calls `OrderStore.transaction(work)` for every save. That arrow is left out for the same reason.
+  - `DishChange` belongs to one `Dish` through `dishCode`, the way `StatusChange` belongs to an `Order`. It is drawn with a `saves` line from `RestaurantStore` instead of a `Dish *-- DishChange` line, because that line pushed a staff table to the right, where its line crossed two others.
+- **Menu admin (no sequence diagram).** The flows of specs/004-menu-admin, M1 to M5, with the names in this diagram:
+  - **Sign in and the list (M1).** Luis opens `/staff/menu` from the Menu link on the board. Every request goes to `/api/staff/menu…`, so the server runs the same checks as for the board before `MenuAdminController`: a `POST` from another website gets 403, and no valid session gets 401 with no dish data. On 401 the page sends him to the board's sign-in screen, which brings him back after signing in. `listDishes()` calls `readMenu()` and returns every dish, sold out and ended ones too, in name order, with why it is sold out and whether its end date has passed. The page asks every 2 seconds, like the board (B1), gives up on a request after 5 seconds, and keeps the last list with "Updates stopped" when a request fails.
+  - **One save (M2 to M5).** Mark sold out, Back in stock, a stock count, an end date and the edit form all send `saveDish(code, version, stockSeen, changes)`: the version Luis saw, the stock he saw, and only the fields he changed. The page sends nothing when nothing changed. In one transaction the server calls `readMenu()`. A different version gets one 409 with the current dish and the last save from `readChanges(code)`, which says who changed what and when, and the typed values stay in the form. Then `checkDish(dish, changes, today)` and the unique-name rule: problems get 422, each next to its field. Then, if the stock is among the changes and orders took some since Luis loaded it, 409 with how many were ordered and how many are left. Otherwise `updateDish` writes only the changed fields and `version + 1`, plus one `DishChange` per field with the same employee, time and version.
+  - **Adding a dish (M4).** `addDish(fields)` runs `readMenu()`, `checkDish(null, fields, today)` and the unique-name rule in one transaction, and `RestaurantStore.addDish` saves the dish on sale with one "added" `DishChange`. Two dishes with the same name sent at once make one dish.
+  - **What changes for customers.** Nothing in menu admin writes `Order` or `OrderLine`, so placed orders keep their names, prices and totals. `getMenu()` reads the dishes on every load, so the next load shows the change. An order lowers the stock but is not a staff change: no new version and no `DishChange`.
+  - **History (M5).** `getHistory(code)` returns `readChanges(code)`, newest first, with the employee's name from `Employee`, so a removed employee's name stays.
 
 **Why it is valuable.** It is the one list of names every sequence uses, so the code can have one class or function for each. Controllers and database handlers are classes too, as the assignment asks.
 
-**Covers.** All stories. Group A for A1–A3, group B for B1–B3, group C for C1–C5, and the shared handlers and saved data.
+**Covers.** All stories. Group A for A1–A3, group B for B1–B3, group C for C1–C5, group M for M1–M5, and the shared handlers and saved data.
 
 ## A1-browse-menu
 
