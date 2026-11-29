@@ -76,10 +76,10 @@ back to the row's Edit button when a panel closes. Write the date and result in 
 npm run test:browser
 ```
 
-Expected: for every menu admin Screen State at 1280 and 390 px, axe-core finds 0 violations, there
-is no sideways scroll, and the live-region texts are checked. The List state at both widths is
-compared with its reference image (005 FR-D6-08). A screenshot of every state goes to
-`test/browser/screenshots/` for Ian's review against the 005 checklist.
+Expected: every menu admin Screen State at 1280 and 390 px, with the demo set and the long-text
+set, passes 005's `checkState`, and the live-region texts are checked. The List state at both
+widths is compared with its reference image (005 FR-D6-08). With the demo set a screenshot of every
+state goes to `test/browser/screenshots/menu-admin/` for Ian's review against the 005 checklist.
 
 ## 5. Railway
 

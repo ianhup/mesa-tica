@@ -71,7 +71,7 @@ brief and the diagrams leave open. The probes were run locally on Node v24.5.0.
 
 ## R12. Shared design values
 
-- **Decision**: This feature creates `public/css/tokens.css` with the starting values from the 005 spec Assumptions: colors by role, at most 6 text sizes (body 16 px, none below 14 px), at most 8 spacing steps, radii, borders and a 2 px focus ring. Every page links `tokens.css` then `parts.css` then its own page CSS. A test fails if any CSS file other than `tokens.css` has a raw hex color, `px` or `rem` size, or spacing value, outside `var(--…)`. Media query widths are the one allowed exception. The 005 plan owns these files afterward and may change values as long as contrast still passes.
+- **Decision**: This feature creates `public/css/tokens.css` with the starting values from the 005 spec Assumptions: colors by role, at most 6 text sizes (body 16 px, none below 14 px), at most 8 spacing steps, radii, borders and a 3 px focus ring. Every page links `tokens.css` then `parts.css` then its own page CSS. `test/d1-tokens.test.js` (005) fails if any CSS, HTML or SVG file other than `tokens.css` has a raw color, a length with a unit, or a font, outside `var(--…)`. The one allowed exception is the breakpoint `60em` in `@media (width < 60em)`. The 005 plan owns these files afterward ([../005-design-system/contracts/tokens-and-parts.md](../005-design-system/contracts/tokens-and-parts.md)) and may change values as long as contrast still passes.
 - **Rationale**: The menu page is the first page, so it can't wait for the 005 plan, and it can't make up its own values either (FR-D1-02).
 - **Alternatives considered**: a JS theme object (needs JS to style); one CSS file per page with copied values (they drift apart).
 
