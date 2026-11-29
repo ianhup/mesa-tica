@@ -35,6 +35,7 @@ What I changed after the default:
 | `a57d8b6` | Class diagram: new fields and ProblemNote | The additions need fields Project 2 did not have. |
 | `dcfd910` | Version 1.1.1: rewritten in my own words | Same rules and numbers, plainer words. |
 | `0ef7a40` | Version 1.2.0: "nut free" filter tag and a "Contains nuts" warning | Clarify for customer ordering showed that a "nuts" filter would show a nut-allergic customer only the dishes they must avoid. |
+| `d929ff7` | Version 1.3.0: staff also edit a dish's description, ingredients, tags and "Contains nuts" warning, and each accepted order lowers the stock | The menu admin spec and its clarify answers rely on those edits, and customer ordering Q1 made orders lower the stock. The constitution still said "name and price" and "set by hand". |
 
 ## 2. Specify
 
