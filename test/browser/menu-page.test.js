@@ -200,6 +200,21 @@ const reach = {
     await gotoMenu(page, open);
     await dish(page, roles.dishes.soldOut.name).scrollIntoViewIfNeeded();
   },
+  async 'No matches'(page, { open }) {
+    await gotoMenu(page, open);
+    await page.getByLabel('Search the menu').fill('pizza');
+    await expect(page.locator('.block[data-kind="empty"]')).toContainText('No dishes match');
+  },
+  async 'Contains nuts'(page, { open, roles }) {
+    await gotoMenu(page, open);
+    await dish(page, roles.dishes.nuts.name).locator('.nuts').scrollIntoViewIfNeeded();
+  },
+  async 'Low stock'(page, { open, roles }) {
+    await gotoMenu(page, open);
+    const label = dish(page, roles.dishes.lowStock.name).locator('.dish-label[data-kind="low"]');
+    await expect(label).toHaveText('Only 3 left');
+    await label.scrollIntoViewIfNeeded();
+  },
 };
 
 for (const { state } of MENU_STATES) {
@@ -494,4 +509,83 @@ test('FR-A3-09 a closed refusal keeps the cart and shows the next opening', asyn
   await expect(page.locator('#cart-message')).toHaveText('We are closed. Opens tomorrow at 10:00');
   await expect(page.locator('#cart-total')).toHaveText('₡7,900');
   await expect(page.locator('#place-order')).toBeDisabled();
+});
+
+// --- Story A4 ---
+
+const search = (page) => page.getByLabel('Search the menu');
+const filter = (page, tag) => page.locator('button.filter', { hasText: new RegExp(`^${tag}$`) });
+
+test('FR-A4-06 "No dishes match" and Clear search and tags empties the search and unpicks the tags', async ({ page }) => {
+  await gotoMenu(page, open);
+  await filter(page, 'vegan').click();
+  await expect(filter(page, 'vegan')).toHaveAttribute('aria-pressed', 'true');
+  await search(page).fill('pizza');
+  const block = page.locator('.block[data-kind="empty"]');
+  await expect(block).toContainText('No dishes match');
+  await expect(page.locator('article.dish')).toHaveCount(0);
+  await block.getByRole('button', { name: 'Clear search and tags' }).click();
+  await expect(search(page)).toHaveValue('');
+  for (const f of await page.locator('button.filter').all()) await expect(f).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.locator('article.dish')).toHaveCount(12);
+  await expect(search(page)).toBeFocused();
+});
+
+test('FR-A4-08 the Horchata card says "Contains nuts" in text and no filter offers it', async ({ page }) => {
+  await gotoMenu(page, open);
+  await expect(dish(page, roles.dishes.nuts.name).locator('.nuts')).toHaveText('Contains nuts');
+  await expect(dish(page, roles.dishes.plain.name).locator('.nuts')).toHaveCount(0);
+  await expect(page.locator('button.filter')).toHaveText(['vegan', 'vegetarian', 'gluten free', 'spicy', 'nut free']);
+  for (const t of await page.locator('button.filter').allTextContents()) expect(t).not.toMatch(/nuts/i);
+});
+
+test('FR-AX-03 "{n} dishes shown" is announced after a search and a tag change', async ({ page }) => {
+  await gotoMenu(page, open);
+  await search(page).fill('chicken');
+  await expect(page.locator('#announce')).toHaveText('2 dishes shown');
+  await expect(page.locator('article.dish')).toHaveCount(2);
+  await search(page).fill('');
+  await filter(page, 'vegan').click();
+  await expect(page.locator('#announce')).toHaveText('4 dishes shown');
+  await expect(page.locator('article.dish')).toHaveCount(4);
+});
+
+test('FR-AX-01 search and tags with the keyboard only', async ({ page }) => {
+  await gotoMenu(page, open);
+  const visibleFocus = () => page.evaluate(() => document.activeElement.matches(':focus-visible'));
+  await tabTo(page, search(page));
+  expect(await visibleFocus()).toBe(true);
+  await page.keyboard.type('casado');
+  await expect(page.locator('article.dish')).toHaveCount(3);
+  await tabTo(page, filter(page, 'vegetarian'));
+  expect(await visibleFocus()).toBe(true);
+  await page.keyboard.press('Space');
+  await expect(filter(page, 'vegetarian')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('article.dish')).toHaveCount(1);
+  await expect(dish(page, 'Vegetarian casado')).toBeVisible();
+  await page.keyboard.press('Enter');
+  await expect(filter(page, 'vegetarian')).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.locator('article.dish')).toHaveCount(3);
+});
+
+// --- Story A5 ---
+
+test('FR-A5-10 the Beef empanada card shows "Only 3 left" and the Chicken casado card shows no count', async ({ page }) => {
+  await gotoMenu(page, open);
+  await expect(dish(page, roles.dishes.lowStock.name).locator('.dish-label[data-kind="low"]')).toHaveText('Only 3 left');
+  await expect(dish(page, roles.dishes.plain.name)).not.toContainText(/left/);
+});
+
+test('FR-A5-02 typing 4 in the Beef empanada quantity keeps the previous value with "Only 3 left" next to the field', async ({ page }) => {
+  await gotoMenu(page, open);
+  const name = roles.dishes.lowStock.name;
+  await addButton(page, name).click();
+  await showCart(page);
+  const field = page.getByLabel(`Quantity of ${name}`);
+  await field.fill('4');
+  await field.press('Enter');
+  await expect(cartLine(page, name).locator('.field-error')).toHaveText('Only 3 left');
+  await expect(field).toHaveValue('1');
+  await expect(page.locator('#announce')).toHaveText('Only 3 left');
+  await expect(page.locator('#cart-total')).toHaveText('₡1,500');
 });

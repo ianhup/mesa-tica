@@ -16,6 +16,16 @@
     <div class="menu-layout">
       <section class="menu-main" aria-labelledby="menu-heading">
         <h1 id="menu-heading" tabindex="-1">Menu</h1>
+        <div id="menu-tools" class="menu-tools" hidden>
+          <div class="field search-field">
+            <label for="search">Search the menu</label>
+            <input id="search" type="search" autocomplete="off" spellcheck="false">
+          </div>
+          <div class="filters" role="group" aria-labelledby="filters-label">
+            <p id="filters-label" class="filters-label">Show only</p>
+            <ul id="filters" class="filter-list"></ul>
+          </div>
+        </div>
         <section id="last-order" class="card last-order" aria-labelledby="last-order-heading" hidden></section>
         <div id="dishes"></div>
       </section>

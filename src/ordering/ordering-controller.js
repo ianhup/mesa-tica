@@ -50,13 +50,19 @@ export class OrderingController {
     return { open: false, closesAt: null, nextOpening: null };
   }
 
-  dishes() {
-    return this.restaurantStore.readMenu().map((d) => ({ ...d, soldOut: !d.available || d.stock === 0 }));
+  // The dishes in season on the restaurant's date (research R3): ended ones are left out, so
+  // neither the menu nor search can show them (FR-A5-07).
+  dishes(now) {
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: this.restaurantStore.readRestaurant().timeZone }).format(now);
+    return this.restaurantStore.readMenu()
+      .filter((d) => d.endDate === null || d.endDate >= today)
+      .map((d) => ({ ...d, soldOut: !d.available || d.stock === 0 }));
   }
 
   getMenu() {
     const { name } = this.restaurantStore.readRestaurant();
-    return { restaurant: { name }, ...this.openStatus(this.now()), dishes: this.dishes() };
+    const now = this.now();
+    return { restaurant: { name }, ...this.openStatus(now), dishes: this.dishes(now) };
   }
 
   // One transaction: a known submission returns its order; else validate, then create
@@ -72,7 +78,7 @@ export class OrderingController {
     });
   }
 
-  // The first failing check, or null (FR-A3-07 to -11, -27).
+  // The first failing check, or null (FR-A3-07 to -11, -27, FR-A5-03, -08).
   validate(items, now) {
     if (Array.isArray(items) && items.length === 0) return { reason: 'empty_cart' };
     if (!Array.isArray(items) || !items.every(isLine) || new Set(items.map((i) => i.dishCode)).size !== items.length) {
@@ -84,7 +90,7 @@ export class OrderingController {
     const status = this.openStatus(now);
     if (!status.open) return { reason: 'closed', nextOpening: status.nextOpening };
 
-    const dishes = this.dishes();
+    const dishes = this.dishes(now);
     const changes = items.flatMap((seen) => changesFor(seen, dishes.find((d) => d.code === seen.dishCode)));
     return changes.length ? { reason: 'menu_changed', changes, dishes } : null;
   }
@@ -108,6 +114,7 @@ function changesFor(seen, dish) {
   if (!dish) return [{ ...base, change: 'ended' }];
   if (dish.soldOut) return [{ ...base, change: 'sold_out' }];
   const out = [];
+  if (seen.quantity > dish.stock) out.push({ ...base, change: 'stock', to: dish.stock });
   if (seen.price !== dish.price) out.push({ ...base, change: 'price', from: seen.price, to: dish.price });
   if (seen.name !== dish.name) out.push({ ...base, change: 'renamed', from: seen.name, to: dish.name });
   if (!seen.containsNuts && dish.containsNuts) out.push({ ...base, change: 'contains_nuts' });

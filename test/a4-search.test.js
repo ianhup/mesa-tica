@@ -1,7 +1,8 @@
-import { test } from 'node:test';
+import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeDataDir, runSetup, openDb as openTestDb } from './helpers.js';
+import { makeDataDir, runSetup, startServer, openDb as openTestDb } from './helpers.js';
 import { openDb, migrate } from '../src/db.js';
+import { normalize, FILTER_TAGS, filterMenu } from '../public/js/menu-filter.js';
 
 const TAGS = new Set(['vegan', 'vegetarian', 'gluten free', 'spicy', 'nut free']);
 
@@ -51,4 +52,66 @@ test('FR-A4-03 every seed dish has tags only from vegan, vegetarian, gluten free
   } finally {
     db.close();
   }
+});
+
+// --- Story A4: menu-filter.js against the seed menu from GET /api/menu (research R11) ---
+
+let server;
+let DISHES;
+before(async () => {
+  const dataDir = makeDataDir();
+  runSetup(dataDir);
+  server = await startServer({ dataDir, now: '2026-11-30T17:30:00Z' });
+  DISHES = (await (await fetch(server.baseUrl + '/api/menu')).json()).dishes;
+});
+after(() => server?.close());
+
+const codes = (query, tags = []) => filterMenu(DISHES, query, tags).map((d) => d.code);
+
+test('FR-A4-01 FR-A4-02 SC-004 "chicken" gives exactly M1 and M4, ignoring case, outer spaces, and as a part word', () => {
+  for (const q of ['chicken', 'CHICKEN', 'Chicken', '  chicken ', 'chick']) {
+    assert.deepStrictEqual(codes(q), ['M1', 'M4'], JSON.stringify(q));
+  }
+});
+
+test('FR-A4-02 accents are ignored: "pina" and "PIÑA" give D3', () => {
+  assert.equal(normalize(' PIÑA '), 'pina');
+  assert.deepStrictEqual(codes('pina'), ['D3']);
+  assert.deepStrictEqual(codes('PIÑA'), ['D3']);
+});
+
+test('FR-A4-04 SC-005 for all 32 subsets of the five tags, a dish shows only if it has every picked tag', () => {
+  for (let mask = 0; mask < 32; mask++) {
+    const picked = FILTER_TAGS.filter((_, i) => mask & (1 << i));
+    const shown = new Set(codes('', picked));
+    for (const d of DISHES) {
+      const hasAll = picked.every((t) => d.tags.includes(t));
+      assert.equal(shown.has(d.code), hasAll, `${d.code} with ${JSON.stringify(picked)}`);
+    }
+  }
+});
+
+test('FR-A4-05 "casado" with vegetarian gives only M2', () => {
+  assert.deepStrictEqual(codes('casado', ['vegetarian']), ['M2']);
+});
+
+test('FR-A4-06 a search with no match gives an empty list', () => {
+  assert.deepStrictEqual(codes('pizza'), []);
+});
+
+test('FR-A4-07 "fish" still gives M3, sold out', () => {
+  const found = filterMenu(DISHES, 'fish', []);
+  assert.deepStrictEqual(found.map((d) => d.code), ['M3']);
+  assert.equal(found[0].soldOut, true);
+});
+
+test('FR-A4-08 FILTER_TAGS is the five tags of FR-A4-03 and holds no "contains nuts"', () => {
+  assert.deepStrictEqual(FILTER_TAGS, ['vegan', 'vegetarian', 'gluten free', 'spicy', 'nut free']);
+  assert.ok(!FILTER_TAGS.some((t) => normalize(t).includes('nuts')));
+});
+
+test('FR-A4-01 an empty search with no tags gives every dish', () => {
+  assert.equal(DISHES.length, 12);
+  assert.deepStrictEqual(codes(''), DISHES.map((d) => d.code));
+  assert.deepStrictEqual(codes('   '), DISHES.map((d) => d.code));
 });

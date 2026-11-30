@@ -1,7 +1,8 @@
 // MenuPage: the only module that touches document, fetch and localStorage (plan, Class to module map).
 // Text always goes in as text nodes, never as HTML.
-import { formatColones } from './format.js';
+import { formatColones, stockLabel } from './format.js';
 import { Cart } from './cart.js';
+import { FILTER_TAGS, filterMenu } from './menu-filter.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -31,6 +32,8 @@ let submitting = false; // a Place order request is waiting for its answer
 let showingConfirmation = false; // the cart shows the confirmation of the order just placed
 
 const announceTotal = () => announce(`Cart total ${formatColones(cart.total())}`);
+// The text for a refused Add or quantity: how many are left (FR-A5-02), else the 1 to 99 rule.
+const refusalText = (r) => (r.error === 'only_left' ? `Only ${r.left} left` : WHOLE_NUMBER);
 
 // --- Menu ---
 
@@ -63,10 +66,11 @@ function renderStatus() {
 }
 
 function dishCard(d) {
+  const low = !d.soldOut && stockLabel(d.stock);
   const add = el('button', { class: 'btn btn-secondary add', type: 'button', 'data-code': d.code }, 'Add', vh(` ${d.name}`));
   add.addEventListener('click', () => {
     const r = cart.add(d);
-    if (!r.ok) return showLineError(d.code, WHOLE_NUMBER);
+    if (!r.ok) return showLineError(d.code, refusalText(r));
     clearCartMessage();
     renderCart();
     announceTotal();
@@ -78,19 +82,56 @@ function dishCard(d) {
       el('p', {}, d.description),
       el('p', {}, `Ingredients: ${d.ingredients.join(', ')}`),
       d.tags.length > 0 && el('ul', { class: 'tags' }, ...d.tags.map((t) => el('li', {}, el('span', { class: 'tag' }, t)))),
-      d.soldOut && el('p', { class: 'labels' }, el('span', { class: 'dish-label', 'data-kind': 'sold-out', id: `sold-${d.code}` }, 'Sold out')),
+      (d.containsNuts || d.soldOut || low) && el('p', { class: 'labels' },
+        d.containsNuts && el('span', { class: 'nuts' }, 'Contains nuts'),
+        d.soldOut && el('span', { class: 'dish-label', 'data-kind': 'sold-out', id: `sold-${d.code}` }, 'Sold out'),
+        low && el('span', { class: 'dish-label', 'data-kind': 'low' }, low)),
       el('p', { class: 'add-row' }, add),
     ));
 }
 
+const pickedTags = () => [...document.querySelectorAll('#filters .filter[aria-pressed="true"]')].map((b) => b.textContent);
+
 function renderMenu() {
+  $('menu-tools').hidden = menu.dishes.length === 0;
+  const shown = filterMenu(menu.dishes, $('search').value, pickedTags());
   if (menu.dishes.length === 0) {
     $('dishes').replaceChildren(el('div', { class: 'block', 'data-kind': 'empty' }, el('p', {}, 'No dishes available right now')));
+  } else if (shown.length === 0) {
+    const clear = el('button', { class: 'btn btn-secondary', type: 'button' }, 'Clear search and tags');
+    clear.addEventListener('click', clearSearch);
+    $('dishes').replaceChildren(el('div', { class: 'block', 'data-kind': 'empty' }, el('p', {}, 'No dishes match'), clear));
   } else {
-    $('dishes').replaceChildren(el('ul', { class: 'dish-grid' }, ...menu.dishes.map(dishCard)));
+    $('dishes').replaceChildren(el('ul', { class: 'dish-grid' }, ...shown.map(dishCard)));
   }
   renderControls();
+  return shown.length;
 }
+
+// --- Search and tags (research R11): filtered in the page, announced in the live region ---
+
+function applySearch() {
+  if (!menu) return;
+  const n = renderMenu();
+  announce(`${n} ${n === 1 ? 'dish' : 'dishes'} shown`);
+}
+
+function clearSearch() {
+  $('search').value = '';
+  for (const b of document.querySelectorAll('#filters .filter')) b.setAttribute('aria-pressed', 'false');
+  applySearch();
+  $('search').focus();
+}
+
+$('search').addEventListener('input', applySearch);
+$('filters').replaceChildren(...FILTER_TAGS.map((tag) => {
+  const b = el('button', { class: 'filter', type: 'button', 'aria-pressed': 'false' }, tag);
+  b.addEventListener('click', () => {
+    b.setAttribute('aria-pressed', String(b.getAttribute('aria-pressed') !== 'true'));
+    applySearch();
+  });
+  return el('li', {}, b);
+}));
 
 // --- Cart ---
 
@@ -101,7 +142,7 @@ function cartLine(line) {
     const r = cart.setQuantity(line.dishCode, field.value);
     if (!r.ok) {
       field.value = cart.lines().find((l) => l.dishCode === line.dishCode).quantity;
-      return showLineError(line.dishCode, WHOLE_NUMBER);
+      return showLineError(line.dishCode, refusalText(r));
     }
     showLineError(line.dishCode, '');
     clearCartMessage();

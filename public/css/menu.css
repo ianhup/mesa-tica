@@ -19,6 +19,29 @@ main {
   align-items: start;
 }
 
+/* Search field, then the tag filters in a wrapping row, above the dish grid. */
+.menu-tools {
+  display: grid;
+  gap: var(--space-3);
+  margin-bottom: var(--space-5);
+}
+.search-field input { width: 100%; max-width: var(--read-max); }
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+.filters-label { margin: 0; font-weight: 700; }
+.filter-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
 /* min() keeps one card from overflowing a narrow column at 200% text. */
 .dish-grid {
   list-style: none;

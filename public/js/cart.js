@@ -3,7 +3,9 @@
 // nothing on an error.
 const KEY = 'mesa-tica.cart';
 const OK = { ok: true };
-const fail = (error) => ({ ok: false, error });
+const fail = (error, extra) => ({ ok: false, error, ...extra });
+// A line never goes above the stock it was seen with (FR-A5-02).
+const onlyLeft = (line) => fail('only_left', { left: line.stock });
 
 export class Cart {
   constructor(storage) {
@@ -34,6 +36,7 @@ export class Cart {
     const line = this.line(dish.code);
     if (line) {
       if (line.quantity >= 99) return fail('max_99');
+      if (line.quantity >= line.stock) return onlyLeft(line);
       line.quantity += 1;
     } else {
       const { code: dishCode, price, name, containsNuts, tags, stock } = dish;
@@ -51,6 +54,7 @@ export class Cart {
     const t = String(text).trim();
     const n = Number(t);
     if (!/^\d+$/.test(t) || n < 1 || n > 99) return fail('whole_number');
+    if (n > line.stock) return onlyLeft(line);
     line.quantity = n;
     this.save();
     return OK;

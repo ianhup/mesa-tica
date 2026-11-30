@@ -3,6 +3,8 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import { makeDataDir, runSetup, startServer, openDb } from './helpers.js';
+import { openDb as openAppDb } from '../src/db.js';
+import { OrderStore } from '../src/data/order-store.js';
 
 const OPEN_AT = '2026-11-30T17:30:00Z'; // Monday 11:30 Costa Rica
 const CLOSED_AT = '2026-12-01T03:30:00Z'; // Monday 21:30, opens tomorrow 10:00
@@ -319,6 +321,81 @@ test('SC-006 no order is accepted while closed or at a price other than the curr
   function sent(id) {
     return { submissionId: id, items: CHECK_CART() };
   }
+});
+
+// --- Story A5: stock and seasons (research R3, R4) ---
+
+const STOCK_BACK = 'UPDATE Dish SET stock = 999';
+const stockOf = (code) => withDb((db) => db.prepare('SELECT stock FROM Dish WHERE code = ?').get(code).stock);
+
+test('FR-A5-03 S1 × 4 with 3 left is refused with a stock change to 3', async () => {
+  await withChange(`UPDATE Dish SET stock = 3 WHERE code = 'S1'`, STOCK_BACK, async () => {
+    const body = await refused(open, { submissionId: sid(), items: [item('S1', 4)] }, 422, 'menu_changed');
+    assert.deepStrictEqual(body.changes, [{ dishCode: 'S1', name: 'Beef empanada', change: 'stock', to: 3 }]);
+  });
+});
+
+test('FR-A5-03 A3 scenario 3: after another order takes 2 of 3, S1 × 3 is refused with to: 1', async () => {
+  await withChange(`UPDATE Dish SET stock = 3 WHERE code = 'S1'`, STOCK_BACK, async () => {
+    assert.equal((await post(open, { submissionId: sid(), items: [item('S1', 2)] })).status, 200);
+    const body = await refused(open, { submissionId: sid(), items: [item('S1', 3)] }, 422, 'menu_changed');
+    assert.deepStrictEqual(body.changes, [{ dishCode: 'S1', name: 'Beef empanada', change: 'stock', to: 1 }]);
+  });
+});
+
+test('FR-A5-04 an accepted order lowers each dish stock by its quantity', async () => {
+  const [m1, d2] = [stockOf('M1'), stockOf('D2')];
+  const res = await post(open, { submissionId: sid(), items: [item('M1', 2), item('D2', 3)] });
+  assert.equal(res.status, 200);
+  assert.deepStrictEqual([stockOf('M1'), stockOf('D2')], [m1 - 2, d2 - 3]);
+});
+
+test('FR-A5-04 when one line stock update changes no row, the order, its lines and every stock change roll back', async () => {
+  await withChange(`UPDATE Dish SET stock = 3 WHERE code = 'S1'`, STOCK_BACK, () => {
+    const db = openAppDb(dataDir);
+    try {
+      const store = new OrderStore(db);
+      const before = snapshot();
+      const id = sid();
+      // validate is skipped, so createOrder itself meets S1 × 5 with 3 left.
+      assert.throws(() => store.transaction(() => store.createOrder(id, [item('M1', 1), item('S1', 5)], new Date(OPEN_AT))));
+      assert.deepStrictEqual(snapshot(), before);
+      assert.equal(ordersFor(id), 0);
+    } finally {
+      db.close();
+    }
+  });
+});
+
+test('FR-A5-05 two concurrent orders of S1 × 2 with 3 left give one 200 and one 422, and the stock ends at 1', async () => {
+  await withChange(`UPDATE Dish SET stock = 3 WHERE code = 'S1'`, STOCK_BACK, async () => {
+    const results = await Promise.all([1, 2].map(() => post(open, { submissionId: sid(), items: [item('S1', 2)] })));
+    assert.deepStrictEqual(results.map((r) => r.status).sort(), [200, 422]);
+    const refusal = results.find((r) => r.status === 422).body;
+    assert.deepStrictEqual(refusal.changes, [{ dishCode: 'S1', name: 'Beef empanada', change: 'stock', to: 1 }]);
+    assert.equal(stockOf('S1'), 1);
+  });
+});
+
+test('FR-A5-08 a cart with D3 past its end date gets ended; a dish with stock 0 gets sold_out', async () => {
+  await withChange(`UPDATE Dish SET endDate = '2026-11-29' WHERE code = 'D3'`, `UPDATE Dish SET endDate = '2026-12-31' WHERE code = 'D3'`, async () => {
+    const body = await refused(open, { submissionId: sid(), items: [item('M1'), item('D3')] }, 422, 'menu_changed');
+    assert.deepStrictEqual(body.changes, [{ dishCode: 'D3', name: 'Piña natural', change: 'ended' }]);
+    assert.ok(!body.dishes.some((d) => d.code === 'D3'), 'the dishes sent back leave D3 out');
+  });
+  await withChange(`UPDATE Dish SET stock = 0 WHERE code = 'S2'`, STOCK_BACK, async () => {
+    const body = await refused(open, { submissionId: sid(), items: [item('S2', 2)] }, 422, 'menu_changed');
+    assert.deepStrictEqual(body.changes, [{ dishCode: 'S2', name: 'Cheese empanada', change: 'sold_out' }]);
+  });
+});
+
+test('SC-006 no order is accepted for more of a dish than is left', async () => {
+  await withChange(`UPDATE Dish SET stock = 3 WHERE code = 'S1'`, STOCK_BACK, async () => {
+    const id = sid();
+    await refused(open, { submissionId: id, items: [item('M1'), item('S1', 5)] }, 422, 'menu_changed');
+    assert.equal(ordersFor(id), 0);
+    assert.equal(stockOf('S1'), 3);
+  });
 });
 
 test('FR-A3-04 the same id again, with other items, and after a restart on the closed clock, returns the same order', async () => {

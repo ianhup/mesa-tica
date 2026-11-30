@@ -45,12 +45,13 @@ test('FR-A2-01 add, setQuantity and remove', () => {
 
 test('FR-A2-01 adding a dish already in the cart adds 1 to its line; at 99 it returns max_99', () => {
   const cart = new Cart(fakeStorage());
-  cart.add(M1);
-  assert.deepStrictEqual(cart.add(M1), OK);
+  const plenty = { ...M1, stock: 999 }; // 99 must be below the stock, or only_left comes first
+  cart.add(plenty);
+  assert.deepStrictEqual(cart.add(plenty), OK);
   assert.equal(cart.lines().length, 1);
   assert.equal(cart.lines()[0].quantity, 2);
   cart.setQuantity('M1', '99');
-  assert.deepStrictEqual(cart.add(M1), { ok: false, error: 'max_99' });
+  assert.deepStrictEqual(cart.add(plenty), { ok: false, error: 'max_99' });
   assert.equal(cart.lines()[0].quantity, 99);
 });
 
@@ -192,4 +193,20 @@ test('FR-A3-21 the lines and id are cleared only by clear()', () => {
   assert.deepStrictEqual(new Cart(storage).lines(), []);
   cart.add(D2);
   assert.notEqual(cart.getSubmission().submissionId, submissionId);
+});
+
+// --- Story A5: no more than the stock left (contracts/cart-module.md) ---
+
+test('FR-A5-02 setQuantity above the stock and add at the stock return only_left with left and keep the quantity', () => {
+  const S1 = dish('S1', 'Beef empanada', 1500, { stock: 3 });
+  const cart = new Cart(fakeStorage());
+  cart.add(S1);
+  cart.setQuantity('S1', '2');
+  assert.deepStrictEqual(cart.setQuantity('S1', '4'), { ok: false, error: 'only_left', left: 3 });
+  assert.equal(cart.lines()[0].quantity, 2);
+  assert.deepStrictEqual(cart.setQuantity('S1', '100'), { ok: false, error: 'whole_number' });
+  assert.deepStrictEqual(cart.setQuantity('S1', '3'), OK);
+  assert.deepStrictEqual(cart.add(S1), { ok: false, error: 'only_left', left: 3 });
+  assert.equal(cart.lines()[0].quantity, 3);
+  assert.equal(cart.total(), 4500);
 });
