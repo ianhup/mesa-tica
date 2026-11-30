@@ -68,9 +68,13 @@ function renderStatus() {
 function dishCard(d) {
   const low = !d.soldOut && stockLabel(d.stock);
   const add = el('button', { class: 'btn btn-secondary add', type: 'button', 'data-code': d.code }, 'Add', vh(` ${d.name}`));
+  // A refused Add shows here, on the card: at phone width the cart is closed (FR-A5-02).
+  const refused = el('p', { class: 'field-error', hidden: true });
   add.addEventListener('click', () => {
     const r = cart.add(d);
-    if (!r.ok) return showLineError(d.code, refusalText(r));
+    refused.textContent = r.ok ? '' : refusalText(r);
+    refused.hidden = r.ok;
+    if (!r.ok) return announce(refused.textContent);
     clearCartMessage();
     renderCart();
     announceTotal();
@@ -86,7 +90,7 @@ function dishCard(d) {
         d.containsNuts && el('span', { class: 'nuts' }, 'Contains nuts'),
         d.soldOut && el('span', { class: 'dish-label', 'data-kind': 'sold-out', id: `sold-${d.code}` }, 'Sold out'),
         low && el('span', { class: 'dish-label', 'data-kind': 'low' }, low)),
-      el('p', { class: 'add-row' }, add),
+      el('div', { class: 'add-row' }, add, refused),
     ));
 }
 
@@ -321,6 +325,10 @@ function confirmed({ number, trackingLink }) {
   renderCart();
   setCartMessage(message('success', ...confirmationParts(conf, 'confirmed')));
   $('cart-message').firstChild.classList.add('confirmation');
+  // Place order turns off as the cart empties; focus goes to the order number, not the body.
+  const heading = $('cart-message').querySelector('.order-number');
+  heading.tabIndex = -1;
+  heading.focus();
   showingConfirmation = true;
   renderLastOrder();
   announce(`Order #${number} placed. Status Received. Pay at pickup.`);
