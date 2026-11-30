@@ -17,8 +17,9 @@ npm run setup          # run again: changes nothing (never overwrites)
 npm test               # node --test test/*.test.js, offline, temp DATA_DIR per file
 ```
 
-Expected: every test passes, each named after its ID (`FR-A3-05 …`). This includes SC-003
-(100 mixed submissions, one order per accepted id) and SC-001 locally.
+Expected: every test passes. Each requirement's test is named after its ID (`FR-A3-05 …`); the
+other checks (API contract, privacy, no dependencies, setup) are named after what they check.
+This includes SC-003 (100 mixed submissions, one order per accepted id) and SC-001 locally.
 
 ## 2. Start the demo server with a fake clock
 
@@ -31,7 +32,7 @@ TEST_NOW=2026-11-30T16:00:00Z npm start      # listens on 0.0.0.0:3000
 | Check | Command | Expected |
 |---|---|---|
 | Menu, open | `curl -s localhost:3000/api/menu` | `open: true`, `closesAt: "21:00"`, 12 dishes, M3 `soldOut: true`, S1 `stock: 3`, D1 `containsNuts: true` |
-| Place order | `curl -s -X POST localhost:3000/api/orders -H 'content-type: application/json' -d @order.json` where `order.json` has a fresh `submissionId` and M1×1, S2×1, D2×2 with the prices from the menu | `200`, `status: "Received"`, `total: 7900`, `trackingLink: "/track/<22 chars>"` |
+| Place order | `curl -s -X POST localhost:3000/api/orders -H 'content-type: application/json' -d @order.json` where `order.json` has a fresh `submissionId` and M1×1, S2×1, D2×2, each line with the `price`, `name`, `containsNuts` and `tags` from the menu (the request in [contracts/ordering-api.md](contracts/ordering-api.md); a line without them gives `422 bad_items`) | `200`, `status: "Received"`, `total: 7900`, `trackingLink: "/track/<22 chars>"` |
 | Resend | the same command again | `200`, same `number` and `trackingLink` |
 | Stale price | a new `submissionId` with M1 `"price": 4000` | `422`, `reason: "menu_changed"`, a `price` change from 4000 to 4500 |
 | Too many | a new `submissionId` with S1 `"quantity": 4` | `422`, a `stock` change with `to: 3` |
