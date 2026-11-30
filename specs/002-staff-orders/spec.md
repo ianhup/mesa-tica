@@ -92,6 +92,7 @@ When the kitchen starts an order, Luis marks it Preparing. When it is packed, Re
 7. **Given** Luis and Elena both see #12 as Received, **When** Elena marks it Preparing and Luis then marks it Preparing from the same version, **Then** only Elena's change is saved, and Luis sees "Elena changed this order to Preparing at 11:10", the current status and history, and nothing is resent for him.
 8. **Given** the conflict in scenario 7, **When** Luis still wants #12 to move on, **Then** he can choose Mark ready on the current version, and that change is checked again before it is saved.
 9. **Given** Luis typed a cancel reason and Elena changed the order first, **When** Luis sees the conflict, **Then** his typed reason is kept so he can cancel again on purpose if the order is not yet Collected.
+10. **Given** #12 is Ready and Luis typed a cancel reason, **When** he presses Confirm cancel and the request gets no answer, times out or gets a server error, **Then** #12 still shows Ready with Mark collected and Cancel, his reason stays in the field, and he sees "Not saved. Check the connection."
 
 ---
 
@@ -204,6 +205,7 @@ Every requirement names its story. B4 and B5 are new stories from the approved P
 - **FR-B3-11**: The system shall let the employee choose a move again after a conflict, as a new change on the current version, checked again against the allowed moves.
 - **FR-B3-12**: The system shall keep a typed cancellation reason on screen after a conflict until the employee sends it again or leaves the order.
 - **FR-B3-13**: The system shall ask "Mark #{number} collected?" with Confirm and Go back before it sends a move to Collected, and shall send nothing when the employee presses Go back.
+- **FR-B3-14**: The system shall, when a staff save (a status move, Mark handled or sign-in) gets no answer, times out or gets a server error, keep what was typed, change nothing on screen, and show "Not saved. Check the connection."
 
 #### B4. Customer pickups and problem notes (new)
 
@@ -251,7 +253,7 @@ Every requirement names its story. B4 and B5 are new stories from the approved P
 | Cancelled | The order with the reason, who cancelled and when, and no moves offered. |
 | Collect confirm | "Mark #{number} collected?" with Confirm and Go back. |
 | Cancel form | A reason field (1 to 200 characters, with a count), Confirm cancel and Keep order. |
-| Change refused | The order unchanged and why (for example "Move it to Preparing first" or "Enter a reason"). |
+| Change refused | The order unchanged and why (for example "Move it to Preparing first" or "Enter a reason"). When a move, Mark handled or sign-in gets no answer, times out or gets a server error: the screen unchanged, what was typed kept, and "Not saved. Check the connection." |
 | Conflict | "{Name} changed this order to {status} at {time}", the current order and history, the moves still allowed, and any typed reason kept. |
 | Problems list | Each unhandled note with order number, text, time sent, Open order and Mark handled. |
 | No problems | "No open problems". |
