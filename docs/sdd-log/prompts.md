@@ -559,3 +559,145 @@ Sample of 10 tasks:
 | T259 | A test that the 78 screen states match the spec |
 | T266 | Every color pair is tested for readable contrast |
 | T274 | New reference images only after I approve all 16 again |
+
+## 6. Analyze
+
+Branch: `04-tasks-design`, five headless Claude Code runs (`claude -p`) from the same script as the last three task runs, while I was away.
+
+```text
+/speckit-analyze Check specs/001-customer-ordering: its spec, plan and tasks against each other, against the constitution, and against the other four features. Report only. Change no files.
+```
+
+The script sent the same prompt for each feature, with its own folder in place of `001-customer-ordering`: `002-staff-orders`, `003-order-tracking`, `004-menu-admin` and `005-design-system`.
+
+Context: each feature's spec, plan and tasks, constitution 1.3.0, and the other four features. The script ran the five on 2026-11-29, from 17:05 to 17:30.
+
+Default output (`ca9f3a3`): five reports in `docs/sdd-log/analyze/`, one per feature. Each run says it changed no files. Together they list 94 findings:
+
+| Feature | Findings | Critical | High | Medium | Low |
+|---|---|---|---|---|---|
+| 001 Customer ordering | 19 | 2 | 3 | 7 | 7 |
+| 002 Staff orders | 17 | 2 | 3 | 5 | 7 |
+| 003 Order tracking | 18 | 0 | 2 | 7 | 9 |
+| 004 Menu admin | 18 | 2 | 3 | 3 | 10 |
+| 005 Design | 22 | 0 | 5 | 7 | 10 |
+| Total | 94 | 6 | 16 | 29 | 43 |
+
+Many findings show up in more than one report. Claude Code merged the duplicates and checked each finding against the files. That left 80 findings: 57 confirmed, 1 wrong (003 U2), 1 unclear (003 C1, whether Railway's own request logs keep the tracking token), and 21 low ones not checked.
+
+What I chose to fix:
+
+| Decision | Where |
+|---|---|
+| Browser tests count, and a written usability procedure counts until there are test users | Constitution 1.4.0 (6.1) |
+| A staff save that fails on the network says so | Staff orders spec (6.2) |
+| 28 fixes: the 13 that would break a test or stall the build, and 15 medium ones | Plans, research, data models, contracts and tasks (6.3) |
+
+The spec wording findings and the other low ones are left for later. Three of them are marked critical: the FR-AX groups name no story (001 D2, 002 D2), and FR-M3-02 is two sentences (004 C2). None of them stops the build.
+
+### 6.1 Constitution 1.4.0
+
+Branch: `05-analyze-fixes`, a headless Claude Code run (`claude -p`) from a second script while I was away. The same script then made the changes in 6.2 and 6.3 and built customer ordering (section 7).
+
+```text
+/speckit-constitution Two changes, as version 1.4.0. 1. Principle I: a requirement may be tested with node --test, or with playwright test where it needs a real browser. 2. Principle I and the done gate: a usability target with no test users yet counts as met by a written procedure with a pass mark, written before the code, and is reported as not measured until it is run. Change nothing else.
+```
+
+Context: constitution 1.3.0. Principle I named only `node --test`, but analyze found about 10 requirements per feature that only a browser test checks (001 D1, 004 C1). It also found two usability targets, SC-002 in customer ordering and SC-003 in order tracking, that need 10 test users I don't have. The script ran it on 2026-11-29 at 22:27.
+
+Result (`893f2c5`): version 1.4.0, a minor bump. Principle I now allows `playwright test` where a requirement needs a real browser. Principle I and the done gate now say a usability target with no test users yet counts as met by its written procedure, and is reported as not measured until it is run. Nothing else changed. The run noted that Principle IV still asks for a Complexity Tracking entry for each development tool. That rule stays as it is.
+
+### 6.2 Staff orders: failed saves
+
+Branch: `05-analyze-fixes`, the same script.
+
+```text
+In specs/002-staff-orders/spec.md, add one requirement: when a staff save (a status move, Mark handled, or sign-in) gets no answer, times out or gets a server error, the system shall keep what was typed, change nothing on screen, and show 'Not saved. Check the connection.' as part of the Change refused screen state. Add it to that screen state and add one acceptance scenario. Then add its test and its code to specs/002-staff-orders/plan.md (Test Plan) and specs/002-staff-orders/tasks.md (in the existing B3 browser test and page tasks, no new task IDs). Change no other file. Don't run git.
+```
+
+Context: analyze found that `/staff` shows nothing when a save fails on the network (002 D1, critical), and the constitution asks every page for an error state. The message goes inside the Change refused state, not a new state, which would change the state counts in five files. The script ran it at 22:28.
+
+Result (`4ed708b`): FR-B3-14 in the spec, the Change refused state covers the case, and Story 3 has a new scenario 10. #12 is Ready, Luis presses Confirm cancel with a reason typed, and the request fails. #12 still shows Ready, his reason stays in the field, and he sees "Not saved. Check the connection." The plan's Test Plan, T100 (the B3 browser test) and T106 (the B3 page code) cover a move, a cancel and a sign-in, and every staff save gets a 5-second timeout. One gap is still open: Mark handled comes in B4, so no task tests it when the connection fails. The run says that check would go in T109.
+
+### 6.3 The 28 fixes
+
+Branch: `05-analyze-fixes`, the same script.
+
+```text
+Apply every fix in docs/sdd-log/analyze/fixes.md to the plan, research, data-model, contracts and tasks files of the five features in specs/. Change no spec.md and not the constitution. Keep every task ID; a new task takes the ID before it plus a letter, like T227a. Then check that each of the 28 fixes is done and list any you could not do, with the reason. Don't run git.
+```
+
+Context: `docs/sdd-log/analyze/fixes.md`, my list of the 28 fixes with the reason for each, and the files of the five features. The script ran it on 2026-11-29, from 22:29 to 22:36.
+
+Result (`1c7498a`): all 28 done, none left. It changed 18 files across the five features, and no spec or constitution. Every task ID stayed. Two tasks are new, T224a and T275a, and T101 moved below T105.
+
+| Feature | What changed |
+|---|---|
+| 001 Customer ordering | T021 runs the demo data on the open-clock server only. T036 raises the stock before it places many orders. After Place order, the confirmation always says "Received", any other answer unlocks the cart with "Something went wrong. Try again.", and the locked cart's controls point to the reason (T044, `cart-module.md`). |
+| 002 Staff orders | T092 expects the times the demo data really has. T101 moved after T105, whose route it uses. The username check covers every character. A move locks the move buttons until it is answered. T082 raises the stock, on Railway too. |
+| 003 Order tracking | The tracking states come right after the menu states, and "Ready tapped" is "Ready, tapped". The optional index is migration step 4, because 004 uses step 3. T133, T151 and T157 raise the stock. The 5-second stale rule applies only when the page comes back into view. |
+| 004 Menu admin | Its states go last. Stock 0 on a dish on sale is saved; a save is refused only when it puts a dish on sale with 0 left. A new dish may start at stock 0. New T224a updates the 6 staff reference images after I approve them, because the Menu link changes the staff header. T225 adds a keyboard pass for `/staff`. |
+| 005 Design | The Ready total is ₡2,800. The checkpoints let the 16 reference images fail until T274 replaces them. New T275a is the VoiceOver pass on the four pages. A 13th check finds blank pages. Dish cards have no quantity field. The long-text set gets ingredients, a seasonal dish and unique names. Two empty states are added, the status fade runs only on a real change, and each image approval holds the image's hash. |
+| All five | Each done gate (T064, T124, T171, T228, T277) looks for its IDs only in its own feature's test files. |
+
+The run made two choices of its own. For the stock on Railway, it chose a hand step on a test deploy: raise the stock with `railway ssh` and `openDb`, during opening hours. For the image approvals, it used a hash, not a date, because dates change when files are checked out.
+
+What I changed after the fixes: nothing yet. The run saw two problems and left them. In 002, T092 also checks the cancelled order #5, which only exists after T101 (FR-B2-04). And the approval rows that T061, T120, T167 and T224 write have no hash, so this works only while T274 rewrites all 16 before the design tests run.
+
+## 7. Implement
+
+### 7.1 Customer ordering
+
+Branch: `06-implement-ordering`, three headless Claude Code runs (`claude -p`) from the same script as the analyze fixes, while I was away. Each run built one part of the tasks, and the script committed after each one.
+
+Context: `specs/001-customer-ordering` after the analyze fixes (tasks, plan, research, data model, contracts and quickstart), and the design contracts the tasks point to. The script ran the three on 2026-11-29, from 22:36 to 23:38.
+
+Run 1, the project files and the shared base (`16aad85`, 22:36 to 22:49):
+
+```text
+/speckit-implement Build customer ordering (specs/001-customer-ordering), tasks T001 to T022 only: the project files and the shared base. Work in order, write each test before its code and see it fail, and tick each task in specs/001-customer-ordering/tasks.md when it is done. Run npm install and npx playwright install chromium when you need them. Don't run git. If a task can't be done, leave it unticked, say why at the end, and go on. End with which tasks are done, which tests pass, and which fail.
+```
+
+Run 2, stories A1 to A3 (`2260d4c`, 22:49 to 23:26):
+
+```text
+/speckit-implement Build customer ordering (specs/001-customer-ordering), tasks T023 to T045 only: stories A1, A2 and A3. T001 to T022 are already done. Work in order, write each test before its code and see it fail, and tick each task in specs/001-customer-ordering/tasks.md when it is done. Run npm install and npx playwright install chromium when you need them. Don't run git. If a task can't be done, leave it unticked, say why at the end, and go on. End with which tasks are done, which tests pass, and which fail.
+```
+
+Run 3, stories A4 and A5 (`e202b19`, 23:26 to 23:38):
+
+```text
+/speckit-implement Build customer ordering (specs/001-customer-ordering), tasks T046 to T059 only: stories A4 and A5. T001 to T045 are already done. Stop before T060, which needs Ian. Work in order, write each test before its code and see it fail, and tick each task in specs/001-customer-ordering/tasks.md when it is done. Run npm install and npx playwright install chromium when you need them. Don't run git. If a task can't be done, leave it unticked, say why at the end, and go on. End with which tasks are done, which tests pass, and which fail.
+```
+
+Each run says every test failed first, before its code.
+
+| Run | Tasks done | `npm test` | Browser tests |
+|---|---|---|---|
+| 1 | T001 to T022, all 22 | 16 of 16 pass | 36 of 36 fail, as T021 expects: no story has added its screen states yet |
+| 2 | T023 to T045, all 23 | 58 of 58 pass | 50 pass, 9 fail: Open at both widths (no reference image until T061), the A4 and A5 states at both widths, and the shared "states never checked" error |
+| 3 | T046 to T059, all 14 | 77 of 77 pass | 63 pass, 2 fail: Open at 1280 and 390, only on check 12, because the reference images wait for T061 |
+
+After the third run the script ran `npm test` once more: 77 of 77 pass, 0 fail. `npm test` runs only the `node --test` files, not the browser tests.
+
+Where the build went past the tasks, from the runs' own reports:
+
+| Change | Why |
+|---|---|
+| `test/a2-cart.test.js`: the max_99 test now uses a dish with stock 999. It is the one existing test the build changed. | With the A5 stock limit, 99 of Chicken casado (stock 40) is refused with "only 40 left" before the 99 limit is reached. |
+| The browser run rewrote the review screenshots in `test/browser/screenshots/menu/`. They now show the search bar. | A4 added the search field and the tag buttons. T060's review looks at these new versions. The folder is not committed. |
+| `src/db.js`: `busy_timeout` is set before `journal_mode = WAL` | A second connection failed at once with "database is locked" instead of waiting. The A3 tests hit it, and it could happen in production too. |
+| Check 1 loads axe-core with `page.evaluate`, not `page.addScriptTag` | The page's security policy blocks the added script. This way the policy stays on in the browser tests. |
+| Check 4 lets the cart bar cover content whenever the page can scroll, not only once it is scrolled | A cart bar at the bottom of a long page covers some content even at the top. Check 6 still checks the end of the page. |
+
+Rows 1 and 4 of `specs/005-design-system/contracts/browser-checks.md` still describe the old checks.
+
+What I changed after the default: nothing yet. T060 to T064 are still open. The third run stopped before T060, as the prompt asked, and the five are unticked in `tasks.md`.
+
+| Task | What is left |
+|---|---|
+| T060 | Run the browser tests and review every menu screenshot against the design checklist |
+| T061 | After I approve the Open screenshots, write the two reference images and the review rows |
+| T062 | The keyboard-only pass at 1280 and 390, recorded in `status.md` with SC-002 "not measured" |
+| T063 | Quickstart sections 1 and 2 by hand, from a fresh clone |
+| T064 | Check that every FR and SC ID has a test in this feature's own test files |
