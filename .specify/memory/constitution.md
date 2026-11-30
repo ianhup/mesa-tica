@@ -1,20 +1,23 @@
 <!--
 Sync Impact Report
-- Version change: 1.2.0 → 1.3.0 (MINOR: the approved additions grow to match the specs)
-- Changed (Product Baseline and Requirements, approved additions):
-  - the menu admin page also lets staff change a dish's description, ingredients and tags, and
-    set or clear its "Contains nuts" warning (from specs/004-menu-admin);
-  - each accepted order lowers the stock count (from specs/001-customer-ordering, FR-A5-04).
-- Modified principles: none
+- Version change: 1.3.0 → 1.4.0 (MINOR: the testing guidance grows in two ways)
+- Modified principles:
+  - I. Tests First (no exceptions): a requirement may be tested with `node --test`, or with
+    `playwright test` where it needs a real browser; a usability target with no test users yet
+    counts as met by a written procedure with a pass mark, written before the code, and is
+    reported as not measured until it is run.
+- Changed sections: How Each Feature Is Built, done gate (the same usability rule).
 - Added sections: none
 - Removed sections: none
 - Templates: not modified.
 - Follow-up TODOs: none.
 
-Earlier: 1.1.1 → 1.2.0 the "nuts" tag became a "nut free" filter tag plus a "Contains nuts"
-warning that is not a filter. 1.1.0 → 1.1.1 every section in plainer words, same rules and numbers. 1.0.0 → 1.1.0
-shall wording, one owner, the screen reader pass once per page, and the approved Project 3
-additions. Template → 1.0.0, the first version from /speckit-constitution.
+Earlier: 1.2.0 → 1.3.0 the approved additions grew to match the specs (menu admin edits, stock
+lowered by each accepted order). 1.1.1 → 1.2.0 the "nuts" tag became a "nut free" filter tag
+plus a "Contains nuts" warning that is not a filter. 1.1.0 → 1.1.1 every section in plainer
+words, same rules and numbers. 1.0.0 → 1.1.0 shall wording, one owner, the screen reader pass
+once per page, and the approved Project 3 additions. Template → 1.0.0, the first version from
+/speckit-constitution.
 -->
 # Mesa Tica Constitution
 
@@ -28,11 +31,14 @@ These are the rules for building Mesa Tica. Every spec, plan, task and line of c
   checks.
 - The test shall be written first and run to see it fail. Then the code is written until the
   test passes, and it is cleaned up while the tests stay green.
-- Functional requirements shall be checked by automated tests with `node --test`.
+- Functional requirements shall be checked by automated tests with `node --test`, or with
+  `playwright test` where the requirement needs a real browser.
 - The other requirements shall be checked too. Speed, freshness, reliability, two people
   acting at the same time, and who is allowed to do what are checked by scripts. The ones that
   need real people, like the usability targets in one-pagers A and C, get a written test
-  procedure with a pass mark, also written before the code.
+  procedure with a pass mark, also written before the code. A usability target with no test
+  users yet counts as met by that written procedure, and it is reported as not measured until
+  the procedure is run.
 - A requirement without a test is not done. A test that never failed proves nothing, so it
   shall be rewritten.
 
@@ -152,6 +158,8 @@ Why: people judge a restaurant on care, and the ordering page is the first thing
 4. **Implement.** Red, green, refactor, one requirement at a time.
 5. **Done gate.** A feature is merged only when all of this is true:
    - every requirement ID has at least one passing test, and the whole test suite passes;
+   - a usability target with no test users yet has its written procedure and pass mark, written
+     before the code, and is reported as not measured until it is run;
    - a keyboard pass is recorded for each page it touches (the screen reader pass comes once
      per page before the hand-in);
    - no form or API asks customers for personal data, and the tracking privacy rules hold;
@@ -170,4 +178,4 @@ Why: people judge a restaurant on care, and the ordering page is the first thing
 - Every plan's Constitution Check and the done gate check these rules before a merge. If a
   check fails, the merge waits until it is fixed or I approve a change to this constitution.
 
-**Version**: 1.3.0 | **Ratified**: 2026-11-28 | **Last Amended**: 2026-11-29
+**Version**: 1.4.0 | **Ratified**: 2026-11-28 | **Last Amended**: 2026-11-29
