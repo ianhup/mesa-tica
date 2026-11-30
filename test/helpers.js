@@ -24,8 +24,8 @@ export function runSetup(dataDir) {
   return r.stdout;
 }
 
-export function startServer({ dataDir, now } = {}) {
-  const env = { ...process.env, DATA_DIR: dataDir, PORT: '0' };
+export function startServer({ dataDir, now, env: extra = {} } = {}) {
+  const env = { ...process.env, ...extra, DATA_DIR: dataDir, PORT: '0' };
   if (now) env.TEST_NOW = now;
   else delete env.TEST_NOW;
   const child = spawn(process.execPath, [...NODE_FLAGS, 'src/server.js'], { cwd: ROOT, env });

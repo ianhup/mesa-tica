@@ -134,7 +134,9 @@ const CHECKS = [
   ['no overlap', async (page) => {
     const bad = await page.evaluate(() => {
       const { shown, name, textNodes, fixedAncestor } = window.__checks;
-      const scrolled = window.scrollY > 0;
+      // Content scrolls under the fixed cart bar whenever the page is taller than the window,
+      // also at scrollY 0; check 6 covers the end of the page and the focused control.
+      const scrolled = document.documentElement.scrollHeight > window.innerHeight;
       const boxes = [];
       for (const n of textNodes()) {
         const range = document.createRange();

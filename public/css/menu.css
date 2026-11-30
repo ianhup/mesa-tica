@@ -1,0 +1,198 @@
+/* Menu page / (005 contracts/layouts.md "Menu page /"). Only var(--…) values. 1280 first. */
+
+/* A display rule below must never show an element the page has hidden. */
+[hidden] { display: none !important; }
+
+main {
+  max-width: var(--page-max);
+  margin: 0 auto;
+  padding: 0 var(--space-5) var(--space-6);
+}
+
+#open-status { margin-bottom: var(--space-5); }
+
+/* Two columns: the menu, and the cart column on the right. */
+.menu-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--cart-width);
+  gap: var(--space-5);
+  align-items: start;
+}
+
+/* min() keeps one card from overflowing a narrow column at 200% text. */
+.dish-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(var(--card-min), 100%), 1fr));
+  gap: var(--space-4);
+}
+
+.dish-grid > li { display: grid; }
+
+.dish {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  overflow-wrap: anywhere;
+}
+.dish > * { margin: 0; }
+.dish-name { font-size: var(--text-lg); }
+
+.tags {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.labels { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+
+/* The Add row sits at the bottom of the card, so a row's Add buttons line up. */
+.dish > .add-row { margin-top: auto; padding-top: var(--space-2); }
+
+/* Cart column: sticky at the top of the window; lines scroll inside; total, off reason and
+   Place order stay at its bottom. */
+.cart {
+  position: sticky;
+  top: var(--space-4);
+  max-height: calc(var(--size-screen) - 2 * var(--space-4));
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  background: var(--color-surface);
+  border: var(--border-thin) solid var(--color-border);
+  border-radius: var(--radius-md);
+  overflow-wrap: anywhere;
+}
+.cart > * { margin: 0; }
+
+.cart-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.cart-head > h2 { margin: 0; }
+#cart-close { display: none; }
+
+/* The padding keeps the focus ring of a field inside the scrolling list. */
+.cart-lines {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  list-style: none;
+  margin: 0;
+  padding: var(--space-1);
+  display: grid;
+  align-content: start;
+  gap: var(--space-3);
+}
+
+.cart-line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "name sub" "unit unit" "qty remove";
+  align-items: end;
+  gap: var(--space-1) var(--space-3);
+  padding-bottom: var(--space-3);
+  border-bottom: var(--border-thin) solid var(--color-border);
+}
+.cart-line > * { margin: 0; }
+.line-name { grid-area: name; font-weight: 700; align-self: start; }
+.line-subtotal { grid-area: sub; align-self: start; }
+.line-unit { grid-area: unit; color: var(--color-muted); }
+.line-qty { grid-area: qty; }
+.line-qty input { width: var(--space-8); }
+.line-remove { grid-area: remove; }
+
+.cart-foot { display: grid; gap: var(--space-2); }
+.cart-foot > * { margin: 0; }
+.cart-total-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-weight: 700;
+}
+#place-order { width: 100%; }
+
+/* Messages in the cart, above the lines: Submitting, Not confirmed yet, Menu changed,
+   Refused: closed, Confirmed. */
+.cart-message:empty { display: none; }
+.cart-message .msg > p { margin: 0 0 var(--space-2); }
+.cart-message .msg > :last-child { margin-bottom: 0; }
+
+/* The confirmation in the cart and the "Last order kept" card above the menu. */
+.confirmation, .last-order { display: grid; gap: var(--space-2); }
+.confirmation > *, .last-order > * { margin: 0; }
+.last-order { margin-bottom: var(--space-5); }
+.order-number { font-size: var(--text-xl); font-weight: 700; }
+.link-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--space-2);
+}
+/* The whole link always shows: the field grows with it instead of cutting it off. */
+.field .tracking-link {
+  width: 100%;
+  field-sizing: content;
+  resize: none;
+  overflow-wrap: anywhere;
+}
+.copy-result { margin: 0; font-weight: 700; }
+#bar-locked { flex-basis: 100%; margin: 0; }
+
+/* Phone: the cart bar and the full-screen cart dialog (research R10). */
+.cart-bar { display: none; }
+
+#cart-dialog {
+  width: 100%;
+  max-width: none;
+  height: var(--size-screen);
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: var(--color-surface);
+}
+#cart-dialog::backdrop { background: var(--color-backdrop); }
+#cart-dialog .cart {
+  position: static;
+  height: 100%;
+  max-height: none;
+  border: 0;
+  border-radius: 0;
+}
+#cart-dialog #cart-close { display: inline-grid; }
+
+/* The dialog covers the whole window, so the page behind it is not drawn. */
+body:has(> #cart-dialog[open]) > :not(#cart-dialog, #announce) { visibility: hidden; }
+
+@media (width < 60em) {
+  main { padding: 0 var(--space-4) var(--space-5); }
+  .menu-layout { grid-template-columns: minmax(0, 1fr); }
+  .menu-layout > .cart { display: none; }
+
+  /* Sticky at the end of the page: it never covers the last content. */
+  .cart-bar {
+    position: sticky;
+    bottom: 0;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2) var(--space-3);
+    min-height: var(--bar-height);
+    padding: var(--space-2) var(--space-4);
+    background: var(--color-surface);
+    border-top: var(--border-thick) solid var(--color-highlight);
+  }
+  .cart-bar > p { margin: 0; font-weight: 700; }
+  .link-row { grid-template-columns: minmax(0, 1fr); }
+}

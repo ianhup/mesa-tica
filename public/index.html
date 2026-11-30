@@ -6,10 +6,42 @@
   <title>Mesa Tica</title>
   <link rel="stylesheet" href="/css/tokens.css">
   <link rel="stylesheet" href="/css/parts.css">
+  <link rel="stylesheet" href="/css/menu.css">
+  <script type="module" src="/js/menu-page.js"></script>
 </head>
 <body>
   <header class="site-header"><a class="brand" href="/">Mesa Tica</a></header>
-  <main></main>
+  <main>
+    <p id="open-status" class="msg" data-kind="info" hidden></p>
+    <div class="menu-layout">
+      <section class="menu-main" aria-labelledby="menu-heading">
+        <h1 id="menu-heading" tabindex="-1">Menu</h1>
+        <section id="last-order" class="card last-order" aria-labelledby="last-order-heading" hidden></section>
+        <div id="dishes"></div>
+      </section>
+      <section id="cart" class="cart" aria-labelledby="cart-heading">
+        <div class="cart-head">
+          <h2 id="cart-heading" tabindex="-1">Your cart</h2>
+          <button id="cart-close" class="btn btn-secondary" type="button">Close</button>
+        </div>
+        <p id="cart-locked" class="msg" data-kind="info" hidden></p>
+        <div id="cart-message" class="cart-message"></div>
+        <p id="cart-empty">Your cart is empty</p>
+        <ul id="cart-lines" class="cart-lines"></ul>
+        <div class="cart-foot">
+          <p id="cart-total-row" class="cart-total-row" hidden>Total <span id="cart-total" class="price price-total"></span></p>
+          <button id="place-order" class="btn btn-primary" type="button" disabled aria-describedby="cart-empty">Place order</button>
+          <p id="place-reason" class="off-reason" hidden></p>
+        </div>
+      </section>
+    </div>
+  </main>
+  <div class="cart-bar">
+    <p id="bar-summary">Your cart is empty</p>
+    <button id="view-cart" class="btn btn-primary" type="button" aria-haspopup="dialog">View cart</button>
+    <p id="bar-locked" class="off-reason" hidden></p>
+  </div>
+  <dialog id="cart-dialog" aria-labelledby="cart-heading"></dialog>
   <div id="announce" class="vh" aria-live="polite"></div>
 </body>
 </html>

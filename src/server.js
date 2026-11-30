@@ -3,6 +3,10 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { openDb } from './db.js';
+import { RestaurantStore } from './data/restaurant-store.js';
+import { OrderStore } from './data/order-store.js';
+import { OrderingController } from './ordering/ordering-controller.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PUBLIC = path.join(ROOT, 'public');
@@ -41,7 +45,30 @@ for (const entry of fs.readdirSync(PUBLIC, { recursive: true, withFileTypes: tru
 // { method, pattern, handler }. Patterns are paths with :name segments.
 // handler({ params, body, now, req }) returns { status = 200, json } (body is parsed JSON or undefined).
 // Later features add their routes here.
-const routes = [];
+const db = openDb();
+const ordering = new OrderingController({
+  restaurantStore: new RestaurantStore(db),
+  orderStore: new OrderStore(db),
+  now,
+});
+
+const SUBMISSION_ID = /^[A-Za-z0-9_-]{16,64}$/;
+
+// POST /api/orders: 400 for a bad body, 200 with the order, 422 with the refusal.
+// Fields other than submissionId and items are ignored (no personal data is ever read).
+function postOrder({ body }) {
+  const isObject = typeof body === 'object' && body !== null && !Array.isArray(body);
+  if (!isObject || typeof body.submissionId !== 'string' || !SUBMISSION_ID.test(body.submissionId)) {
+    return { status: 400, json: { reason: 'bad_request' } };
+  }
+  const { order, refusal } = ordering.placeOrder(body.submissionId, body.items);
+  return order ? { json: order } : { status: 422, json: refusal };
+}
+
+const routes = [
+  { method: 'GET', pattern: '/api/menu', handler: () => ({ json: ordering.getMenu() }) },
+  { method: 'POST', pattern: '/api/orders', handler: postOrder },
+];
 
 function match(pattern, urlPath) {
   const want = pattern.split('/');

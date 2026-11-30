@@ -1,12 +1,13 @@
 // Every menu state at 1280 and 390 through checkState (005 contracts/browser-checks.md,
 // "How a page test uses them"). The long-text set joins when 004 adds POST /api/staff/menu.
-import { test } from '@playwright/test';
+import { test, expect } from '@playwright/test';
 import { makeDataDir, runSetup, startServer } from '../helpers.js';
 import { STATES, WIDTHS, MOMENT, CLOSED_MOMENT } from './states.js';
 import { checkState, guardRequests } from './checks.js';
 import { demoSet } from './data-sets.js';
 
 const MENU_STATES = STATES.filter((s) => s.page === 'menu');
+const CART_KEY = 'mesa-tica.cart';
 
 let open; // server at MOMENT, with the demo set
 let closed; // server at CLOSED_MOMENT, seed menu only
@@ -32,9 +33,174 @@ test.afterAll(async () => {
   if (missing.length) throw new Error(`menu states never checked: ${missing.join(', ')}`);
 });
 
+// --- Helpers shared by the reach entries and the story checks ---
+
+const dish = (page, name) => page.locator('article.dish', { has: page.getByRole('heading', { name, exact: true }) });
+
+// Opens the menu and waits for the dishes.
+async function gotoMenu(page, server) {
+  await page.goto(server.baseUrl + '/');
+  await expect(page.locator('article.dish').first()).toBeVisible();
+}
+
+// Puts a cart in localStorage before the page's scripts run.
+async function storeCart(page, cart) {
+  await page.addInitScript(([key, value]) => {
+    if (!sessionStorage.getItem('stored')) {
+      localStorage.setItem(key, value);
+      sessionStorage.setItem('stored', '1');
+    }
+  }, [CART_KEY, JSON.stringify(cart)]);
+}
+
+const PHONE = (page) => page.viewportSize().width < 960; // under 60em
+const addButton = (page, name) => page.getByRole('button', { name: `Add ${name}`, exact: true });
+const cartLine = (page, name) => page.locator('#cart li.cart-line', { has: page.getByText(name, { exact: true }) });
+const describedText = (locator) =>
+  locator.evaluate((e) => e.getAttribute('aria-describedby').split(/\s+/)
+    .map((id) => document.getElementById(id)).filter((d) => d?.checkVisibility()).map((d) => d.textContent.trim()));
+
+// At phone width the cart is in a dialog behind View cart (research R10).
+async function showCart(page) {
+  if (PHONE(page) && !(await page.locator('#cart-dialog').evaluate((d) => d.open))) {
+    await page.getByRole('button', { name: 'View cart' }).click();
+  }
+  await expect(page.locator('#cart')).toBeVisible();
+}
+
+async function addDishes(page, cart, roles) {
+  for (const { dishCode, quantity } of cart) {
+    const name = Object.values(roles.dishes).find((d) => d.code === dishCode)?.name ??
+      (await page.locator(`article.dish[data-code="${dishCode}"] .dish-name`).textContent());
+    for (let i = 0; i < quantity; i++) await addButton(page, name).click();
+  }
+}
+
+// Presses Tab until the locator has focus.
+async function tabTo(page, locator) {
+  for (let i = 0; i < 150; i++) {
+    if (await locator.evaluate((e) => e === document.activeElement)) return;
+    await page.keyboard.press('Tab');
+  }
+  throw new Error('Tab never reached the control');
+}
+
+const PLACING = 'Placing your order…';
+const NOT_CONFIRMED = 'Not confirmed yet. Press Place order to try again.';
+const LAST_KEY = 'mesa-tica.lastConfirmation';
+const stored = (page, key) => page.evaluate((k) => JSON.parse(localStorage.getItem(k)), key);
+const orderPosts = (page) => {
+  const bodies = [];
+  page.on('request', (r) => r.method() === 'POST' && r.url().endsWith('/api/orders') && bodies.push(JSON.parse(r.postData())));
+  return bodies;
+};
+
+// Fills the demo cart, opens it, and presses Place order.
+async function pressPlaceOrder(page, server, roles) {
+  await gotoMenu(page, server);
+  await addDishes(page, roles.cart, roles);
+  await showCart(page);
+  await page.locator('#place-order').click();
+}
+
+async function confirmDemoOrder(page, server, roles) {
+  await pressPlaceOrder(page, server, roles);
+  await expect(page.locator('#cart .confirmation')).toContainText('Pay at pickup');
+}
+
+// The menu answer of the closed server, made to say open, so Place order can be pressed.
+async function menuSaysOpen(page) {
+  await page.route('**/api/menu', async (route) => {
+    const res = await route.fetch();
+    route.fulfill({ response: res, json: { ...(await res.json()), open: true, closesAt: '21:00', nextOpening: null } });
+  });
+}
+
 // State name → async (page, { open, closed, roles }) that opens the menu page and brings it to
 // that state. Each story phase (A1 to A5) adds its states.
-const reach = {};
+const reach = {
+  async Submitting(page, { open, roles }) {
+    await page.route('**/api/orders', () => {}); // the answer never comes
+    await pressPlaceOrder(page, open, roles);
+    await expect(page.locator('#cart-locked')).toHaveText(PLACING);
+  },
+  async 'Not confirmed yet'(page, { open, roles }) {
+    await page.route('**/api/orders', (route) => route.abort());
+    await pressPlaceOrder(page, open, roles);
+    await expect(page.locator('#cart-locked')).toHaveText(NOT_CONFIRMED);
+  },
+  async 'Menu changed (conflict)'(page, { open }) {
+    await storeCart(page, { lines: [{ dishCode: 'M1', quantity: 1, price: 4000, name: 'Chicken casado', containsNuts: false, tags: ['gluten free', 'nut free'], stock: 40 }], submissionId: null, locked: false });
+    await gotoMenu(page, open);
+    await showCart(page);
+    await page.locator('#place-order').click();
+    await expect(page.locator('#cart-message')).toContainText('Chicken casado now costs ₡4,500 (was ₡4,000)');
+  },
+  async 'Refused: closed'(page, { closed, roles }) {
+    await menuSaysOpen(page);
+    await pressPlaceOrder(page, closed, roles);
+    await expect(page.locator('#cart-message')).toHaveText('We are closed. Opens tomorrow at 10:00');
+  },
+  async Confirmed(page, { open, roles }) {
+    await confirmDemoOrder(page, open, roles);
+  },
+  async 'Last order kept'(page, { open, roles }) {
+    await confirmDemoOrder(page, open, roles);
+    await page.reload();
+    await expect(page.locator('#last-order')).toContainText('Your last order');
+  },
+  async 'Copy failed'(page, { open, roles }) {
+    await page.addInitScript(() => {
+      navigator.clipboard.writeText = () => Promise.reject(new Error('not allowed'));
+    });
+    await confirmDemoOrder(page, open, roles);
+    await page.locator('#cart').getByRole('button', { name: 'Copy link' }).click();
+    await expect(page.locator('#cart .copy-result')).toHaveText('Copy the link by hand');
+  },
+  async 'Empty cart'(page, { open }) {
+    await gotoMenu(page, open);
+    await showCart(page);
+    await expect(page.locator('#cart')).toContainText('Your cart is empty');
+  },
+  async 'Quantity refused'(page, { open, roles }) {
+    await gotoMenu(page, open);
+    await addButton(page, roles.dishes.plain.name).click();
+    await showCart(page);
+    const field = page.getByLabel(`Quantity of ${roles.dishes.plain.name}`);
+    await field.fill('1.5');
+    await field.press('Enter');
+    await expect(cartLine(page, roles.dishes.plain.name).locator('.field-error')).toHaveText('Enter a whole number from 1 to 99');
+    await expect(field).toHaveValue('1');
+  },
+  async Loading(page, { open }) {
+    await page.route('**/api/menu', () => {}); // never answered
+    await page.goto(open.baseUrl + '/');
+    await expect(page.locator('.block[data-kind="loading"]')).toBeVisible();
+  },
+  async 'Menu error'(page, { open }) {
+    await page.route('**/api/menu', (route) => route.abort());
+    await page.goto(open.baseUrl + '/');
+    await expect(page.locator('.block[data-kind="error"]')).toContainText('The menu could not load');
+  },
+  async 'No dishes'(page, { open }) {
+    await page.route('**/api/menu', async (route) => {
+      const res = await route.fetch();
+      route.fulfill({ response: res, json: { ...(await res.json()), dishes: [] } });
+    });
+    await page.goto(open.baseUrl + '/');
+    await expect(page.locator('.block[data-kind="empty"]')).toContainText('No dishes available right now');
+  },
+  async Open(page, { open }) {
+    await gotoMenu(page, open);
+  },
+  async Closed(page, { closed }) {
+    await gotoMenu(page, closed);
+  },
+  async 'Sold out dish'(page, { open, roles }) {
+    await gotoMenu(page, open);
+    await dish(page, roles.dishes.soldOut.name).scrollIntoViewIfNeeded();
+  },
+};
 
 for (const { state } of MENU_STATES) {
   for (const width of WIDTHS) {
@@ -44,7 +210,288 @@ for (const { state } of MENU_STATES) {
       await page.setViewportSize({ width, height: 900 });
       if (!reach[state]) throw new Error(`no setup yet for menu state "${state}"`);
       await reach[state](page, { open, closed, roles });
+      // A message fades in; axe would measure its contrast half-way.
+      await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'));
       await checkState(page, { page: 'menu', state, width, set: 'demo' });
     });
   }
 }
+
+// --- Story A1 ---
+
+test('FR-A1-03 the sold-out dish says "Sold out" in text', async ({ page }) => {
+  await gotoMenu(page, open);
+  await expect(dish(page, roles.dishes.soldOut.name).locator('.dish-label')).toHaveText('Sold out');
+  await expect(dish(page, roles.dishes.plain.name)).not.toContainText('Sold out');
+});
+
+test('FR-A1-06 the open server shows "Open now" and the closing time', async ({ page }) => {
+  await gotoMenu(page, open);
+  await expect(page.locator('#open-status')).toHaveText('Open now · Closes at 21:00');
+});
+
+test('FR-A1-09 the closed server shows "Closed. Opens tomorrow at 10:00"', async ({ page }) => {
+  await gotoMenu(page, closed);
+  await expect(page.locator('#open-status')).toHaveText('Closed. Opens tomorrow at 10:00');
+});
+
+test('FR-A1-01 every card shows name, description, ingredients, price and tags', async ({ page }) => {
+  await gotoMenu(page, open);
+  await expect(page.locator('article.dish')).toHaveCount(12);
+  const m1 = dish(page, roles.dishes.plain.name);
+  await expect(m1).toContainText('Rice, beans, chicken, salad and plantain.');
+  await expect(m1).toContainText('Ingredients: rice, beans, chicken, salad, plantain');
+  await expect(m1.locator('.price')).toHaveText('₡4,500');
+  await expect(m1.locator('.tag')).toHaveText(['gluten free', 'nut free']);
+});
+
+test('FR-A2-07 Menu error: Try again loads the menu and keeps the stored cart', async ({ page }) => {
+  const cart = { lines: [{ dishCode: 'M1', quantity: 2, price: 4500, name: 'Chicken casado', containsNuts: false, tags: ['gluten free', 'nut free'], stock: 40 }], submissionId: null, locked: false };
+  await storeCart(page, cart);
+  await page.route('**/api/menu', (route) => route.abort());
+  await page.goto(open.baseUrl + '/');
+  await expect(page.locator('.block[data-kind="error"]')).toBeVisible();
+  await page.unroute('**/api/menu');
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect(page.locator('article.dish')).toHaveCount(12);
+  expect(JSON.parse(await page.evaluate((k) => localStorage.getItem(k), CART_KEY))).toEqual(cart);
+});
+
+// --- Story A2 ---
+
+test('FR-A2-04 FR-A2-05 each cart line shows name, unit price, quantity field and subtotal', async ({ page }) => {
+  await gotoMenu(page, open);
+  await addDishes(page, roles.cart, roles);
+  const expected = [['Chicken casado', '₡4,500', '1', '₡4,500'], ['Cheese empanada', '₡1,400', '1', '₡1,400'], ['Iced tea', '₡1,000', '2', '₡2,000']];
+  for (const [name, unit, quantity, subtotal] of expected) {
+    const line = cartLine(page, name);
+    await expect(line.locator('.unit-price')).toHaveText(unit);
+    await expect(page.getByLabel(`Quantity of ${name}`)).toHaveValue(quantity);
+    await expect(line.locator('.subtotal')).toHaveText(subtotal);
+  }
+  await expect(page.locator('#cart-total')).toHaveText('₡7,900');
+  const tea = page.getByLabel('Quantity of Iced tea');
+  await tea.fill('3');
+  await tea.press('Enter');
+  await expect(page.locator('#cart-total')).toHaveText('₡8,900');
+  await page.getByRole('button', { name: 'Remove Cheese empanada' }).click();
+  await expect(page.locator('#cart-total')).toHaveText('₡7,500');
+  await page.reload();
+  await expect(page.locator('#cart-total')).toHaveText('₡7,500');
+});
+
+test('FR-A2-08 Place order is off with "Your cart is empty" as its reason', async ({ page }) => {
+  await gotoMenu(page, open);
+  const place = page.locator('#place-order');
+  await expect(place).toBeDisabled();
+  expect(await describedText(place)).toEqual(['Your cart is empty']);
+  await addButton(page, roles.dishes.plain.name).click();
+  await expect(place).toBeEnabled();
+});
+
+test('FR-A1-10 on the closed server the cart can be filled and Place order is off with the closed reason', async ({ page }) => {
+  await gotoMenu(page, closed);
+  await addButton(page, roles.dishes.plain.name).click();
+  await expect(cartLine(page, roles.dishes.plain.name)).toBeVisible();
+  const place = page.locator('#place-order');
+  await expect(place).toBeDisabled();
+  expect(await describedText(place)).toEqual(['Closed. Opens tomorrow at 10:00']);
+});
+
+test('FR-A1-04 the sold-out Add is off and points to "Sold out"', async ({ page }) => {
+  await gotoMenu(page, open);
+  const add = addButton(page, roles.dishes.soldOut.name);
+  await expect(add).toBeDisabled();
+  expect(await describedText(add)).toEqual(['Sold out']);
+});
+
+test('FR-AX-02 the live region announces the new total and the quantity correction', async ({ page }) => {
+  await gotoMenu(page, open);
+  await addButton(page, roles.dishes.plain.name).click();
+  await expect(page.locator('#announce')).toHaveText('Cart total ₡4,500');
+  const field = page.getByLabel(`Quantity of ${roles.dishes.plain.name}`);
+  await field.fill('2');
+  await field.press('Enter');
+  await expect(page.locator('#announce')).toHaveText('Cart total ₡9,000');
+  await field.fill('abc');
+  await field.press('Enter');
+  await expect(page.locator('#announce')).toHaveText('Enter a whole number from 1 to 99');
+});
+
+test('FR-AX-01 add, quantity and remove with the keyboard only', async ({ page }) => {
+  await gotoMenu(page, open);
+  const visibleFocus = () => page.evaluate(() => document.activeElement.matches(':focus-visible'));
+  const add = addButton(page, roles.dishes.plain.name);
+  await tabTo(page, add);
+  expect(await visibleFocus()).toBe(true);
+  await page.keyboard.press('Enter');
+  const field = page.getByLabel(`Quantity of ${roles.dishes.plain.name}`);
+  await tabTo(page, field);
+  expect(await visibleFocus()).toBe(true);
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.keyboard.type('4');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#cart-total')).toHaveText('₡18,000');
+  const remove = page.getByRole('button', { name: `Remove ${roles.dishes.plain.name}` });
+  await tabTo(page, remove);
+  expect(await visibleFocus()).toBe(true);
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#cart')).toContainText('Your cart is empty');
+  await expect(page.locator('#cart-heading')).toBeFocused();
+});
+
+test('R10 at 390 View cart opens the dialog with focus on its heading; Escape and Close return focus to the bar', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 900 });
+  await gotoMenu(page, open);
+  await addButton(page, roles.dishes.plain.name).click();
+  await expect(page.locator('.cart-bar')).toContainText('1 item · ₡4,500');
+  const view = page.getByRole('button', { name: 'View cart' });
+  const dialog = page.locator('#cart-dialog');
+  await view.click();
+  await expect(dialog).toHaveAttribute('open');
+  await expect(page.locator('#cart-heading')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(dialog).not.toHaveAttribute('open');
+  await expect(view).toBeFocused();
+  await view.click();
+  await page.getByRole('button', { name: 'Close' }).click();
+  await expect(dialog).not.toHaveAttribute('open');
+  await expect(view).toBeFocused();
+});
+
+// --- Story A3 ---
+
+test('FR-A3-06 while the answer is held, Place order is off and the cart locked, each naming #cart-locked', async ({ page }) => {
+  await page.route('**/api/orders', () => {});
+  await pressPlaceOrder(page, open, roles);
+  await expect(page.locator('#cart-locked')).toHaveText(PLACING);
+  const off = page.locator('#place-order, #cart input, #cart-lines button, article.dish button');
+  expect(await off.count()).toBeGreaterThan(10);
+  for (const control of await off.all()) {
+    await expect(control).toBeDisabled();
+    expect(await describedText(control)).toContain(PLACING);
+  }
+});
+
+test('FR-A3-18 the confirmation shows the number, Received, the link, Copy link, the tip and Pay at pickup', async ({ page }) => {
+  await confirmDemoOrder(page, open, roles);
+  const c = page.locator('#cart .confirmation');
+  await expect(c.locator('.order-number')).toHaveText(/^Order #\d+$/);
+  await expect(c.locator('.status')).toHaveText('Received');
+  await expect(c.getByLabel('Tracking link')).toHaveValue(new RegExp(`^${open.baseUrl}/track/[A-Za-z0-9_-]{22}$`));
+  await expect(c.getByRole('button', { name: 'Copy link' })).toBeVisible();
+  await expect(c).toContainText('Save this link: paste it into a note or bookmark the tracking page.');
+  await expect(c).toContainText('Pay at pickup');
+  await expect(page.locator('#cart')).toContainText('Your cart is empty');
+  expect((await stored(page, CART_KEY)).lines).toEqual([]);
+});
+
+test('FR-A3-19 Copy link says "Link copied", and on failure selects the link with "Copy the link by hand"', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await confirmDemoOrder(page, open, roles);
+  const link = await page.locator('#cart').getByLabel('Tracking link').inputValue();
+  await page.locator('#cart').getByRole('button', { name: 'Copy link' }).click();
+  await expect(page.locator('#cart .copy-result')).toHaveText('Link copied');
+  await expect(page.locator('#announce')).toHaveText('Link copied');
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(link);
+
+  await page.evaluate(() => { navigator.clipboard.writeText = () => Promise.reject(new Error('no')); });
+  await page.locator('#cart').getByRole('button', { name: 'Copy link' }).click();
+  await expect(page.locator('#cart .copy-result')).toHaveText('Copy the link by hand');
+  const field = page.locator('#cart').getByLabel('Tracking link');
+  await expect(field).toBeFocused();
+  expect(await field.evaluate((f) => f.value.slice(f.selectionStart, f.selectionEnd))).toBe(link);
+  await expect(field).toHaveAttribute('readonly');
+});
+
+test('FR-A3-20 a lost answer shows Not confirmed yet, keeps the cart locked, and the retry sends the same submissionId', async ({ page }) => {
+  const posts = orderPosts(page);
+  await page.route('**/api/orders', (route) => route.abort());
+  await pressPlaceOrder(page, open, roles);
+  await expect(page.locator('#cart-locked')).toHaveText(NOT_CONFIRMED);
+  await expect(page.locator('#announce')).toHaveText(NOT_CONFIRMED);
+  await expect(page.getByLabel('Quantity of Iced tea')).toBeDisabled();
+  await expect(page.locator('#place-order')).toBeEnabled();
+  await page.reload();
+  await showCart(page);
+  await expect(page.locator('#cart-locked')).toHaveText(NOT_CONFIRMED);
+  await page.unroute('**/api/orders');
+  await page.locator('#place-order').click();
+  await expect(page.locator('#cart .confirmation')).toBeVisible();
+  expect(posts.length).toBe(2);
+  expect(posts[1].submissionId).toBe(posts[0].submissionId);
+  expect(posts[1].items).toEqual(posts[0].items);
+});
+
+test('FR-A3-25 after a reload the last order shows with Dismiss, and Dismiss removes it', async ({ page }) => {
+  await confirmDemoOrder(page, open, roles);
+  const number = await page.locator('#cart .order-number').textContent();
+  await page.reload();
+  const card = page.locator('#last-order');
+  await expect(card).toContainText(number);
+  await expect(card.locator('.status')).toHaveText('Received');
+  await card.getByRole('button', { name: 'Dismiss' }).click();
+  await expect(card).toBeHidden();
+  expect(await stored(page, LAST_KEY)).toBeNull();
+  await page.reload();
+  await expect(page.locator('article.dish').first()).toBeVisible();
+  await expect(page.locator('#last-order')).toBeHidden();
+});
+
+test('FR-A3-25 a retry answered with a later status still shows and stores Received', async ({ page }) => {
+  await page.route('**/api/orders', (route) => route.fulfill({
+    json: { number: 77, trackingLink: '/track/AbCdEfGhIjKlMnOpQrStUv', status: 'Preparing', submittedAt: MOMENT, total: 7900 },
+  }));
+  await confirmDemoOrder(page, open, roles);
+  await expect(page.locator('#cart .confirmation .status')).toHaveText('Received');
+  expect(await stored(page, LAST_KEY)).toEqual({ number: 77, trackingLink: '/track/AbCdEfGhIjKlMnOpQrStUv', status: 'Received' });
+});
+
+for (const status of [500, 404]) {
+  test(`FR-A3-24 a ${status} from POST /api/orders unlocks the cart and says "Something went wrong. Try again."`, async ({ page }) => {
+    await page.route('**/api/orders', (route) => route.fulfill({ status, json: { reason: status === 500 ? 'server_error' : 'not_found' } }));
+    await pressPlaceOrder(page, open, roles);
+    await expect(page.locator('#cart-message')).toHaveText('Something went wrong. Try again.');
+    await expect(page.locator('#cart-locked')).toBeHidden();
+    await expect(page.getByLabel('Quantity of Iced tea')).toBeEnabled();
+    expect((await stored(page, CART_KEY)).locked).toBe(false);
+    expect((await stored(page, CART_KEY)).submissionId).toMatch(/^[0-9a-f]{32}$/);
+  });
+}
+
+test('FR-A3-26 no request URL or body ever holds the kept token', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  const sent = [];
+  page.on('request', (r) => sent.push(`${r.url()} ${r.postData() ?? ''}`));
+  await confirmDemoOrder(page, open, roles);
+  const token = (await stored(page, LAST_KEY)).trackingLink.split('/').pop();
+  await page.reload();
+  await page.locator('#last-order').getByRole('button', { name: 'Copy link' }).click();
+  await page.locator('#last-order').getByRole('button', { name: 'Dismiss' }).click();
+  await page.reload();
+  await expect(page.locator('article.dish').first()).toBeVisible();
+  expect(sent.length).toBeGreaterThan(4);
+  for (const s of sent) expect(s).not.toContain(token);
+});
+
+test('FR-AX-02 the change list, Not confirmed yet and the confirmation are announced', async ({ page }) => {
+  await storeCart(page, { lines: [{ dishCode: 'M1', quantity: 1, price: 4000, name: 'Chicken casado', containsNuts: false, tags: ['gluten free', 'nut free'], stock: 40 }], submissionId: null, locked: false });
+  await gotoMenu(page, open);
+  await page.route('**/api/orders', (route) => route.abort());
+  await page.locator('#place-order').click();
+  await expect(page.locator('#announce')).toHaveText(NOT_CONFIRMED);
+  await page.unroute('**/api/orders');
+  await page.locator('#place-order').click();
+  await expect(page.locator('#announce')).toContainText('Chicken casado now costs ₡4,500 (was ₡4,000)');
+  await expect(page.locator('#cart-total')).toHaveText('₡4,500');
+  await page.locator('#place-order').click();
+  await expect(page.locator('#announce')).toHaveText(/^Order #\d+ placed\. Status Received\. Pay at pickup\.$/);
+});
+
+test('FR-A3-09 a closed refusal keeps the cart and shows the next opening', async ({ page }) => {
+  await menuSaysOpen(page);
+  await pressPlaceOrder(page, closed, roles);
+  await expect(page.locator('#cart-message')).toHaveText('We are closed. Opens tomorrow at 10:00');
+  await expect(page.locator('#cart-total')).toHaveText('₡7,900');
+  await expect(page.locator('#place-order')).toBeDisabled();
+});

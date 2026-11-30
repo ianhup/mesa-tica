@@ -126,3 +126,63 @@ test('the server output holds only "method route-pattern status" lines and the l
   for (const line of lines.slice(1)) assert.match(line, /^[A-Z]+ \S+ \d{3}$/, line);
   assert.doesNotMatch(server.output(), /query-value|body-value|secret/);
 });
+
+// --- Story A3 (constitution III) ---
+
+async function placeOrder(extra = {}, itemExtra = {}) {
+  const menu = await (await fetch(server.baseUrl + '/api/menu')).json();
+  const m1 = menu.dishes.find((d) => d.code === 'M1');
+  const item = { dishCode: 'M1', quantity: 1, price: m1.price, name: m1.name, containsNuts: m1.containsNuts, tags: m1.tags, ...itemExtra };
+  const submissionId = `privacy-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  const send = () => fetch(server.baseUrl + '/api/orders', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ submissionId, items: [item], ...extra }),
+  });
+  return { send, submissionId };
+}
+
+test('FR-A3-01 an order is accepted with no cookie or auth header, and none is set', async () => {
+  const { send } = await placeOrder();
+  const res = await send();
+  assert.equal(res.status, 200, await res.clone().text());
+  assert.equal(res.headers.get('set-cookie'), null);
+  assert.match((await res.json()).trackingLink, /^\/track\//);
+});
+
+test('FR-A3-02 SC-007 name, phone, email and address sent with an order are stored nowhere', async () => {
+  const personal = {
+    name: 'Maya Personal-Marker-1', phone: '+506 8888-7777-marker',
+    email: 'maya.marker@example.invalid', address: 'Calle Marker 123',
+  };
+  const { name, ...onLine } = personal; // an item's name is the dish name the customer saw
+  const { send } = await placeOrder(personal, onLine);
+  assert.equal((await send()).status, 200);
+  const files = fs.readdirSync(server.dataDir).filter((f) => f.startsWith('mesa.sqlite'));
+  assert.ok(files.length > 0);
+  for (const f of files) {
+    const bytes = fs.readFileSync(path.join(server.dataDir, f)).toString('latin1');
+    for (const value of ['Personal-Marker', '8888-7777', 'maya.marker', 'Calle Marker']) {
+      assert.ok(!bytes.includes(value), `${f} holds ${value}`);
+    }
+  }
+});
+
+test('FR-A3-02 SC-007 the menu page has no field asking for a name, phone, email or address', () => {
+  const html = fs.readFileSync(path.join(ROOT, 'public/index.html'), 'utf8');
+  assert.doesNotMatch(html, /type="(email|tel)"|autocomplete="(name|email|tel|street-address)"/i);
+  assert.doesNotMatch(html, /<label[^>]*>[^<]*(name|phone|e-?mail|address)/i);
+  const js = fs.readFileSync(path.join(ROOT, 'public/js/menu-page.js'), 'utf8');
+  // A field label would be a string literal; "phone width" in a comment is fine.
+  assert.doesNotMatch(js, /type:\s*'(email|tel)'|['"`][^'"`\n]*\b(phone|e-?mail|address|your name)\b/i);
+});
+
+test('constitution III the tracking token never appears in the server output', async () => {
+  const { send } = await placeOrder();
+  const links = [];
+  for (let i = 0; i < 3; i++) links.push((await (await send()).json()).trackingLink); // the order and two retries
+  assert.equal(new Set(links).size, 1);
+  const token = links[0].split('/').pop();
+  assert.equal(token.length, 22);
+  assert.ok(!server.output().includes(token), 'token in the server output');
+});

@@ -6,7 +6,8 @@ import { DatabaseSync } from 'node:sqlite';
 export function openDb(dataDir = process.env.DATA_DIR || './data') {
   fs.mkdirSync(dataDir, { recursive: true });
   const db = new DatabaseSync(path.join(dataDir, 'mesa.sqlite'));
-  db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;');
+  // busy_timeout first, so the journal_mode switch waits for another process instead of failing.
+  db.exec('PRAGMA busy_timeout = 5000; PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
   return db;
 }
 
