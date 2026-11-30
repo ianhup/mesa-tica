@@ -64,13 +64,18 @@ Same clocks. Built after setup through the real routes (research R11).
 
 - **Dishes** added through `POST /api/staff/menu`:
 
-| Role | Name | Description | Price | Stock | Tags and warning |
-|---|---|---|---|---|---|
-| `plain` | 60 characters, several words | 300 characters with one 40-character word | ₡999,999 | 999 | vegan, vegetarian, gluten free, spicy, Contains nuts |
-| `lowStock` | 60 characters, one word with no spaces | 300 characters | ₡999,999 | 3 | all five tags |
-| `soldOut` | 60 characters, several words | 300 characters | ₡999,999 | 0 | vegan, vegetarian, gluten free, spicy, Contains nuts |
-| `nuts` | same dish as `plain` | | | | |
-| 8 more | 60 characters each | 300 characters | ₡999,999 | 999 | none |
+| Role | Name | Description | Ingredients | Price | Stock | End date | Tags and warning |
+|---|---|---|---|---|---|---|---|
+| `plain` | 60 characters, several words | 300 characters with one 40-character word | ten, each 40 characters | ₡999,999 | 999 | none | vegan, vegetarian, gluten free, spicy, Contains nuts |
+| `lowStock` | 60 characters, one word with no spaces | 300 characters | one of 40 characters | ₡999,999 | 3 | none | all five tags |
+| `soldOut` | 60 characters, several words | 300 characters | one of 40 characters | ₡999,999 | 0 (added with stock 0, 004 contract) | none | vegan, vegetarian, gluten free, spicy, Contains nuts |
+| `nuts` | same dish as `plain` | | | | | | |
+| `seasonal` | 60 characters, several words | 300 characters | one of 40 characters | ₡999,999 | 999 | `2026-11-30`, the clocks' day, so it still shows | none |
+| 7 more | 60 characters each | 300 characters | one of 40 characters | ₡999,999 | 999 | none | none |
+
+Every long-text dish has at least one ingredient (004 FR-M4-06 refuses an add without one). The 11
+names are all different, even with case, accents and outer spaces ignored (004 FR-M4-05), so each
+60-character name ends in its own two-digit number.
 
 - **Orders**: the next order number is set to 99945 in the temporary database, then 55 orders are placed: 50 Received with 1 × a seed dish each, and #99995 to #99999 with 99 × `plain` (₡98,999,901 each) moved to Preparing, Ready, Collected (with a 200-character note), Cancelled (with a 200-character reason that has a 60-character word in it), and Ready. #99999 is the `ready` role.
 - **Cart**: 99 × `plain`, total ₡98,999,901. `design.test.js` also builds a cart with 20 lines for FR-D3-08.
@@ -107,3 +112,4 @@ one row for each approved reference image change:
 | Reviewer | `Ian` |
 | Scroll, Text, Parts, Contrast | `pass` or `fail` (the four checklist items) |
 | Result | `pass`, `fail`, or `approved` for a reference image change |
+| Image | `approved` rows only: the SHA-256 of the reference image file the row approves, as 64 hex characters. A reference image whose hash matches no `approved` row for its page, state and width fails `d6-screenshots`, so an image replaced without approval is caught. |

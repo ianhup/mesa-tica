@@ -14,7 +14,7 @@ uses.
 
 | Column | Type | Rule |
 |---|---|---|
-| `username` | TEXT PK | `CHECK (username GLOB '[a-z]*')`, lower case; the `employeeId` everywhere else |
+| `username` | TEXT PK | `CHECK (username <> '' AND username NOT GLOB '*[^a-z]*')`, so every character is `a` to `z`; the `employeeId` everywhere else |
 | `displayName` | TEXT NOT NULL | "Luis", "Elena"; shown in history and conflicts |
 | `passwordHash` | TEXT NOT NULL | `scrypt:<salt>:<key>`, base64url (research R2) |
 | `onStaff` | INTEGER NOT NULL | default `1`, `CHECK (onStaff IN (0, 1))`; `0` after the remove command |

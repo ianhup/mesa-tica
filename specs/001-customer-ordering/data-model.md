@@ -108,7 +108,9 @@ The moves after Received belong to 002. Stock is never given back (FR-A5-09).
 { "number": 12, "trackingLink": "/track/<token>", "status": "Received" }
 ```
 
-It is replaced by the next confirmation, removed by Dismiss, and never sent anywhere (FR-A3-25, -26).
+`status` is always `"Received"`, the status at acceptance (FR-A3-18, -25), even when a retry's `200`
+returns the order with a later status. It is replaced by the next confirmation, removed by Dismiss,
+and never sent anywhere (FR-A3-25, -26).
 
 ## Seed data (`npm run setup`, inserted only if the table is empty, in this order)
 

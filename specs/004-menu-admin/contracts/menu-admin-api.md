@@ -128,7 +128,7 @@ Every problem found is listed, one code per field.
 | `ingredients` | `ingredient_too_long` | "Each ingredient can have 40 characters or fewer" |
 | `price` | `price_format` | "Enter a price in whole colones from 1 to 999,999" |
 | `stock` | `stock_format` | "Enter a whole number from 0 to 999" (FR-M2-05) |
-| `stock` | `stock_required` | "How many are left? Enter a number from 1 to 999" (FR-M2-03) |
+| `stock` | `stock_required` | "How many are left? Enter a number from 1 to 999" (FR-M2-03). Only when the save sends `available: true` and the stock after the save is 0. Setting the stock to 0 on a dish on sale is saved. |
 | `tags` | `tag_unknown` | "Pick tags from the list" |
 | `tags` | `vegan_needs_vegetarian` | "A vegan dish is also vegetarian" (FR-M4-18) |
 | `tags`, `containsNuts` | `nut_free_and_nuts` | "A dish with Contains nuts can't be nut free" (FR-M4-09) |
@@ -151,6 +151,10 @@ or `null`.
 | `400 {"reason":"bad_request"}` | `fields` isn't an object, a field is unknown or has the wrong JSON type |
 | `422 {"reason":"invalid","errors":{…}}` | the codes above, including `name_required` for a missing name, `nuts_required` for a missing `containsNuts`, and `name_taken` when another dish has the name, or got it a moment earlier (FR-M5-11) |
 | `201` and the dish | saved: on sale, `version: 1`, and one `added` history entry (FR-M4-03, FR-M5-02) |
+
+A new dish may start with `"stock": "0"`. It is saved with `available: true` and comes back with
+`soldOut: true` and `soldOutWhy: "empty"`. `stock_required` applies only to a save on an existing
+dish that sets `available` to true while its stock after the save is 0, never to an add.
 
 There is no route to delete a dish (FR-M4-13).
 
