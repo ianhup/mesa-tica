@@ -1,0 +1,76 @@
+// One SQLite file and its migrations (research R5, R6).
+import fs from 'node:fs';
+import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+
+export function openDb(dataDir = process.env.DATA_DIR || './data') {
+  fs.mkdirSync(dataDir, { recursive: true });
+  const db = new DatabaseSync(path.join(dataDir, 'mesa.sqlite'));
+  db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;');
+  return db;
+}
+
+// Each step runs once, in its own transaction, above PRAGMA user_version.
+// Later features append steps; never edit a step that has shipped.
+const MIGRATIONS = [
+  `
+  CREATE TABLE Restaurant (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    name TEXT NOT NULL,
+    timeZone TEXT NOT NULL,
+    weeklyHours TEXT NOT NULL,
+    collectionInstructions TEXT NOT NULL,
+    contact TEXT NOT NULL
+  ) STRICT;
+
+  CREATE TABLE Dish (
+    code TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    description TEXT NOT NULL,
+    price INTEGER NOT NULL CHECK (price > 0),
+    available INTEGER NOT NULL CHECK (available IN (0, 1)),
+    ingredients TEXT NOT NULL DEFAULT '[]',
+    tags TEXT NOT NULL DEFAULT '[]',
+    containsNuts INTEGER NOT NULL DEFAULT 0 CHECK (containsNuts IN (0, 1)),
+    stock INTEGER NOT NULL CHECK (stock >= 0),
+    endDate TEXT,
+    CHECK (NOT (containsNuts = 1 AND tags LIKE '%"nut free"%'))
+  ) STRICT;
+
+  CREATE TABLE "Order" (
+    number INTEGER PRIMARY KEY AUTOINCREMENT,
+    submissionId TEXT NOT NULL UNIQUE,
+    trackingToken TEXT NOT NULL UNIQUE,
+    submittedAt TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'Received'
+      CHECK (status IN ('Received', 'Preparing', 'Ready', 'Collected', 'Cancelled')),
+    version INTEGER NOT NULL DEFAULT 1,
+    total INTEGER NOT NULL,
+    cancellationReason TEXT,
+    customerConfirmedAt TEXT
+  ) STRICT;
+
+  CREATE TABLE OrderLine (
+    id INTEGER PRIMARY KEY,
+    orderNumber INTEGER NOT NULL REFERENCES "Order"(number),
+    dishName TEXT NOT NULL,
+    price INTEGER NOT NULL,
+    quantity INTEGER NOT NULL CHECK (quantity BETWEEN 1 AND 99)
+  ) STRICT;
+  `,
+];
+
+export function migrate(db) {
+  const from = db.prepare('PRAGMA user_version').get().user_version;
+  for (let step = from; step < MIGRATIONS.length; step++) {
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      db.exec(MIGRATIONS[step]);
+      db.exec(`PRAGMA user_version = ${step + 1}`);
+      db.exec('COMMIT');
+    } catch (err) {
+      db.exec('ROLLBACK');
+      throw err;
+    }
+  }
+}
