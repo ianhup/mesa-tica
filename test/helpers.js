@@ -158,13 +158,15 @@ function savedState(dataDir) {
       changes: n('SELECT count(*) AS n FROM StatusChange'),
       handledNotes: n('SELECT count(*) AS n FROM ProblemNote WHERE handled = 1'),
       versions: db.prepare('SELECT number, version FROM "Order" ORDER BY number').all().map((r) => ({ ...r })),
+      dishes: db.prepare('SELECT * FROM Dish ORDER BY code').all().map((r) => ({ ...r })),
+      dishChanges: n('SELECT count(*) AS n FROM DishChange'),
     };
   } finally {
     db.close();
   }
 }
 
-// FR-B1-07, -21, SC-003: the request gets nothing without a live session, nothing from another
+// FR-B1-07, -21, SC-003 (and 004 FR-M1-02, -10): the request gets nothing without a live session, nothing from another
 // site, and saves nothing either way.
 export async function assertStaffOnly(server, { method = 'GET', path: urlPath, body }) {
   const before = savedState(server.dataDir);
@@ -236,4 +238,50 @@ export async function trackFetch(server, urlPath, { method = 'GET', body } = {})
   const text = await res.text();
   const isJson = (res.headers.get('content-type') ?? '').includes('application/json');
   return { status: res.status, headers: res.headers, body: isJson && text ? JSON.parse(text) : text };
+}
+
+// --- Menu admin (004 research R14) ---
+
+// Writes Dish columns for states the seed doesn't have. Lists go in as JSON, booleans as 0/1.
+export function setDish(server, code, values) {
+  const cols = Object.entries(values).map(([k, v]) => [k, Array.isArray(v) ? JSON.stringify(v) : typeof v === 'boolean' ? Number(v) : v]);
+  const db = openDb(server.dataDir);
+  try {
+    const r = db.prepare(`UPDATE Dish SET ${cols.map(([k]) => `${k} = ?`).join(', ')} WHERE code = ?`).run(...cols.map(([, v]) => v), code);
+    if (r.changes !== 1) throw new Error(`setDish: no dish ${code}`);
+  } finally {
+    db.close();
+  }
+}
+
+// The stored Dish row, with version, as a plain object (lists and booleans as stored).
+export function readDish(server, code) {
+  const db = openDb(server.dataDir);
+  try {
+    const r = db.prepare('SELECT * FROM Dish WHERE code = ?').get(code);
+    return r && { ...r };
+  } finally {
+    db.close();
+  }
+}
+
+// The dish's DishChange rows, oldest first by id.
+export function readChanges(server, code) {
+  const db = openDb(server.dataDir);
+  try {
+    return db.prepare('SELECT * FROM DishChange WHERE dishCode = ? ORDER BY id').all(code).map((r) => ({ ...r }));
+  } finally {
+    db.close();
+  }
+}
+
+// Every "Order", OrderLine, StatusChange and ProblemNote row (FR-M5-05, SC-005).
+export function orderSnapshot(server) {
+  const db = openDb(server.dataDir);
+  try {
+    const all = (table) => db.prepare(`SELECT * FROM ${table} ORDER BY rowid`).all().map((r) => ({ ...r }));
+    return { orders: all('"Order"'), lines: all('OrderLine'), changes: all('StatusChange'), notes: all('ProblemNote') };
+  } finally {
+    db.close();
+  }
 }

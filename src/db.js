@@ -106,6 +106,23 @@ const MIGRATIONS = [
         OR (handled = 1 AND handledBy IS NOT NULL AND handledAt IS NOT NULL))
   ) STRICT;
   `,
+  // 004 step 3: the dish version and its history (004 data-model.md).
+  `
+  ALTER TABLE Dish ADD COLUMN version INTEGER NOT NULL DEFAULT 1;
+
+  CREATE TABLE DishChange (
+    id         INTEGER PRIMARY KEY,
+    dishCode   TEXT NOT NULL REFERENCES Dish(code),
+    field      TEXT NOT NULL CHECK (field IN ('added', 'name', 'description', 'ingredients', 'price',
+                                              'tags', 'containsNuts', 'available', 'stock', 'endDate')),
+    oldValue   TEXT,
+    newValue   TEXT,
+    employeeId TEXT NOT NULL REFERENCES Employee(username),
+    changedAt  TEXT NOT NULL,
+    version    INTEGER NOT NULL,
+    UNIQUE (dishCode, version, field)
+  );
+  `,
 ];
 
 export function migrate(db) {

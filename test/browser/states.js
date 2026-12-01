@@ -3,6 +3,7 @@
 const menu = (state, key = false) => ({ page: 'menu', state, key });
 const tracking = (state, key = false) => ({ page: 'tracking', state, key });
 const staff = (state, key = false) => ({ page: 'staff', state, key });
+const menuAdmin = (state, key = false) => ({ page: 'menu-admin', state, key });
 
 // In the order of the 001 spec's Screen States table.
 export const STATES = [
@@ -63,6 +64,30 @@ export const STATES = [
   staff('Problems list'),
   staff('No problems'),
   staff('Note already handled'),
+  // In the order of the 004 spec's Screen States table.
+  menuAdmin('Sign in'),
+  menuAdmin('Sign-in ended'),
+  menuAdmin('Loading'),
+  menuAdmin('List error'),
+  menuAdmin('No dishes'),
+  menuAdmin('List', true),
+  menuAdmin('On sale'),
+  menuAdmin('Sold out, marked'),
+  menuAdmin('Sold out, 0 left'),
+  menuAdmin('Ended'),
+  menuAdmin('Stale'),
+  menuAdmin('Edit form'),
+  menuAdmin('Add form'),
+  menuAdmin('Back in stock, 0 left'),
+  menuAdmin('Saving'),
+  menuAdmin('Saved'),
+  menuAdmin('Refused'),
+  menuAdmin('Stock changed by orders'),
+  menuAdmin('Remove nuts warning'),
+  menuAdmin('Remove vegan too'),
+  menuAdmin('Still marked sold out'),
+  menuAdmin('Conflict'),
+  menuAdmin('History'),
 ];
 
 export const WIDTHS = [1280, 390];

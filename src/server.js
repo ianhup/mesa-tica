@@ -10,6 +10,7 @@ import { OrderingController } from './ordering/ordering-controller.js';
 import { StaffStore } from './data/staff-store.js';
 import { StaffController, STATUSES } from './staff/staff-controller.js';
 import { TrackingController } from './tracking/tracking-controller.js';
+import { MenuAdminController } from './menu-admin/menu-admin-controller.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PUBLIC = path.join(ROOT, 'public');
@@ -50,7 +51,7 @@ for (const entry of fs.readdirSync(PUBLIC, { recursive: true, withFileTypes: tru
   if (!entry.isFile() || !type || entry.name.startsWith('.')) continue;
   const abs = path.join(entry.parentPath, entry.name);
   const urlPath = '/' + path.relative(PUBLIC, abs).split(path.sep).join('/');
-  const served = { '/index.html': '/', '/staff.html': '/staff', '/track.html': '/track' }[urlPath] ?? urlPath;
+  const served = { '/index.html': '/', '/staff.html': '/staff', '/staff-menu.html': '/staff/menu', '/track.html': '/track' }[urlPath] ?? urlPath;
   files.set(served, { type, body: fs.readFileSync(abs) });
 }
 
@@ -64,6 +65,7 @@ const staffStore = new StaffStore(db);
 const ordering = new OrderingController({ restaurantStore, orderStore, now });
 const staff = new StaffController({ orderStore, staffStore, now, timeZone: restaurantStore.readRestaurant().timeZone });
 const tracking = new TrackingController({ orderStore, restaurantStore, now });
+const menuAdmin = new MenuAdminController({ restaurantStore, orderStore, now, timeZone: restaurantStore.readRestaurant().timeZone });
 
 const isObject = (v) => typeof v === 'object' && v !== null && !Array.isArray(v);
 
@@ -195,6 +197,17 @@ function postNote({ params, body }) {
   return out.reason ? { status: 422, json: out } : { json: out.tracking };
 }
 
+// --- Menu admin (004 contracts/menu-admin-api.md) ---
+
+const SAVE_STATUS = { bad_request: 400, not_found: 404, conflict: 409, stock_changed: 409, invalid: 422 };
+
+// The employee comes from the session only (FR-M5-01).
+function postDish({ params, body, session }) {
+  if (!isObject(body)) return { status: 400, json: { reason: 'bad_request' } };
+  const out = menuAdmin.saveDish(params.code, body.version, body.stockSeen, body.changes, session.employee.username);
+  return out.dish ? { json: out.dish } : { status: SAVE_STATUS[out.refusal.reason], json: out.refusal };
+}
+
 // signedIn: the route needs a live session, which the handler gets as session.
 // raw: the :name segments are taken as sent, with no decoding (the tracking token, research R1).
 const routes = [
@@ -207,6 +220,8 @@ const routes = [
   { method: 'POST', pattern: '/api/staff/orders/:number/status', handler: postStatus, signedIn: true },
   { method: 'GET', pattern: '/api/staff/problems', handler: getProblems, signedIn: true },
   { method: 'POST', pattern: '/api/staff/problems/:id/handled', handler: postHandled, signedIn: true },
+  { method: 'GET', pattern: '/api/staff/menu', handler: () => ({ json: menuAdmin.listDishes() }), signedIn: true },
+  { method: 'POST', pattern: '/api/staff/menu/:code', handler: postDish, signedIn: true },
   { method: 'GET', pattern: '/api/track/:token', handler: getTracking, raw: true },
   { method: 'POST', pattern: '/api/track/:token/got-it', handler: postGotIt, raw: true },
   { method: 'POST', pattern: '/api/track/:token/note', handler: postNote, raw: true },

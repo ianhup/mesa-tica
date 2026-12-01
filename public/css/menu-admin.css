@@ -1,0 +1,100 @@
+/* Menu admin /staff/menu (005 contracts/layouts.md "Menu admin /staff/menu"). Only var(--…) values. 1280 first. */
+
+/* A display rule below must never show an element the page has hidden. */
+[hidden] { display: none !important; }
+
+main {
+  max-width: var(--page-max);
+  margin: 0 auto;
+  padding: 0 var(--space-5) var(--space-6);
+}
+
+/* One row: the heading, the freshness line, Add dish. */
+.admin-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3) var(--space-5);
+  margin-bottom: var(--space-4);
+}
+.admin-head h1 { margin: 0; }
+.admin-head .fresh { margin-left: auto; }
+#stale { margin-bottom: var(--space-4); }
+
+/* One row per dish: name and labels, then the labelled values. */
+.dish-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-3);
+}
+.dish-admin {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 3fr);
+  gap: var(--space-3) var(--space-5);
+  overflow-wrap: anywhere;
+}
+.dish-main { display: grid; gap: var(--space-2); align-content: start; }
+.dish-main > * { margin: 0; }
+.dish-name { font-size: var(--text-lg); }
+.tags {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+.labels { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+
+.values {
+  margin: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 3fr) minmax(0, 1fr) minmax(0, 3fr) minmax(0, 2fr);
+  gap: var(--space-3) var(--space-4);
+  align-items: start;
+}
+.value { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-1); align-content: start; }
+.value dt { color: var(--color-muted); font-size: var(--text-sm); font-weight: 700; }
+.value dd { margin: 0; }
+
+/* Phone: one card per dish, the values stacked. */
+@media (width < 60em) {
+  main { padding: 0 var(--space-4) var(--space-6); }
+  .staff-nav { width: 100%; }
+  .admin-head .fresh { margin-left: 0; order: 1; width: 100%; }
+  .dish-admin, .values { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* M2: the sold-out toggle, the stock field with Save, the Back in stock step and the messages
+   (layouts.md "Menu admin", state notes). */
+.row-msg { grid-column: 1 / -1; margin: 0; }
+.row-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.stock-form { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.stock-form input {
+  flex: 1 1 var(--target-min);
+  width: 0; /* no intrinsic width: Save wraps under it when the cell is narrow */
+  min-width: var(--target-min);
+  min-height: var(--target-min);
+  padding: 0 var(--space-2);
+  border: var(--border-thin) solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+}
+.stock-form input[aria-invalid="true"] { border: var(--border-thick) solid var(--color-error); }
+.value .field-error, .stock-note { margin: var(--space-1) 0 0; }
+.step {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: var(--border-thin) solid var(--color-border);
+}
+.step .actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.step .field { flex: 1 1 calc(var(--target-min) * 4); min-width: 0; }
+.step .field input { width: 100%; }

@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mesa Tica menu admin</title>
+  <link rel="stylesheet" href="/css/tokens.css">
+  <link rel="stylesheet" href="/css/parts.css">
+  <link rel="stylesheet" href="/css/menu-admin.css">
+  <script type="module" src="/js/menu-admin-page.js"></script>
+</head>
+<body>
+  <header class="site-header">
+    <a class="brand" href="/">Mesa Tica</a>
+    <nav class="staff-nav" aria-label="Staff">
+      <a href="/staff">Board</a>
+      <a href="/staff/menu" aria-current="page">Menu</a>
+      <button id="sign-out" class="btn btn-secondary" type="button">Sign out</button>
+    </nav>
+  </header>
+  <main>
+    <div class="admin-head">
+      <h1 id="heading" tabindex="-1">Menu admin</h1>
+      <p id="fresh" class="fresh" hidden></p>
+      <button id="add-dish" class="btn btn-primary" type="button">Add dish</button>
+    </div>
+    <div id="stale" class="msg" data-kind="warning" hidden></div>
+    <div id="dishes"></div>
+  </main>
+  <div id="announce" class="vh" aria-live="polite"></div>
+  <div id="alert" class="vh" role="alert"></div>
+</body>
+</html>
