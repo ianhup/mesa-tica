@@ -199,14 +199,18 @@ main {
 body:has(> #cart-dialog[open]) > :not(#cart-dialog, #announce) { visibility: hidden; }
 
 @media (width < 60em) {
-  main { padding: 0 var(--space-4) var(--space-5); }
+  /* The page keeps --bar-height free at its end, so the bar never covers the last content
+     (scroll-padding-bottom in parts.css does the same for a focused control). */
+  main { padding: 0 var(--space-4) calc(var(--bar-height) + var(--space-5)); }
   .menu-layout { grid-template-columns: minmax(0, 1fr); }
   .menu-layout > .cart { display: none; }
 
-  /* Sticky at the end of the page: it never covers the last content. */
+  /* Fixed to the bottom of the window. */
   .cart-bar {
-    position: sticky;
+    position: fixed;
+    right: 0;
     bottom: 0;
+    left: 0;
     display: flex;
     flex-wrap: wrap;
     align-items: center;

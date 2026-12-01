@@ -59,6 +59,8 @@ export async function demoSet(server) {
     staff: { user: 'luis', password: STAFF.luis.password },
     orders, // role → order number
     tracking, // role → tracking token
+    reason: RICE, // the cancelled order's reason
+    note: NOTE.text, // the collected order's note
   };
 }
 
@@ -120,10 +122,11 @@ export async function longTextSet(server) {
   await moveOrder(server, cookie, cancelled, ['Cancelled', reason]);
   await moveOrder(server, cookie, ready, 'Preparing', 'Ready');
   const token = (o) => o.trackingLink.slice('/track/'.length);
+  const note = fit('My order was missing a drink and the sauce, please call me. ', 200);
   const sent = await fetch(`${server.baseUrl}/api/track/${token(big[2])}/note`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ text: fit('My order was missing a drink and the sauce, please call me. ', 200) }),
+    body: JSON.stringify({ text: note }),
   });
   if (sent.status !== 200) throw new Error(`long-text note got ${sent.status}: ${await sent.text()}`);
 
@@ -133,5 +136,7 @@ export async function longTextSet(server) {
     staff: { user: 'luis', password: STAFF.luis.password },
     orders: { received: placed[0].number, preparing, ready, collected, cancelled },
     tracking: { received: token(placed[0]), preparing: token(big[0]), ready: token(big[4]), collected: token(big[2]), cancelled: token(big[3]) },
+    reason,
+    note,
   };
 }

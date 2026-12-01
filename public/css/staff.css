@@ -102,6 +102,9 @@ main {
 }
 .open-order::after { content: ""; position: absolute; inset: 0; border-radius: var(--radius-md); }
 
+/* Order cards and the panels wrap the long lines, names and reasons, even one long word. */
+.order-card, dialog.panel { overflow-wrap: anywhere; }
+
 /* The opened order: a panel on the right (full screen on a phone, parts.css). */
 dialog.panel[open] { animation: fade-in var(--motion-duration) var(--motion-ease); }
 /* The board behind the modal panel is inert, so it is not drawn (as menu.css does for the cart). */

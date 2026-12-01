@@ -1,4 +1,5 @@
-// checkState and the request guard (005 contracts/browser-checks.md, checks 1 to 12).
+// checkState and the request guard (005 contracts/browser-checks.md, checks 1 to 12). Each
+// check's label starts with the requirement it checks, so a failure names it.
 // 005 T260 adds check 13.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -108,7 +109,7 @@ async function atWidths(page, width, fn) {
 }
 
 const CHECKS = [
-  ['axe-core finds 0 violations', async (page) => {
+  ['FR-D6-10 axe-core finds 0 violations', async (page) => {
     if (!(await page.evaluate(() => typeof window.axe === 'object'))) {
       // Evaluated, not added as a <script>: the page's CSP rightly blocks inline scripts.
       await page.evaluate(`${fs.readFileSync(AXE_PATH, 'utf8')};void 0`);
@@ -121,17 +122,17 @@ const CHECKS = [
     if (violations.length) throw new Error(violations.join('; '));
   }],
 
-  ['no sideways scroll', (page, { width }) =>
+  ['FR-D3-02 no sideways scroll', (page, { width }) =>
     atWidths(page, width, async (w) => {
       try { await noSideScroll(page); } catch (e) { throw new Error(`at ${w}: ${e.message}`); }
     })],
 
-  ['no cut-off text', (page, { width }) =>
+  ['FR-D3-03 no cut-off text', (page, { width }) =>
     atWidths(page, width, async (w) => {
       try { await noCutOffText(page); } catch (e) { throw new Error(`at ${w}: ${e.message}`); }
     })],
 
-  ['no overlap', async (page) => {
+  ['FR-D3-03 no overlap', async (page) => {
     const bad = await page.evaluate(() => {
       const { shown, name, textNodes, fixedAncestor } = window.__checks;
       // Content scrolls under the fixed cart bar whenever the page is taller than the window,
@@ -163,7 +164,7 @@ const CHECKS = [
     if (bad.length) throw new Error(bad.slice(0, 5).join('; '));
   }],
 
-  ['44 x 44 targets at 390', async (page, { width }) => {
+  ['FR-D3-04 44 x 44 targets at 390', async (page, { width }) => {
     if (width !== 390) return;
     const bad = await page.evaluate(() => {
       const { shown, name } = window.__checks;
@@ -182,7 +183,7 @@ const CHECKS = [
     if (bad.length) throw new Error(bad.join('; '));
   }],
 
-  ['focus never covered', async (page) => {
+  ['FR-D3-11 focus never covered', async (page) => {
     const before = await page.evaluate(() => {
       const el = document.activeElement;
       window.__checks.restore = el;
@@ -240,7 +241,7 @@ const CHECKS = [
     if (bad.length) throw new Error(bad.join('; '));
   }],
 
-  ['at most one primary button per area', async (page) => {
+  ['FR-D2-03 at most one primary button per area', async (page) => {
     const bad = await page.evaluate(() => {
       const { shown, name } = window.__checks;
       return [...document.querySelectorAll('.card, dialog, form, .cart, [role="status"]')]
@@ -250,7 +251,7 @@ const CHECKS = [
     if (bad.length) throw new Error(`more than one .btn-primary in ${bad.join('; ')}`);
   }],
 
-  ['no placeholder; every off control says why', async (page) => {
+  ['FR-D2-05 FR-D2-06 no placeholder; every off control says why', async (page) => {
     const bad = await page.evaluate(() => {
       const { shown, name } = window.__checks;
       const out = [...document.querySelectorAll('[placeholder]')].map((el) => `placeholder on ${name(el)}`);
@@ -268,7 +269,7 @@ const CHECKS = [
     if (bad.length) throw new Error(bad.join('; '));
   }],
 
-  ['text at 200%', async (page) => {
+  ['FR-D3-05 text at 200%', async (page) => {
     const cdp = await page.context().newCDPSession(page);
     try {
       await cdp.send('Page.setFontSizes', { fontSizes: { standard: 32, fixed: 26 } });
@@ -281,13 +282,13 @@ const CHECKS = [
     }
   }],
 
-  ['no request to another site and no font', async (page) => {
+  ['FR-D1-07 FR-D1-08 no request to another site and no font', async (page) => {
     const bad = guards.get(page);
     if (!bad) throw new Error('guardRequests(page, baseUrls) was not called before the page opened');
     if (bad.length) throw new Error(bad.join('; '));
   }],
 
-  ['screenshot for review', async (page, { pageName, state, width, set }) => {
+  ['FR-D6-07 screenshot for review', async (page, { pageName, state, width, set }) => {
     if (set !== 'demo') return;
     await page.screenshot({
       path: path.join(HERE, 'screenshots', pageName, `${slug(state)}-${width}.png`),
@@ -297,7 +298,7 @@ const CHECKS = [
     });
   }],
 
-  ['matches the reference image', async (page, { pageName, state, width, set }) => {
+  ['FR-D6-08 matches the reference image', async (page, { pageName, state, width, set }) => {
     const key = STATES.find((s) => s.page === pageName && s.state === state)?.key;
     if (set !== 'demo' || !key) return;
     await expect(page).toHaveScreenshot(`${slug(state)}-${width}.png`, {
@@ -314,7 +315,9 @@ export async function checkState(page, { page: pageName, state, width, set }) {
     try {
       await check(page, ctx);
     } catch (err) {
-      throw new Error(`${pageName} "${state}" at ${width} (${set} set), check ${i + 1} ${label}: ${err.message}`);
+      // The long-text pass is FR-D6-12 itself, so its failures name it too.
+      const run = set === 'long' ? 'long set, FR-D6-12' : `${set} set`;
+      throw new Error(`${pageName} "${state}" at ${width} (${run}), check ${i + 1} ${label}: ${err.message}`);
     }
   }
 }

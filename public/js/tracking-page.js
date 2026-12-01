@@ -48,14 +48,18 @@ const STATUS = {
   Cancelled: { words: 'The restaurant cancelled your order', since: (o) => `Cancelled at ${o.statusTime.label}` },
 };
 const STEPS = ['Received', 'Preparing', 'Ready', 'Collected'];
+const STEP_STATE = { done: 'done', current: 'current step', todo: 'to come' };
 
-// Received to Collected, none on Cancelled; every step done once Collected.
+// Received to Collected, none on Cancelled; every step done once Collected. A screen reader reads
+// "Step 2 of 4: Preparing, current step"; the word beside the icon is for the eye only.
 function steps(status) {
   const at = STEPS.indexOf(status);
   if (at < 0) return null;
   return el('ol', { class: 'steps', 'aria-label': 'Progress' }, ...STEPS.map((name, i) => {
     const step = status === 'Collected' || i < at ? 'done' : i === at ? 'current' : 'todo';
-    return el('li', { 'data-step': step, 'aria-current': step === 'current' && 'step' }, name);
+    return el('li', { 'data-step': step, 'aria-current': step === 'current' && 'step' },
+      el('span', { class: 'vh' }, `Step ${i + 1} of 4: ${name}, ${STEP_STATE[step]}`),
+      el('span', { 'aria-hidden': 'true' }, name));
   }));
 }
 

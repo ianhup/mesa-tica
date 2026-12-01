@@ -200,7 +200,8 @@ p { margin: 0 0 var(--space-3); }
 .field-error::before,
 .block[data-kind="error"]::before,
 .nuts::before,
-.filter[aria-pressed="true"]::before {
+.filter[aria-pressed="true"]::before,
+ol.steps li::before {
   content: "";
   display: inline-block;
   flex: none;
@@ -299,7 +300,8 @@ fieldset.choices[aria-invalid="true"] .choice-row {
 .status[data-status="Collected"] { --st: var(--status-collected); --st-bg: var(--status-collected-bg); --icon: url(/img/icons/collected.svg); }
 .status[data-status="Cancelled"] { --st: var(--status-cancelled); --st-bg: var(--status-cancelled-bg); --icon: url(/img/icons/cancelled.svg); }
 
-/* Steps (tracking). The step icons come with 005's public/img/. */
+/* Steps (tracking): a row that wraps; each step its icon, then its word. Done: check in green.
+   Current: the current icon and the word bold in terracotta, thick underline. To come: todo, muted. */
 ol.steps {
   display: flex;
   flex-wrap: wrap;
@@ -308,14 +310,17 @@ ol.steps {
   padding: 0;
   list-style: none;
 }
-ol.steps li[data-step="done"] { color: var(--color-text); }
+ol.steps li { display: inline-flex; align-items: center; gap: var(--space-1); }
+ol.steps li[data-step="done"] { --icon: url(/img/icons/check.svg); color: var(--color-text); }
+ol.steps li[data-step="done"]::before { background-color: var(--color-primary); }
 ol.steps li[data-step="current"] {
+  --icon: url(/img/icons/current.svg);
   color: var(--color-highlight);
   font-weight: 700;
   text-decoration: underline var(--border-thick);
   text-underline-offset: var(--space-1);
 }
-ol.steps li[data-step="todo"] { color: var(--color-muted); }
+ol.steps li[data-step="todo"] { --icon: url(/img/icons/todo.svg); color: var(--color-muted); }
 
 /* Dish label */
 .dish-label {

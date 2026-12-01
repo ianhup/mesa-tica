@@ -960,3 +960,485 @@ test('FR-D2-20 every focused control on every page has the same 3 px focus ring'
     expect(rings.size, `${name}: controls reached`).toBeGreaterThan(1);
   }
 });
+
+// --- D3: desktop first, then phone ---
+
+// A length token in px, as the page computes it.
+function tokenPx(page, name) {
+  return page.evaluate((n) => {
+    const d = document.createElement('div');
+    d.style.width = `var(${n})`;
+    document.body.append(d);
+    const w = d.getBoundingClientRect().width;
+    d.remove();
+    return w;
+  }, name);
+}
+const windowSize = (page) => page.evaluate(() => ({ w: window.innerWidth, h: window.innerHeight }));
+const PAGE_CSS = { menu: 'menu.css', tracking: 'tracking.css', staff: 'staff.css', 'menu-admin': 'menu-admin.css' };
+
+// What the layout of a page is made of: every element's display, position, flex direction, number
+// of grid columns and side padding. The same at two widths only if the phone CSS changes nothing.
+const layoutOf = (page) => page.evaluate(() => [...document.querySelectorAll('body *')].map((e) => {
+  const s = getComputedStyle(e);
+  const cols = s.gridTemplateColumns === 'none' ? 0 : s.gridTemplateColumns.split(' ').length;
+  return [e.tagName, s.display, s.position, s.flexDirection, cols, s.paddingLeft].join(' ');
+}).join('\n'));
+
+test('FR-D3-01 each page CSS has one phone block after its base rules, and each page is laid out differently at 1280 and 390', async ({ page }) => {
+  for (const [name, file] of Object.entries(PAGE_CSS)) {
+    const text = fs.readFileSync(path.join(ROOT, 'public/css', file), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    const blocks = [...text.matchAll(/@media\s*\(width < 60em\)\s*\{/g)];
+    expect(blocks.length, `${file}: one @media (width < 60em) block`).toBe(1);
+    // Find the block's closing brace; only whitespace may follow it.
+    let depth = 0, end = -1;
+    for (let i = blocks[0].index + blocks[0][0].length - 1; i < text.length; i++) {
+      if (text[i] === '{') depth++;
+      else if (text[i] === '}' && --depth === 0) { end = i; break; }
+    }
+    expect(text.slice(end + 1).trim(), `${file}: the phone block comes after the base rules`).toBe('');
+    const layouts = [];
+    for (const width of WIDTHS) {
+      await open(page, name, { width, role: 'ready' });
+      layouts.push(await layoutOf(page));
+    }
+    expect(layouts[0] === layouts[1], `${name}: the layout at 1280 and 390 differ`).toBe(false);
+  }
+});
+
+test('FR-D3-06 at 1920 the content is 1280 px wide and centred', async ({ page }) => {
+  for (const name of ['menu', 'staff', 'menu-admin']) {
+    await open(page, name, { width: 1920 });
+    const main = await box(page.locator('main'));
+    expect(main.width, name).toBe(1280);
+    expect(main.x, `${name}: centred`).toBe((1920 - 1280) / 2);
+    expect((await box(page.locator('header.site-header'))).width, `${name}: the header spans the window`).toBe(1920);
+  }
+});
+
+test('FR-D3-07 at 1280 the dish grid has 2 or more columns, the cart is on its right and stays in the window to the end of the page', async ({ page }) => {
+  await open(page, 'menu', { width: 1280 });
+  const lefts = await page.locator('article.dish').evaluateAll((cards) => new Set(cards.map((c) => Math.round(c.getBoundingClientRect().left))).size);
+  expect(lefts).toBeGreaterThanOrEqual(2);
+  const grid = await box(page.locator('.dish-grid'));
+  const cart = await box(page.locator('#cart'));
+  expect(cart.x).toBeGreaterThanOrEqual(grid.x + grid.width);
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  const { h } = await windowSize(page);
+  expect(await page.evaluate(() => window.scrollY), 'the page scrolls').toBeGreaterThan(0);
+  const r = await page.locator('#cart').evaluate((e) => e.getBoundingClientRect().toJSON());
+  expect(r.top, 'cart top in the window').toBeGreaterThanOrEqual(0);
+  expect(r.bottom, 'cart bottom in the window').toBeLessThanOrEqual(h);
+});
+
+test('FR-D3-08 with 20 cart lines the lines scroll inside the cart and the total and Place order stay in the window', async ({ page }) => {
+  await open(page, 'menu', { width: 1280, set: 'long' });
+  const adds = page.locator('article.dish button.add:not([disabled])');
+  expect(await adds.count()).toBeGreaterThanOrEqual(20);
+  for (let i = 0; i < 20; i++) await adds.nth(i).click();
+  await expect(page.locator('#cart-lines > li')).toHaveCount(20);
+  const lines = page.locator('#cart-lines');
+  expect(await lines.evaluate((e) => getComputedStyle(e).overflowY)).toBe('auto');
+  expect(await lines.evaluate((e) => e.scrollHeight > e.clientHeight), 'the lines scroll').toBe(true);
+  const { h } = await windowSize(page);
+  for (const id of ['#cart-total', '#place-order']) {
+    const r = await page.locator(id).evaluate((e) => e.getBoundingClientRect().toJSON());
+    expect(r.top, id).toBeGreaterThanOrEqual(0);
+    expect(r.bottom, id).toBeLessThanOrEqual(h);
+  }
+});
+
+test('FR-D3-09 at 390 the cart bar is fixed to the bottom with the unit count and total, or "Your cart is empty"', async ({ page }) => {
+  await open(page, 'menu', { width: 390 });
+  const bar = page.locator('.cart-bar');
+  expect(await css(bar, 'position')).toBe('fixed');
+  const { h } = await windowSize(page);
+  const at = async () => bar.evaluate((e) => e.getBoundingClientRect().bottom);
+  expect(await at()).toBe(h);
+  await expect(page.locator('#bar-summary')).toHaveText('Your cart is empty');
+  expect(Math.round((await box(bar)).height)).toBeGreaterThanOrEqual(Math.round(await tokenPx(page, '--bar-height')));
+  await page.locator('article.dish[data-code="M2"] button.add').click();
+  await page.locator('article.dish[data-code="S3"] button.add').click();
+  await expect(page.locator('#bar-summary')).toHaveText('2 items · ₡6,500');
+  await expect(bar.getByRole('button', { name: 'View cart' })).toBeVisible();
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight / 2));
+  expect(await at(), 'still at the bottom after scrolling').toBe(h);
+});
+
+test('FR-D3-10 FR-D3-20 at 390 View cart opens the cart full screen, keeps focus and the reader inside it, and Close gives focus back', async ({ page }) => {
+  await open(page, 'menu', { width: 390 });
+  const addAt = await box(page.locator('article.dish button.add').first());
+  await page.locator('article.dish[data-code="M2"] button.add').click();
+  const view = page.getByRole('button', { name: 'View cart' });
+  await view.click();
+  const dialog = page.locator('#cart-dialog');
+  await expect(dialog).toHaveAttribute('open');
+  const { w, h } = await windowSize(page);
+  expect(await box(dialog)).toEqual({ x: 0, y: 0, width: w, height: h });
+  // Heading and Close at the top; total and Place order at the bottom.
+  const top = Math.round(await tokenPx(page, '--space-8'));
+  for (const what of [page.locator('#cart-heading'), dialog.getByRole('button', { name: 'Close' })]) {
+    expect((await box(what)).y, 'at the top').toBeLessThan(top);
+  }
+  for (const what of [page.locator('#cart-total'), page.locator('#place-order')]) {
+    const b = await box(what);
+    expect(b.y + b.height, 'at the bottom').toBeGreaterThan(h - 2 * top);
+  }
+  await expect(page.locator('#cart-heading')).toBeFocused();
+  // Past the cart's last control Chromium's Tab goes to the browser's own controls (the body is
+  // active), then back into the cart; it never reaches the menu, the header or the bar.
+  let inCart = 0;
+  for (let i = 0; i < 12; i++) {
+    await page.keyboard.press('Tab');
+    const where = await page.evaluate(() => (document.activeElement?.closest('#cart-dialog') ? 'cart' : document.activeElement === document.body ? 'browser' : document.activeElement?.outerHTML.slice(0, 80)));
+    expect(['cart', 'browser'], `Tab ${i + 1} reached ${where}`).toContain(where);
+    if (where === 'cart') inCart++;
+  }
+  expect(inCart, 'Tab moves through the cart').toBeGreaterThan(2);
+  const hit = await page.evaluate(({ x, y }) => Boolean(document.elementFromPoint(x, y)?.closest('#cart-dialog')), { x: addAt.x + addAt.width / 2, y: Math.min(addAt.y + addAt.height / 2, h - 1) });
+  expect(hit, 'a tap where the menu was hits the cart').toBe(true);
+  const tree = await page.ariaSnapshot();
+  expect(tree).toContain('Your cart');
+  for (const outside of ['Mesa Tica', 'Search the menu', 'View cart']) expect(tree, `${outside} is not read`).not.toContain(outside);
+  await dialog.getByRole('button', { name: 'Close' }).click();
+  await expect(dialog).not.toHaveAttribute('open');
+  await expect(view).toBeFocused();
+});
+
+test('FR-D3-12 the open message, and the closed message, is the first thing in the content at both widths', async ({ page }) => {
+  const first = () => page.evaluate(() => {
+    const shown = [...document.querySelectorAll('main *')].filter((e) => e.checkVisibility() && e.getBoundingClientRect().height > 0 && !e.closest('.vh'));
+    const top = Math.min(...shown.map((e) => e.getBoundingClientRect().top));
+    return shown.filter((e) => e.getBoundingClientRect().top <= top + 1).map((e) => e.closest('main > *').id);
+  });
+  for (const [moment, words] of [[MOMENT, 'Open now'], [CLOSED_MOMENT, 'Closed. Opens tomorrow at 10:00']]) {
+    await shared.demo.server.clock.set(moment);
+    for (const width of WIDTHS) {
+      await open(page, 'menu', { width });
+      await expect(page.locator('#open-status')).toContainText(words);
+      expect(new Set(await first()), `${words} at ${width}`).toEqual(new Set(['open-status']));
+    }
+  }
+});
+
+test('FR-D3-13 the tracking column is at most --read-max wide and centred at both widths', async ({ page }) => {
+  for (const width of WIDTHS) {
+    await open(page, 'tracking', { width });
+    const b = await box(page.locator('main.track'));
+    expect(b.width, `at ${width}`).toBeLessThanOrEqual(Math.round(await tokenPx(page, '--read-max')));
+    expect(Math.abs(b.x - (width - b.x - b.width)), `centred at ${width}`).toBeLessThanOrEqual(1);
+  }
+});
+
+const COLUMNS = ['Received', 'Preparing', 'Ready'];
+const boardColumns = (page) => page.locator('section.column');
+
+test('FR-D3-14 at 1280 Received, Preparing and Ready are side by side, each headed by its status and count, under the filters and freshness line', async ({ page }) => {
+  await open(page, 'staff', { width: 1280 });
+  const cols = boardColumns(page);
+  await expect(cols).toHaveCount(3);
+  const boxes = [];
+  for (const [i, status] of COLUMNS.entries()) {
+    const head = cols.nth(i).locator('h2');
+    await expect(head.locator('.status')).toHaveAttribute('data-status', status);
+    await expect(head).toHaveText(new RegExp(`^${status} · \\d+$`));
+    boxes.push(await box(cols.nth(i)));
+  }
+  for (let i = 1; i < 3; i++) {
+    expect(boxes[i].y, 'same top').toBe(boxes[0].y);
+    expect(boxes[i].x, 'to the right').toBeGreaterThanOrEqual(boxes[i - 1].x + boxes[i - 1].width);
+  }
+  for (const above of ['.board-tools .filter-list', '#fresh']) {
+    const b = await box(page.locator(above));
+    expect(b.y + b.height, `${above} above the columns`).toBeLessThanOrEqual(boxes[0].y);
+  }
+});
+
+test('FR-D3-15 at 390 the columns stack in order, and 50 orders make the page longer with no sideways scroll', async ({ page }) => {
+  for (const set of ['demo', 'long']) {
+    await open(page, 'staff', { width: 390, set });
+    const cols = boardColumns(page);
+    let prev = null;
+    for (const [i, status] of COLUMNS.entries()) {
+      await expect(cols.nth(i).locator('h2 .status'), set).toHaveAttribute('data-status', status);
+      const b = await box(cols.nth(i));
+      if (prev) {
+        expect(b.y, `${set}: ${status} under the one before`).toBeGreaterThanOrEqual(prev.y + prev.height);
+        expect(b.x, `${set}: ${status} in the same column`).toBe(prev.x);
+      }
+      prev = b;
+    }
+    const { scrollWidth, scrollHeight, w, h } = await page.evaluate(() => ({
+      scrollWidth: document.documentElement.scrollWidth, scrollHeight: document.documentElement.scrollHeight, w: innerWidth, h: innerHeight,
+    }));
+    expect(scrollWidth, `${set}: no sideways scroll`).toBeLessThanOrEqual(w);
+    if (set === 'long') {
+      await expect(cols.nth(0).locator('article.order-card')).toHaveCount(50);
+      expect(scrollHeight).toBeGreaterThan(50 * h / 10);
+    }
+  }
+});
+
+// A panel's place: on the right, --panel-width wide and the window's height at 1280; the whole
+// window at 390.
+async function expectPanel(page, locator, width, what) {
+  const { w, h } = await windowSize(page);
+  const b = await box(locator);
+  if (width === 1280) {
+    expect(b, `${what} at 1280`).toEqual({ x: w - Math.round(await tokenPx(page, '--panel-width')), y: 0, width: Math.round(await tokenPx(page, '--panel-width')), height: h });
+  } else {
+    expect(b, `${what} at 390`).toEqual({ x: 0, y: 0, width: w, height: h });
+  }
+}
+
+test('FR-D3-16 an opened order is a panel on the right at 1280 and full screen at 390, and Back to board keeps the filter', async ({ page }) => {
+  for (const width of WIDTHS) {
+    const { roles } = await open(page, 'staff', { width });
+    await page.getByRole('button', { name: 'Collected', exact: true }).click();
+    await page.locator(`.open-order[data-number="${roles.orders.collected}"]`).click();
+    const panel = page.locator('dialog.panel#panel');
+    await expect(panel).toHaveAttribute('open');
+    await expectPanel(page, panel, width, 'the order');
+    await panel.getByRole('button', { name: 'Back to board' }).click();
+    await expect(panel).not.toHaveAttribute('open');
+    await expect(page.getByRole('button', { name: 'Collected', exact: true }), `at ${width}`).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator(`.open-order[data-number="${roles.orders.collected}"]`)).toBeVisible();
+  }
+});
+
+test('FR-D3-17 menu admin has no table: a row of labelled values per dish at 1280, one card per dish at 390', async ({ page }) => {
+  for (const width of WIDTHS) {
+    await open(page, 'menu-admin', { width });
+    await expect(page.locator('table')).toHaveCount(0);
+    const row = page.locator('li.dish-row').first();
+    await expect(row.locator('> article.card')).toHaveCount(1);
+    const tops = await row.locator('.values > .value').evaluateAll((vs) => vs.map((v) => Math.round(v.getBoundingClientRect().top)));
+    expect(tops.length).toBeGreaterThanOrEqual(4);
+    if (width === 1280) expect(new Set(tops).size, 'the values side by side').toBe(1);
+    else expect(tops, 'the values stacked').toEqual([...tops].sort((a, b) => a - b).filter((t, i, a) => i === 0 || t > a[i - 1]));
+    const card = await box(row);
+    const main = await page.locator('main').evaluate((m) => m.clientWidth - parseFloat(getComputedStyle(m).paddingLeft) - parseFloat(getComputedStyle(m).paddingRight));
+    expect(card.width, 'one card across').toBe(Math.round(main));
+  }
+});
+
+test('FR-D3-18 the edit form, the add form and the history are a panel at 1280 and full screen at 390', async ({ page }) => {
+  for (const width of WIDTHS) {
+    await open(page, 'menu-admin', { width });
+    for (const [what, opener, panel, close] of [
+      ['edit', page.locator('[data-action="edit"]').first(), '#editor', '#editor-cancel'],
+      ['add', page.locator('#add-dish'), '#editor', '#editor-cancel'],
+      ['history', page.locator('[data-action="history"]').first(), '#history', '#history-close'],
+    ]) {
+      await opener.click();
+      await expect(page.locator(`dialog.panel${panel}`)).toHaveAttribute('open');
+      await expectPanel(page, page.locator(panel), width, what);
+      await page.locator(close).click();
+      await expect(page.locator(panel)).not.toHaveAttribute('open');
+    }
+  }
+});
+
+test('FR-D3-19 the sign-in card is centred and at most --signin-width wide at both widths', async ({ page }) => {
+  for (const width of WIDTHS) {
+    for (const name of ['staff', 'menu-admin']) {
+      const { server } = shared.demo;
+      await page.context().clearCookies();
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(server.baseUrl + (name === 'staff' ? '/staff' : '/staff/menu'));
+      const card = page.locator('#sign-in');
+      await expect(card).toBeVisible();
+      const b = await box(card);
+      expect(b.width, `${name} at ${width}`).toBeLessThanOrEqual(Math.round(await tokenPx(page, '--signin-width')));
+      expect(Math.abs(b.x - (width - b.x - b.width)), `${name} centred at ${width}`).toBeLessThanOrEqual(1);
+    }
+  }
+});
+
+// --- D4: the order status at a glance (tracking page at 390 × 700) ---
+
+const ROLES = ['received', 'preparing', 'ready', 'collected', 'cancelled'];
+const STEP_NAMES = ['Received', 'Preparing', 'Ready', 'Collected'];
+const PHONE = { width: 390, height: 700 };
+const area = (page) => page.locator('.status-area');
+const label = (page) => page.locator('.status.status-lg');
+const rectOf = (locator) => locator.first().evaluate((e) => e.getBoundingClientRect().toJSON());
+
+test('FR-D4-01 the status label is the largest text, above the order details, with its explanation and time under it', async ({ page }) => {
+  for (const role of ROLES) {
+    await open(page, 'tracking', { ...PHONE, role });
+    const sizes = await page.evaluate(() => {
+      const shown = [...document.querySelectorAll('body *')].filter((e) => e.checkVisibility() && !e.closest('.vh') &&
+        [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim()));
+      return Math.max(...shown.map((e) => parseFloat(getComputedStyle(e).fontSize)));
+    });
+    expect(parseFloat(await css(label(page), 'font-size')), `${role}: largest`).toBe(sizes);
+    expect(parseFloat(await css(label(page), 'font-size')), role).toBe(Math.round(await tokenPx(page, '--text-3xl')));
+    const l = await rectOf(label(page));
+    const explain = await rectOf(area(page).locator('.explain'));
+    const since = await rectOf(area(page).locator('.since'));
+    expect(explain.top, `${role}: explanation under the label`).toBeGreaterThanOrEqual(l.bottom);
+    expect(since.top, `${role}: time under the explanation`).toBeGreaterThanOrEqual(explain.bottom);
+    await expect(area(page).locator('.since'), role).toHaveText(/\d\d:\d\d/);
+    expect((await rectOf(page.locator('section.order'))).top, `${role}: above the order details`).toBeGreaterThanOrEqual((await rectOf(area(page))).bottom);
+  }
+});
+
+test('FR-D4-02 the four steps are in words, done with the check icon, current with the current icon, to come with the todo icon', async ({ page }) => {
+  const ICON = { done: 'check.svg', current: 'current.svg', todo: 'todo.svg' };
+  for (const role of ['received', 'preparing', 'ready', 'collected']) {
+    await open(page, 'tracking', { ...PHONE, role });
+    const steps = page.locator('ol.steps > li');
+    await expect(steps.locator('[aria-hidden="true"]'), role).toHaveText(STEP_NAMES);
+    const seen = {};
+    for (let i = 0; i < 4; i++) {
+      const li = steps.nth(i);
+      const state = await li.getAttribute('data-step');
+      const icon = await css(li, 'mask-image', '::before');
+      expect(icon, `${role} step ${i + 1} (${state})`).toContain(ICON[state]);
+      seen[state] = { icon, weight: await css(li, 'font-weight'), line: await css(li, 'text-decoration-line') };
+    }
+    // Not by color alone: each state has its own icon, and the current one is also bold and underlined.
+    const states = Object.keys(seen);
+    expect(new Set(states.map((s) => seen[s].icon)).size, role).toBe(states.length);
+    if (seen.current) {
+      expect(seen.current.weight, role).toBe('700');
+      expect(seen.current.line, role).toBe('underline');
+      for (const other of states.filter((s) => s !== 'current')) expect(seen[other].line, `${role} ${other}`).toBe('none');
+    }
+  }
+});
+
+test('FR-D4-03 each step reads "Step n of 4: name, state", and only the current step has aria-current', async ({ page }) => {
+  const WORDS = { done: 'done', current: 'current step', todo: 'to come' };
+  for (const role of ['received', 'preparing', 'ready', 'collected']) {
+    await open(page, 'tracking', { ...PHONE, role });
+    const steps = page.locator('ol.steps > li');
+    await expect(steps).toHaveCount(4);
+    for (let i = 0; i < 4; i++) {
+      const li = steps.nth(i);
+      const state = await li.getAttribute('data-step');
+      await expect(li.locator('.vh'), `${role} step ${i + 1}`).toHaveText(`Step ${i + 1} of 4: ${STEP_NAMES[i]}, ${WORDS[state]}`);
+      if (state === 'current') await expect(li).toHaveAttribute('aria-current', 'step');
+      else await expect(li).not.toHaveAttribute('aria-current');
+    }
+  }
+  await open(page, 'tracking', { ...PHONE, role: 'preparing' });
+  await expect(page.locator('ol.steps > li[aria-current="step"] .vh')).toHaveText('Step 2 of 4: Preparing, current step');
+  // A screen reader reads the step text, not the word beside it as well.
+  const tree = await page.locator('ol.steps').ariaSnapshot();
+  expect(tree).toContain('Step 2 of 4: Preparing, current step');
+  expect(tree.match(/Preparing/g)).toHaveLength(1);
+  // Collected (scenario 5): every step done, and the label says Collected.
+  await open(page, 'tracking', { ...PHONE, role: 'collected' });
+  await expect(label(page)).toHaveText('Collected');
+  for (let i = 0; i < 4; i++) await expect(page.locator('ol.steps > li').nth(i)).toHaveAttribute('data-step', 'done');
+});
+
+test('FR-D4-04 a Cancelled order has no steps, and the label, the reason and the contact are at the top', async ({ page }) => {
+  for (const set of ['demo', 'long']) {
+    const { roles } = await open(page, 'tracking', { ...PHONE, role: 'cancelled', set });
+    await expect(page.locator('ol.steps'), set).toHaveCount(0);
+    await expect(label(page), set).toHaveText('Cancelled');
+    await expect(area(page).locator('blockquote.reason'), set).toHaveText(roles.reason);
+    await expect(area(page).locator('.contact'), set).toContainText('Contact the restaurant');
+    expect(await page.evaluate(() => document.querySelector('#view > *')?.classList.contains('status-area')), `${set}: the status area comes first`).toBe(true);
+    for (const what of [label(page), area(page).locator('blockquote.reason')]) {
+      expect((await rectOf(what)).top, `${set}: in the first screen`).toBeLessThan(PHONE.height);
+    }
+  }
+});
+
+test('FR-D4-05 at 390 and 320 the steps wrap onto more lines and no step name is cut off', async ({ page }) => {
+  for (const set of ['demo', 'long']) {
+    for (const width of [390, 320]) {
+      await open(page, 'tracking', { width, height: 700, role: 'preparing', set });
+      const steps = await page.locator('ol.steps > li').evaluateAll((lis) => lis.map((li) => {
+        const r = li.getBoundingClientRect();
+        return { top: Math.round(r.top), right: r.right, cut: li.scrollWidth > li.clientWidth + 1 };
+      }));
+      expect(new Set(steps.map((s) => s.top)).size, `${set} at ${width}: more than one line`).toBeGreaterThan(1);
+      for (const [i, s] of steps.entries()) {
+        expect(s.cut, `${set} at ${width}: ${STEP_NAMES[i]} cut off`).toBe(false);
+        expect(s.right, `${set} at ${width}: ${STEP_NAMES[i]} inside the window`).toBeLessThanOrEqual(width);
+      }
+    }
+  }
+});
+
+// A fresh server with one Ready order of 2 × S2, so the tap changes no shared order.
+async function readyOrder() {
+  const server = await freshServer();
+  const { number, token } = await placeTracked(server, [{ dishCode: 'S2', quantity: 2 }]);
+  await moveOrder(server, await signIn(server, 'luis'), number, 'Preparing', 'Ready');
+  return { server, roles: { tracking: { ready: token }, staff: { user: 'luis' }, orders: { ready: number } } };
+}
+
+test('FR-D4-06 Ready: the success look, the number in --text-3xl, the instructions, "Pay at pickup" and I got it or its thanks inside the area', async ({ page }) => {
+  for (const set of ['demo', 'long']) {
+    const { roles } = await open(page, 'tracking', { ...PHONE, role: 'ready', set });
+    const a = area(page);
+    expect(await css(a, 'background-color'), set).toBe(await tokenColor(page, '--color-success-bg'));
+    for (const side of ['top', 'right', 'bottom', 'left']) {
+      expect(await css(a, `border-${side}-color`), `${set} ${side}`).toBe(await tokenColor(page, '--color-success'));
+      expect(parseFloat(await css(a, `border-${side}-width`)), `${set} ${side}`).toBe(await tokenPx(page, '--border-thick'));
+    }
+    await expect(a.locator('.order-number'), set).toHaveText(`#${roles.orders.ready}`);
+    expect(await css(a.locator('.order-number'), 'font-size'), set).toBe(`${await tokenPx(page, '--text-3xl')}px`);
+    await expect(a.locator('.instructions'), set).not.toBeEmpty();
+    await expect(a.locator('.pay'), set).toHaveText(set === 'demo' ? 'Pay at pickup: ₡2,800' : 'Pay at pickup: ₡98,999,901');
+    await expect(a.getByRole('button', { name: 'I got it' }), set).toBeVisible();
+  }
+  await open(page, 'tracking', { ...PHONE, role: 'ready', set: await readyOrder() });
+  await area(page).getByRole('button', { name: 'I got it' }).click();
+  await expect(area(page).locator('.thanks, .msg[data-kind="success"]').first()).toContainText('You said you got it');
+});
+
+test('FR-D4-07 at 390 × 700 the label, the explanation and the Ready number show without scrolling', async ({ page }) => {
+  for (const set of ['demo', 'long']) {
+    for (const role of ROLES) {
+      await open(page, 'tracking', { ...PHONE, role, set });
+      expect(await page.evaluate(() => window.scrollY), `${set} ${role}: not scrolled`).toBe(0);
+      const parts = [label(page), area(page).locator('.explain')];
+      if (role === 'ready') parts.push(area(page).locator('.order-number'));
+      for (const part of parts) {
+        const r = await rectOf(part);
+        expect(r.top, `${set} ${role}`).toBeGreaterThanOrEqual(0);
+        expect(r.bottom, `${set} ${role}: ${await part.first().textContent()} in the window`).toBeLessThanOrEqual(PHONE.height);
+      }
+    }
+  }
+});
+
+test('FR-D4-08 stale: the warning above the status area, "May be out of date" on the status, the status at full contrast', async ({ page }) => {
+  await open(page, 'tracking', { ...PHONE, role: 'preparing' });
+  const color = await css(label(page), 'color');
+  await page.route('**/api/track/**', (route) => route.abort());
+  const warning = page.locator('#stale');
+  await expect(warning).toBeVisible({ timeout: 6000 });
+  await expect(warning).toHaveAttribute('data-kind', 'warning');
+  expect((await rectOf(warning)).bottom, 'above the status area').toBeLessThanOrEqual((await rectOf(area(page))).top);
+  await expect(area(page).locator('.out-of-date')).toHaveText('May be out of date');
+  await expect(area(page).locator('.out-of-date')).toBeVisible();
+  expect(await css(label(page), 'color'), 'the status keeps its color').toBe(color);
+  const faded = await label(page).evaluate((e) => {
+    for (let n = e; n; n = n.parentElement) if (parseFloat(getComputedStyle(n).opacity) < 1) return n.tagName;
+    return null;
+  });
+  expect(faded, 'no opacity under 1').toBe(null);
+});
+
+test('FR-D4-09 under the status area come the order details, the note card, then the freshness line', async ({ page }) => {
+  for (const role of ROLES) {
+    await open(page, 'tracking', { ...PHONE, role });
+    const order = ['.status-area', 'section.order', 'section.note-card', 'p.fresh'];
+    const tops = [];
+    for (const sel of order) {
+      if (!(await page.locator(sel).count())) continue;
+      tops.push([sel, (await rectOf(page.locator(sel))).top]);
+    }
+    expect(tops.map(([s]) => s).slice(0, 2), role).toEqual(['.status-area', 'section.order']);
+    expect(tops.at(-1)[0], role).toBe('p.fresh');
+    for (let i = 1; i < tops.length; i++) expect(tops[i][1], `${role}: ${tops[i][0]} under ${tops[i - 1][0]}`).toBeGreaterThan(tops[i - 1][1]);
+  }
+});

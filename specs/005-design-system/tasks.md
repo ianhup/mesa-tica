@@ -219,26 +219,26 @@ description: "Task list for 005 Design, built last, after 004 Menu Admin"
 
 ### Tests for D3 (write first, see them fail)
 
-- [ ] T246 [P] [D3] Add the `long` pass to `test/browser/menu-page.test.js` per `contracts/browser-checks.md` "How a page test uses them":
+- [X] T246 [P] [D3] Add the `long` pass to `test/browser/menu-page.test.js` per `contracts/browser-checks.md` "How a page test uses them":
   - The loop runs for `['demo', 'long']`.
   - The long set gets its own pair of servers, at `MOMENT` and `CLOSED_MOMENT`, each running `longTextSet` (`data-model.md` "Long-text set": Dishes and Cart).
   - Each `reach` entry uses the roles it is given, so Sold out dish, Low stock and Contains nuts show the long dishes, and the cart is 99 × `plain` at ₡98,999,901.
   - `afterAll` fails unless all 18 menu states were checked at 1280 and 390 with both sets.
 
   The `checkState` failures name `FR-D3-02`, `-03`, `-04`, `-05`, `-11`, `FR-D6-10` and `FR-D6-12` with the set. See them fail on the long set (or, if they pass, take out one `overflow-wrap` in `menu.css`, see a failure, and put it back).
-- [ ] T247 [P] [D3] Add the `long` pass to `test/browser/tracking-page.test.js` the same way:
+- [X] T247 [P] [D3] Add the `long` pass to `test/browser/tracking-page.test.js` the same way:
   - It uses a server that runs `longTextSet` and the tokens in its `roles.tracking`: #99995 to #99999, with the 200-character note and the 200-character cancel reason that has a 60-character word (`data-model.md` "Long-text set": Orders).
   - `afterAll` checks all 16 tracking states with both sets.
 
   See them fail.
-- [ ] T248 [P] [D3] Add the `long` pass to `test/browser/staff-page.test.js` the same way:
+- [X] T248 [P] [D3] Add the `long` pass to `test/browser/staff-page.test.js` the same way:
   - Board shows 50 Received orders in one column.
   - Ready is #99999 with 99 × `plain`, and Cancelled has the 200-character reason.
   - The cancel form is filled with 200 characters.
   - `afterAll` checks all 21 staff states with both sets.
 
   See them fail.
-- [ ] T249 [P] [D3] Add the layout checks to `test/browser/design.test.js` (`contracts/layouts.md`).
+- [X] T249 [P] [D3] Add the layout checks to `test/browser/design.test.js` (`contracts/layouts.md`).
   - Menu page:
     - `FR-D3-01`: each page CSS file has exactly one `@media (width < 60em)` block, after its base rules, and each page's layout differs between 1280 and 390.
     - `FR-D3-06`: at 1920 the content is 1280 px wide and centred.
@@ -266,14 +266,14 @@ description: "Task list for 005 Design, built last, after 004 Menu Admin"
 
 ### Implementation for D3
 
-- [ ] T250 [P] [D3] In `public/css/menu.css`, fix what T246 and T249 find, per `contracts/layouts.md` "Menu page `/`", using only tokens:
+- [X] T250 [P] [D3] In `public/css/menu.css`, fix what T246 and T249 find, per `contracts/layouts.md` "Menu page `/`", using only tokens:
   - Dish names and descriptions wrap (`overflow-wrap: anywhere`) and the tags and labels wrap.
   - The grid is `repeat(auto-fill, minmax(var(--card-min), 1fr))`.
   - The cart is sticky, and its lines scroll between the heading and the total.
   - Under `60em`, the bar is fixed at `--bar-height`, with `--bar-height` free at the page's end and `scroll-padding-bottom`, and the cart `<dialog>` is full screen with its fixed top and bottom.
-- [ ] T251 [P] [D3] In `public/js/menu-page.js`, for the phone cart `<dialog>` (001 R10, opened with `showModal()`, so the menu behind is inert): move focus to the cart heading (`tabindex="-1"`) when it opens, and back to View cart when it closes. Makes T249's FR-D3-10 and -20 pass with T250.
-- [ ] T252 [P] [D3] In `public/css/tracking.css`, fix what T247 and T249 find, per `contracts/layouts.md` "Tracking page `/track/{token}`": the one `--read-max` column at both widths, and the long reason, the note and the order lines wrapping without being cut off. Use only tokens.
-- [ ] T253 [P] [D3] In `public/css/staff.css`, fix what T248 and T249 find, per `contracts/layouts.md` "Staff board `/staff`", using only tokens:
+- [X] T251 [P] [D3] In `public/js/menu-page.js`, for the phone cart `<dialog>` (001 R10, opened with `showModal()`, so the menu behind is inert): move focus to the cart heading (`tabindex="-1"`) when it opens, and back to View cart when it closes. Makes T249's FR-D3-10 and -20 pass with T250.
+- [X] T252 [P] [D3] In `public/css/tracking.css`, fix what T247 and T249 find, per `contracts/layouts.md` "Tracking page `/track/{token}`": the one `--read-max` column at both widths, and the long reason, the note and the order lines wrapping without being cut off. Use only tokens.
+- [X] T253 [P] [D3] In `public/css/staff.css`, fix what T248 and T249 find, per `contracts/layouts.md` "Staff board `/staff`", using only tokens:
   - The nav wraps under the brand below `60em`.
   - The three columns are side by side at 1280 and stacked below `60em`.
   - Order cards wrap the long lines.
@@ -281,7 +281,7 @@ description: "Task list for 005 Design, built last, after 004 Menu Admin"
   - The sign-in card is centred.
 
   If the filter is not kept after Back to board, fix that in `public/js/staff-page.js`.
-- [ ] T254 [P] [D3] In `public/css/menu-admin.css`, fix what T249 and the long pass in `menu-admin-page.test.js` find, per `contracts/layouts.md` "Menu admin `/staff/menu`": the rows of labelled values at 1280, one card per dish below `60em` with the actions in a wrapping row, and the panels full screen below `60em`. Use only tokens.
+- [X] T254 [P] [D3] In `public/css/menu-admin.css`, fix what T249 and the long pass in `menu-admin-page.test.js` find, per `contracts/layouts.md` "Menu admin `/staff/menu`": the rows of labelled values at 1280, one card per dish below `60em` with the actions in a wrapping row, and the panels full screen below `60em`. Use only tokens.
 
 **Checkpoint**: `npm run test:browser` passes all 78 states at 1280 and 390 with the demo and long-text sets, except the 16 reference images' `toHaveScreenshot`, which T274 replaces after Ian approves them, and `design.test.js -g "FR-D3-"` passes. Nothing scrolls sideways from 320 to 1920 px, and the phone cart works by keyboard.
 
@@ -295,7 +295,7 @@ description: "Task list for 005 Design, built last, after 004 Menu Admin"
 
 ### Tests for D4 (write first, see them fail)
 
-- [ ] T255 [D4] Add the tracking checks to `test/browser/design.test.js`, at 390 × 700 for each of the `received`, `preparing`, `ready`, `collected` and `cancelled` tracking roles, with the demo set (and the long set for `-05`):
+- [X] T255 [D4] Add the tracking checks to `test/browser/design.test.js`, at 390 × 700 for each of the `received`, `preparing`, `ready`, `collected` and `cancelled` tracking roles, with the demo set (and the long set for `-05`):
   - `FR-D4-01`: the `.status.status-lg` has the largest `font-size` on the page and sits above the order details, with the explanation and "{Status} since {time}" under it.
   - `FR-D4-02`: the four `li` of `ol.steps` hold the words Received, Preparing, Ready and Collected. Done steps have the `check` icon, the current step the `current` icon, and steps to come the `todo` icon. The steps differ in icon and text, not only in color.
   - `FR-D4-03`: each step's `.vh` text has the form "Step {n} of 4: {name}, {state}", Preparing reads "Step 2 of 4: Preparing, current step", and only the current `li` has `aria-current="step"`.
@@ -314,14 +314,14 @@ description: "Task list for 005 Design, built last, after 004 Menu Admin"
 
 ### Implementation for D4
 
-- [ ] T256 [D4] In `public/css/parts.css`, give `ol.steps` its icons per `contracts/tokens-and-parts.md` "Steps", using only tokens:
+- [X] T256 [D4] In `public/css/parts.css`, give `ol.steps` its icons per `contracts/tokens-and-parts.md` "Steps", using only tokens:
   - `li[data-step="done"]::before` is `check` in `--color-primary`.
   - `current` is the `current` icon with the word bold in `--color-highlight` and the thick underline.
   - `todo` is the `todo` icon in `--color-muted`.
 
   The row wraps. `.status-lg` is `--text-3xl`. Makes T255's FR-D4-02 and -05 pass.
-- [ ] T257 [P] [D4] In `public/css/tracking.css`, make the top of the page fit 390 × 700 per `contracts/layouts.md` "Tracking page" (header on one line, the status area first with no message above it unless stale), with the Ready look, the Cancelled look and the order of the cards below. Makes T255's FR-D4-01, -04, -06, -07 and -09 pass.
-- [ ] T258 [P] [D4] In `public/js/tracking-page.js`, make the parts of T255 that live in the markup pass:
+- [X] T257 [P] [D4] In `public/css/tracking.css`, make the top of the page fit 390 × 700 per `contracts/layouts.md` "Tracking page" (header on one line, the status area first with no message above it unless stale), with the Ready look, the Cancelled look and the order of the cards below. Makes T255's FR-D4-01, -04, -06, -07 and -09 pass.
+- [X] T258 [P] [D4] In `public/js/tracking-page.js`, make the parts of T255 that live in the markup pass:
   - Each step has its `.vh` text and an `aria-hidden` word, and `aria-current="step"` is on the current one.
   - A Cancelled order has no steps.
   - The stale warning goes above the status area, and "May be out of date" is on the status.

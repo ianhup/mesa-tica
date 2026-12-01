@@ -1,29 +1,36 @@
 // Every tracking state at 1280 and 390 through checkState (005 contracts/browser-checks.md,
-// "How a page test uses them"), then the story checks. The long-text set joins with 004.
+// "How a page test uses them") with the demo set and the long-text set, then the story checks.
 import { test, expect } from '@playwright/test';
 import { makeDataDir, runSetup, startServer, openDb, signIn, staffFetch, placeTracked, moveOrder } from '../helpers.js';
 import { STATES, WIDTHS, MOMENT } from './states.js';
 import { checkState, guardRequests } from './checks.js';
-import { demoSet } from './data-sets.js';
+import { demoSet, longTextSet } from './data-sets.js';
 
 const TRACKING_STATES = STATES.filter((s) => s.page === 'tracking');
+const SETS = { demo: demoSet, long: longTextSet };
 
-let server; // at MOMENT, with the demo set
+// The server, roles and cookie of the set in use: the demo set, except in the long pass.
+let server; // at MOMENT
 let roles;
 let apiCookie; // for reading the server clock
+const shared = {}; // set → { server, roles, apiCookie }
+const use = (set) => ({ server, roles, apiCookie } = shared[set]);
 
 test.beforeAll(async () => {
-  const dataDir = makeDataDir();
-  runSetup(dataDir);
-  server = await startServer({ dataDir, now: MOMENT });
-  roles = await demoSet(server);
-  apiCookie = await signIn(server, 'luis');
-  // The story checks place many fresh orders on this one server; the seed stock (S2 25, M1 40) runs
-  // out. The tracking page never shows stock, so this changes nothing on any screenshot.
-  const db = openDb(dataDir);
-  db.exec('UPDATE Dish SET stock = 999');
-  db.close();
+  for (const [set, fill] of Object.entries(SETS)) {
+    const dataDir = makeDataDir();
+    runSetup(dataDir);
+    const s = await startServer({ dataDir, now: MOMENT });
+    shared[set] = { server: s, roles: await fill(s), apiCookie: await signIn(s, 'luis') };
+    // The story checks place many fresh orders on this one server; the seed stock (S2 25, M1 40)
+    // runs out. The tracking page never shows stock, so this changes nothing on any screenshot.
+    const db = openDb(dataDir);
+    db.exec('UPDATE Dish SET stock = 999');
+    db.close();
+  }
+  use('demo');
 });
+test.beforeEach(() => use('demo'));
 
 // The server clock keeps running from MOMENT; set it back so every time label on a screenshot
 // reads as at MOMENT (005 data-model.md, Demo set). Read through the tracking API, which needs no
@@ -34,28 +41,34 @@ async function resetServerClock() {
 }
 
 test.afterAll(async () => {
-  await server?.close();
-  // A state with no setup can never be checked. (Each failing state also fails its own test.)
+  for (const { server: s } of Object.values(shared)) await s.close();
+  // Every state runs at both widths with both sets; a state with no setup can never be checked.
+  // (Each failing state also fails its own test.)
   const missing = TRACKING_STATES.filter(({ state }) => !reach[state]).map(({ state }) => state);
-  if (missing.length) throw new Error(`tracking states never checked: ${missing.join(', ')}`);
+  if (missing.length) throw new Error(`tracking states never checked at 1280 and 390 with the demo and long sets: ${missing.join(', ')}`);
 });
 
 // State name → async (page, { server, roles }) that opens /track/… and brings it to that state.
 // Each story phase (C1 to C5) adds its states.
 const reach = {};
 
-for (const { state } of TRACKING_STATES) {
-  for (const width of WIDTHS) {
-    test(`${state} at ${width}`, async ({ page }) => {
-      guardRequests(page, server.baseUrl);
-      await page.clock.setFixedTime(new Date(MOMENT));
-      await page.setViewportSize({ width, height: 900 });
-      if (!reach[state]) throw new Error(`no setup yet for tracking state "${state}"`);
-      await resetServerClock();
-      await reach[state](page, { server, roles });
-      await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'));
-      await checkState(page, { page: 'tracking', state, width, set: 'demo' });
-    });
+// In the long pass the reach entries and their helpers run on the long server and its roles:
+// #99995 to #99999, the 200-character note and the 200-character reason with a 60-character word.
+for (const set of Object.keys(SETS)) {
+  for (const { state } of TRACKING_STATES) {
+    for (const width of WIDTHS) {
+      test(`${state} at ${width}${set === 'demo' ? '' : ' (long text)'}`, async ({ page }) => {
+        use(set);
+        guardRequests(page, server.baseUrl);
+        await page.clock.setFixedTime(new Date(MOMENT));
+        await page.setViewportSize({ width, height: 900 });
+        if (!reach[state]) throw new Error(`no setup yet for tracking state "${state}"`);
+        await resetServerClock();
+        await reach[state](page, { server, roles });
+        await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'));
+        await checkState(page, { page: 'tracking', state, width, set });
+      });
+    }
   }
 }
 
@@ -517,7 +530,8 @@ test('research R8 the steps follow the status, all done on Collected, none on Ca
       await expect(page.locator('ol.steps')).toHaveCount(0);
       continue;
     }
-    await expect(steps(page), status).toHaveText(STEPS);
+    // The word beside each icon; the screen-reader text is 005's FR-D4-03.
+    await expect(steps(page).locator('[aria-hidden="true"]'), status).toHaveText(STEPS);
     const at = STEPS.indexOf(status);
     for (const [i, name] of STEPS.entries()) {
       const want = status === 'Collected' || i < at ? 'done' : i === at ? 'current' : 'todo';
