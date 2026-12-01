@@ -8,7 +8,7 @@ import { RestaurantStore } from './data/restaurant-store.js';
 import { OrderStore } from './data/order-store.js';
 import { OrderingController } from './ordering/ordering-controller.js';
 import { StaffStore } from './data/staff-store.js';
-import { StaffController } from './staff/staff-controller.js';
+import { StaffController, STATUSES } from './staff/staff-controller.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PUBLIC = path.join(ROOT, 'public');
@@ -126,6 +126,28 @@ function getOrders({ req }) {
   return board ? { json: board } : { status: 400, json: { reason: 'bad_request' } };
 }
 
+// Order numbers are whole numbers from 1; anything else is no such order.
+const orderNumber = (s) => (/^[1-9]\d{0,15}$/.test(s) ? Number(s) : null);
+
+function getOrder({ params }) {
+  const n = orderNumber(params.number);
+  const order = n && staff.getOrder(n);
+  return order ? { json: order } : { status: 404, json: { reason: 'not_found' } };
+}
+
+// 400 unless version is a whole number and to a status; the employee comes from the session only.
+function postStatus({ params, body, session }) {
+  if (!isObject(body) || !Number.isSafeInteger(body.version) || !STATUSES.includes(body.to)) {
+    return { status: 400, json: { reason: 'bad_request' } };
+  }
+  const n = orderNumber(params.number);
+  if (!n) return { status: 404, json: { reason: 'not_found' } };
+  const { order, refusal } = staff.changeStatus(n, body.version, body.to, body.reason, session.employee.username);
+  if (order) return { json: order };
+  const status = { not_found: 404, conflict: 409 }[refusal.reason] ?? 422;
+  return { status, json: refusal };
+}
+
 // A live session, or null: the row exists, its employee is on the staff, and it hasn't ended (research R1).
 function liveSession(req) {
   const id = readCookie(req);
@@ -140,6 +162,8 @@ const routes = [
   { method: 'POST', pattern: '/api/staff/sign-in', handler: postSignIn },
   { method: 'POST', pattern: '/api/staff/sign-out', handler: postSignOut },
   { method: 'GET', pattern: '/api/staff/orders', handler: getOrders, signedIn: true },
+  { method: 'GET', pattern: '/api/staff/orders/:number', handler: getOrder, signedIn: true },
+  { method: 'POST', pattern: '/api/staff/orders/:number/status', handler: postStatus, signedIn: true },
 ];
 
 function match(pattern, urlPath) {

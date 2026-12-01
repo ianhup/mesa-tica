@@ -49,6 +49,38 @@
       <div id="orders"></div>
     </section>
   </main>
+  <dialog id="panel" class="panel" aria-labelledby="panel-heading">
+    <header>
+      <button id="panel-back" class="btn btn-secondary" type="button">Back to board</button>
+      <div class="panel-title">
+        <h2 id="panel-heading" tabindex="-1">Order</h2>
+        <span id="panel-status"></span>
+      </div>
+    </header>
+    <div id="panel-details"></div>
+    <div id="panel-message" class="msg" data-kind="warning" hidden></div>
+    <div id="panel-moves" class="moves"></div>
+    <form id="cancel-form" class="cancel-form" hidden>
+      <div class="field">
+        <label for="cancel-reason">Reason for cancelling</label>
+        <textarea id="cancel-reason" maxlength="200" aria-describedby="cancel-count"></textarea>
+        <p id="cancel-count" class="count">0 / 200</p>
+      </div>
+      <div class="moves">
+        <button id="confirm-cancel" class="btn btn-danger" type="submit"><span class="idle">Confirm cancel</span><span class="busy">Cancelling…</span></button>
+        <button id="keep-order" class="btn btn-secondary" type="button">Keep order</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="collect-confirm" class="confirm" aria-labelledby="collect-heading">
+    <form method="dialog">
+      <h2 id="collect-heading">Mark collected?</h2>
+      <div class="actions">
+        <button class="btn btn-secondary" value="safe" autofocus>Go back</button>
+        <button class="btn btn-primary" value="confirm">Confirm</button>
+      </div>
+    </form>
+  </dialog>
   <div id="announce" class="vh" aria-live="polite"></div>
   <div id="alert" class="vh" role="alert"></div>
 </body>

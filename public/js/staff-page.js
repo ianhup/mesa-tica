@@ -40,6 +40,7 @@ let known = null; // order numbers in the last answer for this filter, to announ
 function showSignIn(text, kind) {
   generation++;
   clearTimeout(timer);
+  if ($('panel').open) $('panel').close();
   $('board').hidden = true;
   $('staff-nav').hidden = true;
   $('orders').replaceChildren();
@@ -181,16 +182,21 @@ function showOrders(board) {
   lastLabel = board.updated.label;
   $('fresh').textContent = `Last update ${lastLabel}`;
   $('fresh').hidden = false;
+  // The cards are drawn again on every poll; a focused card keeps its focus.
+  const focused = document.activeElement?.closest('.open-order')?.dataset.number;
   $('orders').replaceChildren(...(board.filter === 'active' ? columns(board.orders) : list(board)));
+  if (focused) opener(focused)?.focus();
 }
 
 const statusLabel = (status) => el('span', { class: 'status', 'data-status': status }, status);
+const opener = (number) => document.querySelector(`.open-order[data-number="${number}"]`);
 
 function orderCard(o) {
   return el('li', {},
     el('article', { class: 'card order-card' },
       el('div', { class: 'order-head' },
-        el('h3', { class: 'order-number' }, `#${o.number}`),
+        el('h3', { class: 'order-number' },
+          el('button', { class: 'open-order', type: 'button', 'data-number': o.number, 'aria-haspopup': 'dialog' }, `#${o.number}`)),
         statusLabel(o.status)),
       el('p', { class: 'placed' }, 'Placed ', el('time', { datetime: o.placed.at }, o.placed.label)),
       el('ul', { class: 'lines' }, ...o.lines.map((l) => el('li', {}, `${l.quantity} × ${l.dishName}`))),
@@ -218,6 +224,205 @@ function list(board) {
       ? el('ul', { class: 'order-list order-grid' }, ...board.orders.map(orderCard))
       : el('div', { class: 'block', 'data-kind': 'empty' }, el('p', {}, board.filter === 'all' ? 'No orders today' : `No ${name} orders`)),
   ];
+}
+
+// --- The opened order (B2): a modal panel, polled every 2 s like the board ---
+
+let opened = null; // number of the open order
+let shown = null; // the order answer on screen
+let panelTimer = null;
+let panelGeneration = 0;
+
+$('orders').addEventListener('click', (event) => {
+  const button = event.target.closest('.open-order');
+  if (button) openOrder(Number(button.dataset.number));
+});
+
+function openOrder(number) {
+  opened = number;
+  shown = null;
+  $('panel-heading').textContent = `Order #${number}`;
+  $('panel-status').replaceChildren();
+  $('panel-details').replaceChildren(el('div', { class: 'block', 'data-kind': 'loading', role: 'status' }, 'Loading order…'));
+  $('panel-moves').replaceChildren();
+  $('panel').showModal();
+  pollOrder();
+}
+
+$('panel-back').addEventListener('click', () => $('panel').close());
+$('panel').addEventListener('close', () => {
+  const number = opened;
+  opened = null;
+  panelGeneration++;
+  clearTimeout(panelTimer);
+  // The typed reason is kept only while the order stays open (FR-B3-12).
+  cancelling = false;
+  $('cancel-form').hidden = true;
+  $('cancel-reason').value = '';
+  updateCount();
+  hideMessage();
+  opener(number)?.focus();
+});
+
+async function pollOrder() {
+  clearTimeout(panelTimer);
+  const mine = ++panelGeneration;
+  let order = null;
+  let signedOut = false;
+  try {
+    const res = await fetch(`/api/staff/orders/${opened}`, { signal: AbortSignal.timeout(TIMEOUT_MS) });
+    if (res.status === 401) signedOut = true;
+    else if (res.ok) order = await res.json();
+  } catch {
+    // Kept as shown; the board's own poll says when updates stopped.
+  }
+  if (mine !== panelGeneration) return; // closed, or a newer request took over
+  if (signedOut) return showSignIn(ENDED, 'info');
+  if (order && !sending) showOrder(order); // a move on its way draws its own answer
+  panelTimer = setTimeout(pollOrder, POLL_MS);
+}
+
+// Draws the order only when it changed, so a poll with nothing new leaves the panel alone.
+function showOrder(o) {
+  if (shown && JSON.stringify(shown) === JSON.stringify(o)) return;
+  if (shown?.status !== o.status) $('panel-status').replaceChildren(statusLabel(o.status));
+  shown = o;
+  const cancel = o.status === 'Cancelled' && o.history.findLast((h) => h.toStatus === 'Cancelled');
+  $('panel-details').replaceChildren(...[
+    el('ul', { class: 'panel-lines' }, ...o.lines.map((l) =>
+      el('li', {},
+        el('span', { class: 'line-name' }, `${l.quantity} × ${l.dishName}`), ' ',
+        el('span', { class: 'line-each' }, `${formatColones(l.price)} each`), ' ',
+        el('span', { class: 'line-subtotal price' }, formatColones(l.subtotal))))),
+    el('p', { class: 'panel-total' }, 'Total ', el('span', { class: 'price' }, formatColones(o.total))),
+    o.status === 'Cancelled' && el('blockquote', { class: 'reason' }, o.cancellationReason),
+    cancel && el('p', { class: 'cancelled-by' }, `Cancelled by ${cancel.employee} at ${cancel.time.label}`),
+    el('h3', { class: 'history-heading' }, 'History'),
+    el('ol', { class: 'history' },
+      el('li', {}, `Placed ${o.placed.label}`),
+      ...o.history.map((h) => el('li', {}, `${h.fromStatus} → ${h.toStatus}, ${h.employee}, ${h.time.label}`))),
+  ].filter(Boolean));
+  drawMoves();
+}
+
+// --- Moves (B3): the order's allowed moves, the collect question and the cancel form ---
+
+const MOVE_TEXT = { Preparing: 'Start preparing', Ready: 'Mark ready', Collected: 'Mark collected', Cancelled: 'Cancel' };
+let cancelling = false; // the cancel form shows in place of the moves
+let sending = false; // a move is on its way: one at a time, so a double press can't conflict with itself
+
+const moveEl = (to) => document.querySelector(`#panel-moves .move[data-to="${to}"]`);
+const updateCount = () => ($('cancel-count').textContent = `${$('cancel-reason').value.length} / 200`);
+
+function tell(text) {
+  $('panel-message').textContent = text;
+  $('panel-message').hidden = false;
+  alertText(text);
+}
+const hideMessage = () => ($('panel-message').hidden = true);
+
+function drawMoves() {
+  if (!shown.moves.includes('Cancelled')) cancelling = false;
+  $('cancel-form').hidden = !cancelling;
+  const focused = document.activeElement?.closest('#panel-moves .move')?.dataset.to;
+  $('panel-moves').replaceChildren(...(cancelling ? [] : shown.moves.map((to) =>
+    el('button', { class: `btn ${to === 'Cancelled' ? 'btn-secondary' : 'btn-primary'} move`, type: 'button', 'data-to': to },
+      el('span', { class: 'idle' }, MOVE_TEXT[to]),
+      el('span', { class: 'busy' }, 'Saving…')))));
+  if (focused) moveEl(focused)?.focus();
+}
+
+$('panel-moves').addEventListener('click', (event) => {
+  const button = event.target.closest('.move');
+  if (!button || sending) return;
+  const to = button.dataset.to;
+  hideMessage();
+  if (to === 'Cancelled') {
+    cancelling = true;
+    drawMoves();
+    updateCount();
+    $('cancel-reason').focus();
+  } else if (to === 'Collected') {
+    $('collect-heading').textContent = `Mark #${opened} collected?`;
+    $('collect-confirm').returnValue = '';
+    $('collect-confirm').showModal();
+  } else {
+    send(to, button);
+  }
+});
+
+// Escape and Go back close with no 'confirm' and send nothing (005 research R6).
+$('collect-confirm').addEventListener('close', () => {
+  if ($('collect-confirm').returnValue === 'confirm' && moveEl('Collected')) send('Collected', moveEl('Collected'));
+  else moveEl('Collected')?.focus();
+});
+
+$('cancel-reason').addEventListener('input', updateCount);
+$('cancel-form').addEventListener('submit', (event) => {
+  event.preventDefault();
+  send('Cancelled', $('confirm-cancel'));
+});
+$('keep-order').addEventListener('click', () => {
+  cancelling = false;
+  hideMessage();
+  drawMoves();
+  moveEl('Cancelled')?.focus();
+});
+
+function refusalText(r) {
+  if (r.reason === 'not_allowed') return `Move it to ${r.next} first`;
+  if (r.reason === 'reason_required') return 'Enter a reason';
+  if (r.reason === 'reason_too_long') return 'Use 200 characters or fewer';
+  if (r.reason === 'final') return `This order is ${shown.status}. It can't change.`;
+  return NOT_SAVED;
+}
+
+function conflictText(o) {
+  const last = o.history.at(-1);
+  return last ? `${last.employee} changed this order to ${last.toStatus} at ${last.time.label}` : `This order is now ${o.status}.`;
+}
+
+// Sends one move on the version on screen. Never resent on its own (FR-B3-10).
+async function send(to, button) {
+  if (sending) return;
+  sending = true;
+  const number = opened;
+  button.dataset.busy = '';
+  const controls = [...document.querySelectorAll('#panel-moves button'), $('confirm-cancel')];
+  for (const b of controls) b.disabled = true;
+  let res = null;
+  let body = null;
+  try {
+    res = await fetch(`/api/staff/orders/${number}/status`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ version: shown.version, to, ...(to === 'Cancelled' ? { reason: $('cancel-reason').value } : {}) }),
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
+    body = await res.json();
+  } catch {
+    res = null; // no answer, too late, or not JSON: nothing was saved as far as the page knows
+  }
+  sending = false;
+  delete button.dataset.busy;
+  for (const b of controls) b.disabled = false;
+  if (opened !== number) return; // the panel was closed meanwhile
+  if (res?.status === 200) {
+    cancelling = false;
+    $('cancel-reason').value = '';
+    showOrder(body);
+    announce(`Order #${number} is now ${body.status}`);
+    (document.querySelector('#panel-moves .move') ?? $('panel-heading')).focus();
+  } else if (res?.status === 409) {
+    showOrder(body.order); // the typed reason stays in its field
+    tell(conflictText(body.order));
+  } else if (res?.status === 422) {
+    tell(refusalText(body));
+  } else if (res?.status === 401) {
+    showSignIn(ENDED, 'info');
+  } else {
+    tell(NOT_SAVED); // FR-B3-14: the panel stays as it was
+  }
 }
 
 // --- Start: a live sign-in goes straight to the board ---

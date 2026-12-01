@@ -77,4 +77,43 @@ export class OrderStore {
     for (const l of lineRows) lines.get(l.orderNumber).push({ dishName: l.dishName, quantity: l.quantity });
     return rows.map((o) => ({ ...o, lines: lines.get(o.number) }));
   }
+
+  // One order with its lines and history (002 B2), or null. The history names the employee
+  // whether or not they are still on the staff.
+  getOrder(number) {
+    const order = this.db
+      .prepare('SELECT number, status, version, submittedAt, total, cancellationReason, customerConfirmedAt FROM "Order" WHERE number = ?')
+      .get(number);
+    if (!order) return null;
+    const lines = this.db
+      .prepare('SELECT dishName, price, quantity FROM OrderLine WHERE orderNumber = ? ORDER BY id')
+      .all(number);
+    const history = this.db
+      .prepare(
+        `SELECT s.fromStatus, s.toStatus, e.displayName AS employee, s.changedAt, s.reason
+         FROM StatusChange s JOIN Employee e ON e.username = s.employeeId
+         WHERE s.orderNumber = ? ORDER BY s.id`,
+      )
+      .all(number);
+    return { ...order, lines, history };
+  }
+
+  // One status change (002 research R5). Call inside transaction() after the version check;
+  // the WHERE version is a backstop. reason is saved only on a cancel. Never touches Dish.stock.
+  saveStatus(number, version, from, to, reason, employee, at) {
+    const cancel = to === 'Cancelled';
+    const { changes } = this.db
+      .prepare(
+        `UPDATE "Order" SET status = ?, version = version + 1,
+           cancellationReason = CASE WHEN ? THEN ? ELSE cancellationReason END
+         WHERE number = ? AND version = ?`,
+      )
+      .run(to, cancel ? 1 : 0, cancel ? reason : null, number, version);
+    if (changes !== 1) throw new Error(`order ${number} is not at version ${version}`);
+    this.db
+      .prepare(
+        'INSERT INTO StatusChange (orderNumber, fromStatus, toStatus, employeeId, changedAt, reason) VALUES (?, ?, ?, ?, ?, ?)',
+      )
+      .run(number, from, to, employee, at.toISOString(), cancel ? reason : null);
+  }
 }

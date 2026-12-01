@@ -87,6 +87,76 @@ main {
 }
 .order-total { font-weight: 700; }
 
+/* The card opens its order: the number is the button, and its target covers the whole card. */
+.order-card { position: relative; }
+.open-order {
+  min-height: var(--target-min);
+  min-width: var(--target-min);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.open-order::after { content: ""; position: absolute; inset: 0; border-radius: var(--radius-md); }
+
+/* The opened order: a panel on the right (full screen on a phone, parts.css). */
+dialog.panel[open] { animation: fade-in var(--motion-duration) var(--motion-ease); }
+/* The board behind the modal panel is inert, so it is not drawn (as menu.css does for the cart). */
+body:has(> dialog.panel[open]) > :not(dialog, #announce, #alert) { visibility: hidden; }
+/* Likewise the panel under the collect question, which names the order itself. */
+body:has(> dialog.confirm[open]) > dialog.panel { visibility: hidden; }
+.panel-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+.panel-title h2 { margin: 0; font-size: var(--text-2xl); }
+#panel-details { display: grid; gap: var(--space-3); }
+.panel-lines, .history {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-2);
+}
+.panel-lines li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-3);
+  font-size: var(--text-lg);
+}
+.line-name { flex: 1 1 auto; }
+.line-each { color: var(--color-muted); font-size: var(--text-sm); }
+.line-subtotal { font-weight: 700; }
+.panel-total {
+  margin: 0;
+  padding-top: var(--space-2);
+  border-top: var(--border-thin) solid var(--color-border);
+  font-size: var(--text-lg);
+  font-weight: 700;
+}
+#panel-details blockquote.reason { margin: 0; }
+.cancelled-by { margin: 0; color: var(--color-muted); }
+.history-heading { margin: var(--space-2) 0 0; font-size: var(--text-lg); }
+
+/* The moves, and the refusal or conflict message above them. */
+#panel-message { margin-top: var(--space-4); }
+.moves {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+}
+.moves:empty { display: none; }
+.cancel-form { display: grid; gap: var(--space-1); margin-top: var(--space-4); }
+.cancel-form textarea { width: 100%; }
+.cancel-form .moves { margin-top: var(--space-3); }
+
 /* Phone: the nav wraps under Mesa Tica, the filters then the freshness line, the columns stack. */
 @media (width < 60em) {
   main { padding: 0 var(--space-4) var(--space-6); }

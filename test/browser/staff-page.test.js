@@ -1,7 +1,7 @@
 // Every staff state at 1280 and 390 through checkState (005 contracts/browser-checks.md,
 // "How a page test uses them"), then the story checks. The long-text set joins with 004.
 import { test, expect } from '@playwright/test';
-import { makeDataDir, runSetup, startServer, signIn, staffFetch, placeOrder, STAFF } from '../helpers.js';
+import { makeDataDir, runSetup, startServer, signIn, staffFetch, placeOrder, openDb, STAFF } from '../helpers.js';
 import { STATES, WIDTHS, MOMENT } from './states.js';
 import { checkState, guardRequests } from './checks.js';
 import { demoSet } from './data-sets.js';
@@ -284,4 +284,457 @@ test('FR-AX-01 sign in, the filters and Sign out with the keyboard only', async 
   await page.keyboard.press('Enter');
   await expect(message(page)).toHaveText(SIGNED_OUT);
   await expect(page.getByRole('heading', { name: /sign in/i })).toBeFocused();
+});
+
+// --- Story B2 ---
+
+const panel = (page) => page.locator('#panel');
+const historyLines = (page) => panel(page).locator('.history li');
+
+// Opens an order from its card on the board and waits for the panel.
+async function openOrder(page, number) {
+  await card(page, number).getByRole('button', { name: `#${number}`, exact: true }).click();
+  await expect(panel(page)).toBeVisible();
+  await expect(panel(page).getByRole('heading', { name: `Order #${number}` })).toBeVisible();
+}
+
+// Runs sql on the demo server's DB.
+function sql(text, ...args) {
+  const db = openDb(server.dataDir);
+  try {
+    return db.prepare(text).run(...args);
+  } finally {
+    db.close();
+  }
+}
+const orderStatus = (number) => {
+  const db = openDb(server.dataDir);
+  try {
+    return db.prepare('SELECT status FROM "Order" WHERE number = ?').get(number).status;
+  } finally {
+    db.close();
+  }
+};
+const RICE = 'We ran out of rice today. Sorry!';
+
+reach['Order open'] = async (page, { roles }) => {
+  await signInPage(page);
+  await openOrder(page, roles.orders.received);
+};
+
+test('FR-B2-01 opening #1 shows its number, time placed, each line with quantity, unit price and subtotal, the total and the status', async ({ page }) => {
+  await signInPage(page);
+  const n = roles.orders.received;
+  await openOrder(page, n);
+  await expect(panel(page).locator('header .status')).toHaveText('Received');
+  await expect(historyLines(page).first()).toHaveText('Placed 11:30');
+  await expect(panel(page).locator('.panel-lines li')).toHaveText([
+    /^1 × Chicken casado\s*₡4,500 each\s*₡4,500$/,
+    /^1 × Cheese empanada\s*₡1,400 each\s*₡1,400$/,
+    /^2 × Iced tea\s*₡1,000 each\s*₡2,000$/,
+  ]);
+  await expect(panel(page).locator('.panel-total')).toHaveText(/Total\s*₡7,900/);
+});
+
+test('FR-B2-04 a cancelled order shows the reason in a quoted block with who and when', async ({ page }) => {
+  const n = roles.orders.cancelled;
+  const wrote = orderStatus(n) === 'Received'; // the demo set cancels #5 itself from T101 on
+  if (wrote) {
+    sql('UPDATE "Order" SET status = ?, version = 2, cancellationReason = ? WHERE number = ?', 'Cancelled', RICE, n);
+    sql(`INSERT INTO StatusChange (orderNumber, fromStatus, toStatus, employeeId, changedAt, reason)
+         VALUES (?, 'Received', 'Cancelled', 'luis', '2026-11-30T17:20:00.000Z', ?)`, n, RICE);
+  }
+  try {
+    const label = wrote
+      ? '11:20'
+      : (await (await staffFetch(server, `/api/staff/orders/${n}`, { cookie: apiCookie })).json()).history.at(-1).time.label;
+    await signInPage(page);
+    await filter(page, 'Cancelled').click();
+    await openOrder(page, n);
+    await expect(panel(page).locator('blockquote.reason')).toHaveText(RICE);
+    await expect(panel(page).locator('.cancelled-by')).toHaveText(`Cancelled by Luis at ${label}`);
+  } finally {
+    if (wrote) {
+      sql('DELETE FROM StatusChange WHERE orderNumber = ?', n);
+      sql('UPDATE "Order" SET status = ?, version = 1, cancellationReason = NULL WHERE number = ?', 'Received', n);
+    }
+  }
+});
+
+test('FR-B2-03 FR-B2-05 an open order shows a change saved elsewhere within 5 s, with its history', async ({ page }) => {
+  const n = roles.orders.received;
+  await signInPage(page);
+  await openOrder(page, n);
+  try {
+    sql('UPDATE "Order" SET status = ?, version = 2 WHERE number = ?', 'Preparing', n);
+    sql(`INSERT INTO StatusChange (orderNumber, fromStatus, toStatus, employeeId, changedAt)
+         VALUES (?, 'Received', 'Preparing', 'luis', '2026-11-30T17:10:00.000Z')`, n);
+    await expect(panel(page).locator('header .status')).toHaveText('Preparing', { timeout: 5000 });
+    await expect(historyLines(page)).toHaveText(['Placed 11:30', 'Received → Preparing, Luis, 11:10']);
+  } finally {
+    sql('DELETE FROM StatusChange WHERE orderNumber = ?', n);
+    sql('UPDATE "Order" SET status = ?, version = 1 WHERE number = ?', 'Received', n);
+  }
+});
+
+test('FR-AX-01 open and close an order with the keyboard; Back to board and Escape return focus to the card', async ({ page }) => {
+  await signInPage(page);
+  const n = roles.orders.received;
+  const opener = card(page, n).getByRole('button', { name: `#${n}`, exact: true });
+  await tabTo(page, opener);
+  await page.keyboard.press('Enter');
+  await expect(panel(page)).toBeVisible();
+  await tabTo(page, panel(page).getByRole('button', { name: 'Back to board' }));
+  await page.keyboard.press('Enter');
+  await expect(panel(page)).toBeHidden();
+  await expect(opener).toBeFocused();
+
+  await page.keyboard.press('Enter');
+  await expect(panel(page)).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(panel(page)).toBeHidden();
+  await expect(opener).toBeFocused();
+});
+
+// --- Story B3 ---
+
+const STATUS = '**/api/staff/orders/*/status';
+const NOT_SAVED = 'Not saved. Check the connection.';
+const moveButton = (page, name) => panel(page).locator('#panel-moves').getByRole('button', { name, exact: true });
+const moveNames = (page) => panel(page).locator('#panel-moves button').evaluateAll((bs) => bs.map((b) => b.querySelector('.idle').textContent));
+const confirmDialog = (page) => page.locator('dialog.confirm');
+const reasonField = (page) => panel(page).getByLabel('Reason for cancelling');
+const panelMessage = (page) => panel(page).locator('#panel-message');
+
+// Counts the status requests the page sends.
+function countStatusRequests(page) {
+  const sent = [];
+  page.on('request', (req) => {
+    if (req.method() === 'POST' && /\/api\/staff\/orders\/\d+\/status$/.test(req.url())) sent.push(req);
+  });
+  return sent;
+}
+
+// Opens an order that is not on the Active board.
+async function openFrom(page, filterName, number) {
+  await filter(page, filterName).click();
+  await expect(filter(page, filterName)).toHaveAttribute('aria-pressed', 'true');
+  await openOrder(page, number);
+}
+
+// A new Received order, on the board of a signed-in page.
+async function freshOrder(page) {
+  const { number } = await placeOrder(server, [{ dishCode: 'M2', quantity: 1 }]);
+  await expect(card(page, number)).toBeVisible({ timeout: 5000 });
+  return number;
+}
+
+// Puts a demo order back as Received at version 1 with no history.
+function putBack(number) {
+  sql('DELETE FROM StatusChange WHERE orderNumber = ?', number);
+  sql('UPDATE "Order" SET status = ?, version = 1, cancellationReason = NULL WHERE number = ?', 'Received', number);
+}
+
+reach.Ready = async (page, { roles }) => {
+  await signInPage(page);
+  await openOrder(page, roles.orders.ready);
+  await expect(moveButton(page, 'Mark collected')).toBeVisible();
+};
+reach.Collected = async (page, { roles }) => {
+  await signInPage(page);
+  await openFrom(page, 'Collected', roles.orders.collected);
+  await expect(panel(page).locator('header .status')).toHaveText('Collected');
+};
+reach.Cancelled = async (page, { roles }) => {
+  await signInPage(page);
+  await openFrom(page, 'Cancelled', roles.orders.cancelled);
+  await expect(panel(page).locator('blockquote.reason')).toHaveText(RICE);
+};
+reach['Collect confirm'] = async (page, { roles }) => {
+  await reach.Ready(page, { roles });
+  await moveButton(page, 'Mark collected').click();
+  await expect(confirmDialog(page)).toBeVisible();
+};
+reach['Cancel form'] = async (page, { roles }) => {
+  await signInPage(page);
+  await openOrder(page, roles.orders.received);
+  await moveButton(page, 'Cancel').click();
+  await reasonField(page).fill('Out of rice');
+  await expect(panel(page).locator('.count')).toHaveText('11 / 200');
+};
+reach['Change refused'] = async (page, { roles }) => {
+  await signInPage(page);
+  await openOrder(page, roles.orders.received);
+  await moveButton(page, 'Cancel').click();
+  await reasonField(page).fill('   ');
+  await panel(page).getByRole('button', { name: 'Confirm cancel' }).click();
+  await expect(panelMessage(page)).toHaveText('Enter a reason');
+};
+// Elena's change is played by the routes, so the demo set itself never changes.
+reach.Conflict = async (page, { roles }) => {
+  const n = roles.orders.received;
+  const real = await (await staffFetch(server, `/api/staff/orders/${n}`, { cookie: apiCookie })).json();
+  const theirs = {
+    ...real,
+    status: 'Preparing',
+    version: real.version + 1,
+    history: [...real.history, { fromStatus: 'Received', toStatus: 'Preparing', employee: 'Elena', time: { at: '2026-11-30T17:28:00.000Z', label: '11:28' }, reason: null }],
+    moves: ['Ready', 'Cancelled'],
+  };
+  let conflicted = false;
+  await page.route(`**/api/staff/orders/${n}`, (route) => (conflicted ? route.fulfill({ json: theirs }) : route.continue()));
+  await page.route(STATUS, (route) => {
+    conflicted = true;
+    route.fulfill({ status: 409, json: { reason: 'conflict', order: theirs } });
+  });
+  await signInPage(page);
+  await openOrder(page, n);
+  await moveButton(page, 'Start preparing').click();
+  await expect(panelMessage(page)).toHaveText('Elena changed this order to Preparing at 11:28');
+};
+
+test('FR-B3-03 the panel offers only the allowed moves for each status', async ({ page }) => {
+  await signInPage(page);
+  const want = [
+    ['Active', roles.orders.received, ['Start preparing', 'Cancel']],
+    ['Active', roles.orders.preparing, ['Mark ready', 'Cancel']],
+    ['Active', roles.orders.ready, ['Mark collected', 'Cancel']],
+    ['Collected', roles.orders.collected, []],
+    ['Cancelled', roles.orders.cancelled, []],
+  ];
+  for (const [filterName, n, names] of want) {
+    await openFrom(page, filterName, n);
+    await expect.poll(() => moveNames(page)).toEqual(names);
+    await panel(page).getByRole('button', { name: 'Back to board' }).click();
+  }
+});
+
+test('FR-B3-13 Mark collected asks first; Go back and Escape send nothing and return focus to Mark collected', async ({ page }) => {
+  const sent = countStatusRequests(page);
+  await signInPage(page);
+  await openOrder(page, roles.orders.ready);
+  const collect = moveButton(page, 'Mark collected');
+  for (const leave of ['Go back', 'Escape']) {
+    await collect.click();
+    await expect(confirmDialog(page)).toBeVisible();
+    await expect(confirmDialog(page).getByRole('heading')).toHaveText(`Mark #${roles.orders.ready} collected?`);
+    await expect(confirmDialog(page).getByRole('button')).toHaveText(['Go back', 'Confirm']);
+    await expect(confirmDialog(page).getByRole('button', { name: 'Go back' })).toBeFocused();
+    if (leave === 'Escape') await page.keyboard.press('Escape');
+    else await confirmDialog(page).getByRole('button', { name: 'Go back' }).click();
+    await expect(confirmDialog(page)).toBeHidden();
+    await expect(collect).toBeFocused();
+  }
+  expect(sent).toHaveLength(0);
+  await expect(panel(page).locator('header .status')).toHaveText('Ready');
+});
+
+test('FR-B3-04 the cancel form counts the reason as it is typed', async ({ page }) => {
+  await signInPage(page);
+  await openOrder(page, roles.orders.received);
+  await moveButton(page, 'Cancel').click();
+  await expect(reasonField(page)).toBeFocused();
+  await expect(reasonField(page)).toHaveAttribute('maxlength', '200');
+  const count = panel(page).locator('.count');
+  await expect(count).toHaveText('0 / 200');
+  await reasonField(page).pressSequentially('Out of rice');
+  await expect(count).toHaveText('11 / 200');
+  await panel(page).getByRole('button', { name: 'Keep order' }).click();
+  await expect.poll(() => moveNames(page)).toEqual(['Start preparing', 'Cancel']);
+  await expect(moveButton(page, 'Cancel')).toBeFocused();
+});
+
+test('FR-B3-09 FR-B3-10 FR-AX-02 a conflict shows who changed the order, the current history and moves, and sends nothing more', async ({ page }) => {
+  const n = roles.orders.received;
+  const sent = countStatusRequests(page);
+  await signInPage(page);
+  await openOrder(page, n);
+  await page.route(`**/api/staff/orders/${n}`, (route) => route.abort()); // the panel keeps what it shows
+  try {
+    const elena = await signIn(server, 'elena');
+    const res = await staffFetch(server, `/api/staff/orders/${n}/status`, { method: 'POST', cookie: elena, body: { version: 1, to: 'Preparing' } });
+    expect(res.status).toBe(200);
+    const label = (await res.json()).history.at(-1).time.label;
+    await moveButton(page, 'Start preparing').click();
+    const text = `Elena changed this order to Preparing at ${label}`;
+    await expect(panelMessage(page)).toHaveText(text);
+    await expect(page.locator('#alert')).toHaveText(text);
+    await expect(panel(page).locator('header .status')).toHaveText('Preparing');
+    await expect(historyLines(page)).toHaveText(['Placed 11:30', `Received → Preparing, Elena, ${label}`]);
+    await expect.poll(() => moveNames(page)).toEqual(['Mark ready', 'Cancel']);
+    await page.waitForTimeout(2500); // FR-B3-10: nothing is resent on its own
+    expect(sent).toHaveLength(1);
+  } finally {
+    putBack(n);
+  }
+});
+
+test('FR-B3-12 a typed reason stays in the field after a conflict until the panel closes', async ({ page }) => {
+  const n = roles.orders.received;
+  await signInPage(page);
+  await openOrder(page, n);
+  await page.route(`**/api/staff/orders/${n}`, (route) => route.abort());
+  try {
+    await moveButton(page, 'Cancel').click();
+    await reasonField(page).fill('Out of rice');
+    const elena = await signIn(server, 'elena');
+    expect((await staffFetch(server, `/api/staff/orders/${n}/status`, { method: 'POST', cookie: elena, body: { version: 1, to: 'Preparing' } })).status).toBe(200);
+    await panel(page).getByRole('button', { name: 'Confirm cancel' }).click();
+    await expect(panelMessage(page)).toContainText('Elena changed this order to Preparing');
+    await expect(reasonField(page)).toHaveValue('Out of rice');
+    await page.unroute(`**/api/staff/orders/${n}`);
+    await page.waitForTimeout(2500); // a poll does not clear it either
+    await expect(reasonField(page)).toHaveValue('Out of rice');
+    await panel(page).getByRole('button', { name: 'Back to board' }).click();
+    await openOrder(page, n);
+    await moveButton(page, 'Cancel').click();
+    await expect(reasonField(page)).toHaveValue('');
+  } finally {
+    putBack(n);
+  }
+});
+
+test('FR-B3-08 FR-AX-02 a double press sends one request, shows the busy button with every move off, and no conflict with yourself', async ({ page }) => {
+  const sent = countStatusRequests(page);
+  await signInPage(page);
+  const n = await freshOrder(page);
+  await openOrder(page, n);
+  let release;
+  const held = new Promise((resolve) => (release = resolve));
+  await page.route(STATUS, async (route) => {
+    await held;
+    await route.continue();
+  });
+  // Found by its move, since a busy button's name is its busy text.
+  const start = panel(page).locator('#panel-moves .move[data-to="Preparing"]');
+  await expect(start).toHaveAccessibleName('Start preparing');
+  // Both forced: a plain click() would wait for the disabled button and press it later.
+  await Promise.all([start.click({ force: true }), start.click({ force: true })]);
+  await expect(start).toHaveAttribute('data-busy', '');
+  await expect(start.locator('.busy')).toBeVisible();
+  await expect(start).toHaveAccessibleName('Saving…');
+  for (const b of await panel(page).locator('#panel-moves button').all()) await expect(b).toBeDisabled();
+  await page.waitForTimeout(300);
+  expect(sent).toHaveLength(1);
+  release();
+  await expect(panel(page).locator('header .status')).toHaveText('Preparing');
+  await expect(page.locator('#announce')).toHaveText(`Order #${n} is now Preparing`);
+  await expect(panelMessage(page)).toBeHidden();
+  await expect(moveButton(page, 'Mark ready')).toBeEnabled();
+  expect(sent).toHaveLength(1);
+});
+
+test('FR-AX-02 a refused change is announced in the alert region', async ({ page }) => {
+  await signInPage(page);
+  await openOrder(page, roles.orders.received);
+  await moveButton(page, 'Cancel').click();
+  await reasonField(page).fill('   ');
+  await panel(page).getByRole('button', { name: 'Confirm cancel' }).click();
+  await expect(panelMessage(page)).toHaveText('Enter a reason');
+  await expect(page.locator('#alert')).toHaveText('Enter a reason');
+  await expect(reasonField(page)).toHaveValue('   ');
+  await expect(panel(page).locator('header .status')).toHaveText('Received');
+});
+
+// FR-B3-14: no answer, a late answer and a server error, one case at a time.
+const FAILURES = {
+  abort: (route) => route.abort(),
+  late: () => {}, // never answered: the page gives up after 5 s
+  500: (route) => route.fulfill({ status: 500, json: { reason: 'server_error' } }),
+};
+const clearAlert = (page) => page.evaluate(() => (document.getElementById('alert').textContent = ''));
+
+test('FR-B3-14 a move that fails to save leaves the panel as it was and says "Not saved"', async ({ page }) => {
+  test.setTimeout(60000);
+  await signInPage(page);
+  await openOrder(page, roles.orders.received);
+  for (const [name, fail] of Object.entries(FAILURES)) {
+    await clearAlert(page);
+    await page.route(STATUS, fail);
+    await moveButton(page, 'Start preparing').click();
+    await expect(page.locator('#alert'), name).toHaveText(NOT_SAVED, { timeout: 8000 });
+    await expect(panel(page).locator('header .status'), name).toHaveText('Received');
+    await expect.poll(() => moveNames(page)).toEqual(['Start preparing', 'Cancel']);
+    await expect(moveButton(page, 'Start preparing'), name).toBeEnabled();
+    await page.unroute(STATUS);
+  }
+});
+
+test('FR-B3-14 a cancel that fails to save leaves the order Ready with the reason in the field', async ({ page }) => {
+  test.setTimeout(60000);
+  await signInPage(page);
+  await openOrder(page, roles.orders.ready);
+  await moveButton(page, 'Cancel').click();
+  await reasonField(page).fill('Out of rice');
+  for (const [name, fail] of Object.entries(FAILURES)) {
+    await clearAlert(page);
+    await page.route(STATUS, fail);
+    await panel(page).getByRole('button', { name: 'Confirm cancel' }).click();
+    await expect(page.locator('#alert'), name).toHaveText(NOT_SAVED, { timeout: 8000 });
+    await expect(panel(page).locator('header .status'), name).toHaveText('Ready');
+    await expect(reasonField(page), name).toHaveValue('Out of rice');
+    await expect(panel(page).getByRole('button', { name: 'Confirm cancel' }), name).toBeEnabled();
+    await page.unroute(STATUS);
+  }
+});
+
+test('FR-B3-14 a sign-in that fails to save keeps the username and the password', async ({ page }) => {
+  test.setTimeout(60000);
+  await gotoStaff(page);
+  for (const [name, fail] of Object.entries(FAILURES)) {
+    await clearAlert(page);
+    await page.route('**/api/staff/sign-in', fail);
+    await fillSignIn(page);
+    await expect(page.locator('#alert'), name).toHaveText(NOT_SAVED, { timeout: 8000 });
+    await expect(page.getByLabel('Username'), name).toHaveValue('luis');
+    await expect(page.getByLabel('Password'), name).toHaveValue(STAFF.luis.password);
+    await page.unroute('**/api/staff/sign-in');
+  }
+});
+
+test('FR-AX-01 every move, the confirm dialog and the cancel form with the keyboard only', async ({ page }) => {
+  await signInPage(page);
+  const status = panel(page).locator('header .status');
+  const open = async (n) => {
+    await tabTo(page, card(page, n).getByRole('button', { name: `#${n}`, exact: true }));
+    await page.keyboard.press('Enter');
+    await expect(panel(page)).toBeVisible();
+  };
+
+  const a = await freshOrder(page);
+  await open(a);
+  await tabTo(page, moveButton(page, 'Start preparing'));
+  await page.keyboard.press('Enter');
+  await expect(status).toHaveText('Preparing');
+  await tabTo(page, moveButton(page, 'Mark ready'));
+  await page.keyboard.press('Enter');
+  await expect(status).toHaveText('Ready');
+  await tabTo(page, moveButton(page, 'Mark collected'));
+  await page.keyboard.press('Enter');
+  await expect(confirmDialog(page).getByRole('button', { name: 'Go back' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(moveButton(page, 'Mark collected')).toBeFocused();
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Tab');
+  await expect(confirmDialog(page).getByRole('button', { name: 'Confirm' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(status).toHaveText('Collected');
+  await expect.poll(() => moveNames(page)).toEqual([]);
+  await page.keyboard.press('Escape');
+  await expect(panel(page)).toBeHidden();
+
+  const b = await freshOrder(page);
+  await open(b);
+  await tabTo(page, moveButton(page, 'Cancel'));
+  await page.keyboard.press('Enter');
+  await expect(reasonField(page)).toBeFocused();
+  await page.keyboard.type('Out of rice');
+  await tabTo(page, panel(page).getByRole('button', { name: 'Keep order' }));
+  await page.keyboard.press('Enter');
+  await expect(moveButton(page, 'Cancel')).toBeFocused();
+  await page.keyboard.press('Enter');
+  await tabTo(page, panel(page).getByRole('button', { name: 'Confirm cancel' }));
+  await page.keyboard.press('Enter');
+  await expect(status).toHaveText('Cancelled');
+  await expect(panel(page).locator('blockquote.reason')).toHaveText('Out of rice');
 });
