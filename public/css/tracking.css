@@ -1,0 +1,54 @@
+/* Tracking page /track/{token} (005 contracts/layouts.md "Tracking page"). Only var(--…) values.
+   One column at every width, 1280 first. */
+
+/* A display rule below must never show an element the page has hidden. */
+[hidden] { display: none !important; }
+
+main.track {
+  max-width: var(--read-max);
+  margin: 0 auto;
+  padding: 0 var(--space-5) var(--space-7);
+}
+
+/* From the top: the stale warning when it shows, the status area and the order, then the
+   freshness line. */
+main.track,
+#view {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+}
+#stale { margin: 0; }
+
+/* The status area: the status label in the largest text, at the top. At 200% text on a phone
+   the word may wrap inside the label rather than push the page sideways. */
+.status-area h2 { margin: 0; }
+.status-area .status-lg { max-width: 100%; overflow-wrap: anywhere; }
+.status-area > :last-child { margin-bottom: 0; }
+/* Stale: the last status kept, marked as possibly out of date under the label. */
+.status-area .out-of-date { margin: var(--space-2) 0 0; color: var(--color-muted); }
+
+/* Link not valid, Can't load: the first line is what happened. */
+.block > p:first-child { font-size: var(--text-lg); font-weight: 700; }
+
+/* The order details card. */
+.order .lines {
+  margin: 0 0 var(--space-3);
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-lg);
+}
+.order .placed { color: var(--color-muted); }
+.order-total {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-2);
+  margin: 0;
+  font-weight: 700;
+}
+
+@media (width < 60em) {
+  main.track { padding-left: var(--space-4); padding-right: var(--space-4); }
+}

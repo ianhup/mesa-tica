@@ -1,6 +1,7 @@
 // The States registry (005 data-model.md, contracts/browser-checks.md). Imported by both
 // node --test and playwright test. 002 to 004 add their pages' rows.
 const menu = (state, key = false) => ({ page: 'menu', state, key });
+const tracking = (state, key = false) => ({ page: 'tracking', state, key });
 const staff = (state, key = false) => ({ page: 'staff', state, key });
 
 // In the order of the 001 spec's Screen States table.
@@ -23,6 +24,23 @@ export const STATES = [
   menu('Confirmed'),
   menu('Last order kept'),
   menu('Copy failed'),
+  // In the order of the 003 spec's Screen States table.
+  tracking('Loading'),
+  tracking("Can't load"),
+  tracking('Link not valid'),
+  tracking('Received', true),
+  tracking('Preparing'),
+  tracking('Ready', true),
+  tracking('Ready, tapped'),
+  tracking('Collected'),
+  tracking('Cancelled', true),
+  tracking('Stale'),
+  tracking('Note form'),
+  tracking('Note refused'),
+  tracking('Not sent'),
+  tracking('Note sent'),
+  tracking('Note seen'),
+  tracking('Note window closed'),
   // In the order of the 002 spec's Screen States table.
   staff('Sign in'),
   staff('Sign-in refused'),

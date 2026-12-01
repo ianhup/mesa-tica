@@ -17,7 +17,12 @@ export const NOTE = { text: 'My horchata was missing from the bag.', sentAt: '20
 // server is what test/helpers.js startServer returns, on an open moment.
 export async function demoSet(server) {
   const orders = {};
-  for (const [role, items] of ORDERS) orders[role] = (await placeOrder(server, items)).number;
+  const tracking = {}; // role → tracking token, cut from the trackingLink
+  for (const [role, items] of ORDERS) {
+    const { number, trackingLink } = await placeOrder(server, items);
+    orders[role] = number;
+    tracking[role] = trackingLink.slice('/track/'.length);
+  }
   const cookie = await signIn(server, 'luis');
   for (const [role, , path] of ORDERS) {
     for (const [i, to] of path.entries()) {
@@ -47,5 +52,6 @@ export async function demoSet(server) {
     ],
     staff: { user: 'luis', password: STAFF.luis.password },
     orders, // role → order number
+    tracking, // role → tracking token
   };
 }
