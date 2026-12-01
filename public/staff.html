@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mesa Tica staff</title>
+  <link rel="stylesheet" href="/css/tokens.css">
+  <link rel="stylesheet" href="/css/parts.css">
+  <link rel="stylesheet" href="/css/staff.css">
+  <script type="module" src="/js/staff-page.js"></script>
+</head>
+<body>
+  <header class="site-header">
+    <a class="brand" href="/">Mesa Tica</a>
+    <nav id="staff-nav" class="staff-nav" aria-label="Staff" hidden>
+      <a href="/staff" aria-current="page">Board</a>
+      <button id="sign-out" class="btn btn-secondary" type="button">Sign out</button>
+    </nav>
+  </header>
+  <main>
+    <section id="sign-in" class="card sign-in" aria-labelledby="sign-in-heading">
+      <h1 id="sign-in-heading" tabindex="-1">Sign in</h1>
+      <div id="sign-in-message" class="msg" hidden></div>
+      <form id="sign-in-form" class="sign-in-form">
+        <div class="field">
+          <label for="username">Username</label>
+          <input id="username" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="200" required>
+        </div>
+        <div class="field">
+          <label for="password">Password</label>
+          <input id="password" name="password" type="password" autocomplete="current-password" maxlength="200" required>
+        </div>
+        <button id="sign-in-button" class="btn btn-primary" type="submit"><span class="idle">Sign in</span><span class="busy">Signing in…</span></button>
+      </form>
+    </section>
+
+    <section id="board" class="board" aria-labelledby="board-heading" hidden>
+      <h1 id="board-heading" class="vh" tabindex="-1">Order board</h1>
+      <div class="board-tools">
+        <div class="filter-list" role="group" aria-label="Show orders">
+          <button class="filter" type="button" data-filter="active" aria-pressed="true">Active</button>
+          <button class="filter" type="button" data-filter="collected" aria-pressed="false">Collected</button>
+          <button class="filter" type="button" data-filter="cancelled" aria-pressed="false">Cancelled</button>
+          <button class="filter" type="button" data-filter="all" aria-pressed="false">All</button>
+        </div>
+        <p id="fresh" class="fresh" hidden></p>
+      </div>
+      <div id="stale" class="msg" data-kind="warning" hidden></div>
+      <div id="orders"></div>
+    </section>
+  </main>
+  <div id="announce" class="vh" aria-live="polite"></div>
+  <div id="alert" class="vh" role="alert"></div>
+</body>
+</html>

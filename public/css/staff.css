@@ -1,0 +1,97 @@
+/* Staff board /staff (005 contracts/layouts.md "Staff board /staff"). Only var(--…) values. 1280 first. */
+
+/* A display rule below must never show an element the page has hidden. */
+[hidden] { display: none !important; }
+
+main {
+  max-width: var(--page-max);
+  margin: 0 auto;
+  padding: 0 var(--space-5) var(--space-6);
+}
+
+/* Sign-in: a centred card, its message at the top. */
+.sign-in {
+  max-width: var(--signin-width);
+  margin: var(--space-6) auto 0;
+  display: grid;
+  gap: var(--space-4);
+}
+.sign-in h1 { margin: 0; font-size: var(--text-2xl); }
+.sign-in-form { display: grid; gap: var(--space-4); }
+.sign-in-form input { width: 100%; }
+
+/* One row: the filters on the left, the freshness line on the right. */
+.board-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+}
+.filter-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+#stale { margin-bottom: var(--space-4); }
+
+/* Three equal columns: Received, Preparing, Ready. */
+.columns {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-5);
+  align-items: start;
+}
+.column h2 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+  margin: 0 0 var(--space-3);
+  font-size: var(--text-xl);
+}
+.column-count { font-weight: 700; }
+
+.order-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-3);
+}
+/* The other filters: one list in the same card style. min() keeps a card inside a narrow window. */
+.order-grid { grid-template-columns: repeat(auto-fill, minmax(min(var(--card-min), 100%), 1fr)); }
+.order-list > li { display: grid; }
+
+.order-card {
+  display: grid;
+  gap: var(--space-2);
+  align-content: start;
+}
+.order-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.order-number { margin: 0; font-size: var(--text-xl); }
+.placed, .order-total { margin: 0; }
+.placed { color: var(--color-muted); }
+.lines {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-size: var(--text-lg);
+}
+.order-total { font-weight: 700; }
+
+/* Phone: the nav wraps under Mesa Tica, the filters then the freshness line, the columns stack. */
+@media (width < 60em) {
+  main { padding: 0 var(--space-4) var(--space-6); }
+  .staff-nav { width: 100%; }
+  .sign-in { margin-top: var(--space-4); }
+  .board-tools { flex-direction: column; align-items: flex-start; }
+  .columns { grid-template-columns: minmax(0, 1fr); }
+}

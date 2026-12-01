@@ -5,6 +5,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 // node:sqlite prints an ExperimentalWarning on Node 24; it is ignored (research R5).
@@ -14,21 +16,41 @@ export function makeDataDir() {
   return fs.mkdtempSync(path.join(os.tmpdir(), 'mesa-tica-'));
 }
 
-export function runSetup(dataDir) {
+// The two staff accounts setup makes in every test DB (research R14).
+export const STAFF = {
+  luis: { user: 'luis', password: 'luis-test-pass', displayName: 'Luis' },
+  elena: { user: 'elena', password: 'elena-test-pass', displayName: 'Elena' },
+};
+
+// env overrides the staff passwords; an empty string tests the missing case.
+export function runSetup(dataDir, env = {}) {
   const r = spawnSync(process.execPath, [...NODE_FLAGS, 'scripts/setup.js'], {
     cwd: ROOT,
-    env: { ...process.env, DATA_DIR: dataDir },
+    env: {
+      ...process.env,
+      LUIS_PASSWORD: STAFF.luis.password,
+      ELENA_PASSWORD: STAFF.elena.password,
+      ...env,
+      DATA_DIR: dataDir,
+    },
     encoding: 'utf8',
   });
-  if (r.status !== 0) throw new Error(`setup failed (${r.status}): ${r.stderr}${r.stdout}`);
-  return r.stdout;
+  return { code: r.status, output: `${r.stdout}${r.stderr}` };
 }
 
+// env adds variables (RAILWAY_ENVIRONMENT_NAME, TZ). clock.advance(ms) moves the server's
+// TEST_NOW clock forward over the IPC channel.
 export function startServer({ dataDir, now, env: extra = {} } = {}) {
-  const env = { ...process.env, ...extra, DATA_DIR: dataDir, PORT: '0' };
+  const env = { ...process.env, DATA_DIR: dataDir, PORT: '0' };
+  delete env.RAILWAY_ENVIRONMENT_NAME;
+  Object.assign(env, extra);
   if (now) env.TEST_NOW = now;
   else delete env.TEST_NOW;
-  const child = spawn(process.execPath, [...NODE_FLAGS, 'src/server.js'], { cwd: ROOT, env });
+  const child = spawn(process.execPath, [...NODE_FLAGS, 'src/server.js'], {
+    cwd: ROOT,
+    env,
+    stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
+  });
   let out = '';
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => {
@@ -44,6 +66,18 @@ export function startServer({ dataDir, now, env: extra = {} } = {}) {
           baseUrl: `http://127.0.0.1:${m[1]}`,
           dataDir,
           output: () => out,
+          clock: {
+            advance: (ms) =>
+              new Promise((done, fail) => {
+                const t = setTimeout(() => fail(new Error('the server did not answer clock.advance')), 5000);
+                child.once('message', (m) => {
+                  clearTimeout(t);
+                  if (m?.ok) done();
+                  else fail(new Error(`clock.advance got ${JSON.stringify(m)}`));
+                });
+                child.send({ advance: ms });
+              }),
+          },
           close: () =>
             new Promise((done) => {
               if (child.exitCode !== null) return done();
@@ -66,5 +100,99 @@ export function startServer({ dataDir, now, env: extra = {} } = {}) {
 // browser test workers, which never call it, don't print node:sqlite's ExperimentalWarning.
 export function openDb(dataDir) {
   const { DatabaseSync } = process.getBuiltinModule('node:sqlite');
-  return new DatabaseSync(path.join(dataDir, 'mesa.sqlite'));
+  const db = new DatabaseSync(path.join(dataDir, 'mesa.sqlite'));
+  db.exec('PRAGMA busy_timeout = 5000');
+  return db;
+}
+
+// Places an order through POST /api/orders as the menu page would, with the seen fields from
+// GET /api/menu. lines is [{ dishCode, quantity }]. Returns the confirmation; throws unless 200.
+export async function placeOrder(server, lines) {
+  const { dishes } = await (await fetch(`${server.baseUrl}/api/menu`)).json();
+  const items = lines.map(({ dishCode, quantity }) => {
+    const d = dishes.find((x) => x.code === dishCode);
+    return { dishCode, quantity, price: d.price, name: d.name, containsNuts: d.containsNuts, tags: d.tags };
+  });
+  const res = await fetch(`${server.baseUrl}/api/orders`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ submissionId: randomUUID(), items }),
+  });
+  if (res.status !== 200) throw new Error(`order got ${res.status}: ${await res.text()}`);
+  return res.json();
+}
+
+// Signs in through the API and returns the "mesa_staff=…" cookie. user is a STAFF key.
+export async function signIn(server, user, { address } = {}) {
+  const { password } = STAFF[user];
+  const headers = { 'Content-Type': 'application/json', Origin: server.baseUrl };
+  if (address) headers['X-Forwarded-For'] = address;
+  const res = await fetch(`${server.baseUrl}/api/staff/sign-in`, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({ username: user, password }),
+  });
+  if (res.status !== 200) throw new Error(`sign-in as ${user} got ${res.status}: ${await res.text()}`);
+  return res.headers.get('set-cookie').split(';')[0];
+}
+
+// JSON to a staff route. Origin is the server's own unless origin says otherwise (null: none).
+export function staffFetch(server, urlPath, { cookie, method = 'GET', body, origin = server.baseUrl, headers = {} } = {}) {
+  const h = { ...headers };
+  if (origin !== null) h.Origin = origin;
+  if (cookie) h.Cookie = cookie;
+  if (body !== undefined) h['Content-Type'] = 'application/json';
+  return fetch(server.baseUrl + urlPath, {
+    method,
+    headers: h,
+    body: body === undefined ? undefined : typeof body === 'string' ? body : JSON.stringify(body),
+  });
+}
+
+function savedState(dataDir) {
+  const db = openDb(dataDir);
+  try {
+    const n = (sql) => db.prepare(sql).get().n;
+    return {
+      orders: n('SELECT count(*) AS n FROM "Order"'),
+      changes: n('SELECT count(*) AS n FROM StatusChange'),
+      handledNotes: n('SELECT count(*) AS n FROM ProblemNote WHERE handled = 1'),
+      versions: db.prepare('SELECT number, version FROM "Order" ORDER BY number').all().map((r) => ({ ...r })),
+    };
+  } finally {
+    db.close();
+  }
+}
+
+// FR-B1-07, -21, SC-003: the request gets nothing without a live session, nothing from another
+// site, and saves nothing either way.
+export async function assertStaffOnly(server, { method = 'GET', path: urlPath, body }) {
+  const before = savedState(server.dataDir);
+  const signedOut = async (cookie, why) => {
+    const res = await staffFetch(server, urlPath, { method, body, cookie });
+    assert.equal(res.status, 401, `${method} ${urlPath} ${why}`);
+    assert.equal(await res.text(), '{"reason":"signed_out"}', `${method} ${urlPath} ${why}`);
+  };
+  await signedOut(undefined, 'with no cookie');
+
+  const ended = await signIn(server, 'luis');
+  const db = openDb(server.dataDir);
+  db.prepare('UPDATE Session SET endsAt = ? WHERE id = ?').run('2000-01-01T00:00:00.000Z', ended.split('=')[1]);
+  db.close();
+  await signedOut(ended, 'with an ended session');
+
+  const out = await signIn(server, 'luis');
+  const res = await staffFetch(server, '/api/staff/sign-out', { method: 'POST', cookie: out });
+  assert.equal(res.status, 204);
+  await signedOut(out, 'after sign-out');
+
+  if (method !== 'GET') {
+    const live = await signIn(server, 'luis');
+    for (const origin of [null, 'https://evil.example']) {
+      const r = await staffFetch(server, urlPath, { method, body, cookie: live, origin });
+      assert.equal(r.status, 403, `${method} ${urlPath} with Origin ${origin}`);
+      assert.equal(await r.text(), '{"reason":"cross_site"}');
+    }
+  }
+  assert.deepStrictEqual(savedState(server.dataDir), before, `${method} ${urlPath} changed saved data`);
 }

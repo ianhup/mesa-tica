@@ -59,6 +59,53 @@ const MIGRATIONS = [
     quantity INTEGER NOT NULL CHECK (quantity BETWEEN 1 AND 99)
   ) STRICT;
   `,
+  // 002 step 2: staff accounts, sessions, refused sign-ins, status history, problem notes.
+  `
+  CREATE TABLE Employee (
+    username TEXT PRIMARY KEY CHECK (username <> '' AND username NOT GLOB '*[^a-z]*'),
+    displayName TEXT NOT NULL,
+    passwordHash TEXT NOT NULL,
+    onStaff INTEGER NOT NULL DEFAULT 1 CHECK (onStaff IN (0, 1))
+  ) STRICT;
+
+  CREATE TABLE Session (
+    id TEXT PRIMARY KEY,
+    employeeId TEXT NOT NULL REFERENCES Employee(username),
+    startedAt TEXT NOT NULL,
+    endsAt TEXT NOT NULL
+  ) STRICT;
+
+  CREATE TABLE RefusedSignIn (
+    address TEXT NOT NULL,
+    at TEXT NOT NULL
+  ) STRICT;
+  CREATE INDEX RefusedSignInByAddress ON RefusedSignIn (address, at);
+
+  CREATE TABLE StatusChange (
+    id INTEGER PRIMARY KEY,
+    orderNumber INTEGER NOT NULL REFERENCES "Order"(number),
+    fromStatus TEXT NOT NULL
+      CHECK (fromStatus IN ('Received', 'Preparing', 'Ready', 'Collected', 'Cancelled')),
+    toStatus TEXT NOT NULL
+      CHECK (toStatus IN ('Received', 'Preparing', 'Ready', 'Collected', 'Cancelled')),
+    employeeId TEXT NOT NULL REFERENCES Employee(username),
+    changedAt TEXT NOT NULL,
+    reason TEXT,
+    CHECK ((toStatus = 'Cancelled') = (reason IS NOT NULL))
+  ) STRICT;
+
+  CREATE TABLE ProblemNote (
+    id INTEGER PRIMARY KEY,
+    orderNumber INTEGER NOT NULL UNIQUE REFERENCES "Order"(number),
+    text TEXT NOT NULL CHECK (length(trim(text)) BETWEEN 1 AND 200),
+    sentAt TEXT NOT NULL,
+    handled INTEGER NOT NULL DEFAULT 0 CHECK (handled IN (0, 1)),
+    handledBy TEXT REFERENCES Employee(username),
+    handledAt TEXT,
+    CHECK ((handled = 0 AND handledBy IS NULL AND handledAt IS NULL)
+        OR (handled = 1 AND handledBy IS NOT NULL AND handledAt IS NOT NULL))
+  ) STRICT;
+  `,
 ];
 
 export function migrate(db) {

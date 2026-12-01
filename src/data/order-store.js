@@ -56,4 +56,25 @@ export class OrderStore {
     }
     return confirmation(order);
   }
+
+  // The board (002 research R7). statusFilter is { statuses, placedSince, newestFirst, orActive }:
+  // (status in statuses AND placed since placedSince) OR (orActive AND still active).
+  // Lines come from a second query, grouped here.
+  listOrders({ statuses, placedSince = null, newestFirst = false, orActive = false }) {
+    const order = newestFirst ? 'submittedAt DESC, number DESC' : 'submittedAt, number';
+    const rows = this.db
+      .prepare(
+        `SELECT number, status, version, submittedAt, total, customerConfirmedAt FROM "Order"
+         WHERE (status IN (SELECT value FROM json_each(?)) AND submittedAt >= ?)
+            OR (? AND status IN ('Received', 'Preparing', 'Ready'))
+         ORDER BY ${order}`,
+      )
+      .all(JSON.stringify(statuses), placedSince?.toISOString() ?? '', orActive ? 1 : 0);
+    const lines = new Map(rows.map((o) => [o.number, []]));
+    const lineRows = this.db
+      .prepare('SELECT orderNumber, dishName, quantity FROM OrderLine WHERE orderNumber IN (SELECT value FROM json_each(?)) ORDER BY id')
+      .all(JSON.stringify([...lines.keys()]));
+    for (const l of lineRows) lines.get(l.orderNumber).push({ dishName: l.dishName, quantity: l.quantity });
+    return rows.map((o) => ({ ...o, lines: lines.get(o.number) }));
+  }
 }
