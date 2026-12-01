@@ -40,6 +40,14 @@ export class StaffStore {
     this.db.prepare('DELETE FROM Session WHERE id = ?').run(sessionId);
   }
 
+  // Takes an employee off the staff (research R12, FR-B5-01): 'removed', 'already_removed' or 'unknown'.
+  // The row is kept, so the history still names them (FR-B5-04).
+  removeEmployee(username) {
+    const { changes } = this.db.prepare('UPDATE Employee SET onStaff = 0 WHERE username = ? AND onStaff = 1').run(username);
+    if (changes === 1) return 'removed';
+    return this.db.prepare('SELECT 1 FROM Employee WHERE username = ?').get(username) ? 'already_removed' : 'unknown';
+  }
+
   // The 10 newest refusal times for address, newest first.
   recentRefusals(address) {
     return this.db

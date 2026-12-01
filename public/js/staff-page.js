@@ -41,6 +41,7 @@ function showSignIn(text, kind) {
   generation++;
   clearTimeout(timer);
   if ($('panel').open) $('panel').close();
+  if ($('problems-panel').open) $('problems-panel').close();
   $('board').hidden = true;
   $('staff-nav').hidden = true;
   $('orders').replaceChildren();
@@ -61,6 +62,7 @@ function showBoard() {
   stale = false;
   lastLabel = null;
   known = null;
+  openProblems = null;
   setFilter('active');
   $('orders').replaceChildren(el('div', { class: 'block', 'data-kind': 'loading', role: 'status' }, 'Loading orders…'));
   poll();
@@ -177,6 +179,8 @@ function showOrders(board) {
   known = new Set(numbers);
   if (added.length === 1) said.push(`New order #${added[0]}`);
   else if (added.length > 1) said.push(`New orders ${added.map((n) => `#${n}`).join(', ')}`);
+  const badgeChange = showBadge(board.openProblems);
+  if (badgeChange) said.push(badgeChange);
   if (said.length) announce(said.join(' '));
 
   lastLabel = board.updated.label;
@@ -200,8 +204,14 @@ function orderCard(o) {
         statusLabel(o.status)),
       el('p', { class: 'placed' }, 'Placed ', el('time', { datetime: o.placed.at }, o.placed.label)),
       el('ul', { class: 'lines' }, ...o.lines.map((l) => el('li', {}, `${l.quantity} × ${l.dishName}`))),
-      el('p', { class: 'order-total' }, 'Total ', el('span', { class: 'price' }, formatColones(o.total)))));
+      el('p', { class: 'order-total' }, 'Total ', el('span', { class: 'price' }, formatColones(o.total))),
+      pickedUp(o)));
 }
+
+// The customer's "I got it" tap (FR-B4-01); the status stays as staff set it.
+const pickedUp = (o) =>
+  o.customerConfirmed &&
+  el('p', { class: 'picked-up' }, 'Customer says picked up, ', el('time', { datetime: o.customerConfirmed.at }, o.customerConfirmed.label));
 
 function columns(orders) {
   return [el('div', { class: 'columns' }, ...COLUMNS.map((status) => {
@@ -238,6 +248,9 @@ $('orders').addEventListener('click', (event) => {
   if (button) openOrder(Number(button.dataset.number));
 });
 
+// Opened from the problems list, the order goes back to that list's Open order; else to its card.
+const problemOpener = (number) => document.querySelector(`#problems-list [data-action="open"][data-number="${number}"]`);
+
 function openOrder(number) {
   opened = number;
   shown = null;
@@ -261,7 +274,8 @@ $('panel').addEventListener('close', () => {
   $('cancel-reason').value = '';
   updateCount();
   hideMessage();
-  opener(number)?.focus();
+  if ($('problems-panel').open) (problemOpener(number) ?? $('problems-heading')).focus();
+  else opener(number)?.focus();
 });
 
 async function pollOrder() {
@@ -295,12 +309,19 @@ function showOrder(o) {
         el('span', { class: 'line-each' }, `${formatColones(l.price)} each`), ' ',
         el('span', { class: 'line-subtotal price' }, formatColones(l.subtotal))))),
     el('p', { class: 'panel-total' }, 'Total ', el('span', { class: 'price' }, formatColones(o.total))),
+    pickedUp(o),
     o.status === 'Cancelled' && el('blockquote', { class: 'reason' }, o.cancellationReason),
     cancel && el('p', { class: 'cancelled-by' }, `Cancelled by ${cancel.employee} at ${cancel.time.label}`),
     el('h3', { class: 'history-heading' }, 'History'),
     el('ol', { class: 'history' },
       el('li', {}, `Placed ${o.placed.label}`),
       ...o.history.map((h) => el('li', {}, `${h.fromStatus} → ${h.toStatus}, ${h.employee}, ${h.time.label}`))),
+    o.notes.length > 0 && el('h3', { class: 'history-heading' }, 'Problem note'),
+    o.notes.length > 0 && el('ul', { class: 'notes' }, ...o.notes.map((n) =>
+      el('li', {},
+        el('p', { class: 'note-text' }, n.text), ' ',
+        el('p', { class: 'note-meta' }, `Sent ${n.sent.label}. `,
+          n.handled ? `Handled by ${n.handledBy} at ${n.handledTime.label}.` : 'Not handled yet.')))),
   ].filter(Boolean));
   drawMoves();
 }
@@ -422,6 +443,140 @@ async function send(to, button) {
     showSignIn(ENDED, 'info');
   } else {
     tell(NOT_SAVED); // FR-B3-14: the panel stays as it was
+  }
+}
+
+// --- Problems (B4): the badge from each board poll, and the list in its own panel, polled every 2 s ---
+
+let openProblems = null; // the badge count in the last board answer
+let problemNotes = []; // the server's unhandled notes on screen
+let problemsDrawn = null; // what was drawn, so a poll with nothing new leaves the list alone
+let problemsTimer = null;
+let problemsGeneration = 0;
+let marking = false; // a Mark handled is on its way: one at a time
+const takenFirst = new Map(); // note id → { note, text }: "already handled" stays by its note until the list closes
+
+const problemsText = (n) => (n === 0 ? 'No open problems' : n === 1 ? '1 open problem' : `${n} open problems`);
+
+// Shows n on the badge (no number at 0) and returns what to announce when it changed (FR-AX-02).
+function showBadge(n) {
+  const badge = $('problems-badge');
+  badge.textContent = n ? String(n) : '';
+  badge.hidden = !n;
+  const changed = openProblems !== null && n !== openProblems;
+  openProblems = n;
+  return changed ? problemsText(n) : null;
+}
+
+$('problems').addEventListener('click', () => {
+  takenFirst.clear();
+  problemNotes = [];
+  problemsDrawn = null;
+  $('problems-list').replaceChildren(el('div', { class: 'block', 'data-kind': 'loading', role: 'status' }, 'Loading problems…'));
+  $('problems-panel').showModal();
+  pollProblems();
+});
+$('problems-back').addEventListener('click', () => $('problems-panel').close());
+$('problems-panel').addEventListener('close', () => {
+  problemsGeneration++;
+  clearTimeout(problemsTimer);
+  takenFirst.clear();
+  if (!$('board').hidden) $('problems').focus();
+});
+
+async function pollProblems() {
+  clearTimeout(problemsTimer);
+  const mine = ++problemsGeneration;
+  let list = null;
+  let signedOut = false;
+  try {
+    const res = await fetch('/api/staff/problems', { signal: AbortSignal.timeout(TIMEOUT_MS) });
+    if (res.status === 401) signedOut = true;
+    else if (res.ok) list = await res.json();
+  } catch {
+    // Kept as shown; the board's own poll says when updates stopped.
+  }
+  if (mine !== problemsGeneration) return; // closed, or a newer request took over
+  if (signedOut) return showSignIn(ENDED, 'info');
+  if (list && !marking) showProblems(list.notes);
+  problemsTimer = setTimeout(pollProblems, POLL_MS);
+}
+
+// Draws the notes, oldest first, with any "already handled" note kept in its place.
+function showProblems(notes) {
+  problemNotes = notes;
+  const ids = new Set(notes.map((n) => n.id));
+  const all = [...notes, ...[...takenFirst.values()].map((t) => t.note).filter((n) => !ids.has(n.id))]
+    .sort((a, b) => a.sent.at.localeCompare(b.sent.at) || a.id - b.id);
+  const drawn = JSON.stringify([all, [...takenFirst]]);
+  if (drawn === problemsDrawn) return;
+  problemsDrawn = drawn;
+  const focused = document.activeElement?.closest('#problems-list button');
+  const keep = focused && `.note-row[data-id="${focused.closest('.note-row').dataset.id}"] [data-action="${focused.dataset.action}"]`;
+  $('problems-list').replaceChildren(all.length
+    ? el('ul', { class: 'note-list' }, ...all.map(noteRow))
+    : el('div', { class: 'block', 'data-kind': 'empty' }, el('p', {}, 'No open problems')));
+  if (focused) ($('problems-list').querySelector(keep) ?? $('problems-heading')).focus();
+}
+
+function noteRow(n) {
+  const heading = `note-${n.id}`;
+  const taken = takenFirst.get(n.id)?.text;
+  return el('li', { class: 'note-row', 'data-id': n.id },
+    el('article', { class: 'card note', 'aria-labelledby': heading },
+      el('div', { class: 'note-head' },
+        el('h3', { id: heading }, `#${n.orderNumber}`),
+        el('p', { class: 'sent' }, 'Sent ', el('time', { datetime: n.sent.at }, n.sent.label))),
+      el('p', { class: 'note-text' }, n.text),
+      taken && el('div', { class: 'msg', 'data-kind': 'warning' }, taken),
+      el('div', { class: 'note-actions' },
+        el('button', { class: 'btn btn-secondary', type: 'button', 'data-action': 'open', 'data-number': n.orderNumber, 'aria-describedby': heading, 'aria-haspopup': 'dialog' }, 'Open order'),
+        !taken && el('button', { class: 'btn btn-primary', type: 'button', 'data-action': 'handle', 'aria-describedby': heading },
+          el('span', { class: 'idle' }, 'Mark handled'),
+          el('span', { class: 'busy' }, 'Saving…')))));
+}
+
+$('problems-list').addEventListener('click', (event) => {
+  const button = event.target.closest('button');
+  if (button?.dataset.action === 'open') openOrder(Number(button.dataset.number));
+  else if (button?.dataset.action === 'handle') markHandled(Number(button.closest('.note-row').dataset.id), button);
+});
+
+// Sends one Mark handled. A failure leaves the note, its button and the badge as they were (FR-B3-14).
+async function markHandled(id, button) {
+  if (marking) return;
+  marking = true;
+  button.dataset.busy = '';
+  const buttons = [...document.querySelectorAll('#problems-list [data-action="handle"]')];
+  for (const b of buttons) b.disabled = true;
+  let res = null;
+  let body = null;
+  try {
+    res = await fetch(`/api/staff/problems/${id}/handled`, { method: 'POST', signal: AbortSignal.timeout(TIMEOUT_MS) });
+    body = await res.json();
+  } catch {
+    res = null; // no answer, too late, or not JSON: nothing was saved as far as the page knows
+  }
+  marking = false;
+  delete button.dataset.busy;
+  for (const b of buttons) b.disabled = false;
+  if (!$('problems-panel').open) return;
+  const note = problemNotes.find((n) => n.id === id);
+  if (res?.status === 200) {
+    const next = problemNotes[problemNotes.indexOf(note) + 1];
+    showProblems(problemNotes.filter((n) => n.id !== id));
+    announce(`Note on #${note.orderNumber} marked handled`);
+    ($('problems-list').querySelector(`.note-row[data-id="${next?.id}"] [data-action="handle"]`) ?? $('problems-heading')).focus();
+  } else if (res?.status === 409) {
+    const text = `${body.handledBy} already handled this at ${body.handledTime.label}`;
+    takenFirst.set(id, { note, text });
+    showProblems(problemNotes);
+    alertText(text);
+    $('problems-list').querySelector(`.note-row[data-id="${id}"] [data-action="open"]`)?.focus();
+  } else if (res?.status === 401) {
+    showSignIn(ENDED, 'info');
+  } else {
+    alertText(NOT_SAVED);
   }
 }
 

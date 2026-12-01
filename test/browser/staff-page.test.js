@@ -4,7 +4,7 @@ import { test, expect } from '@playwright/test';
 import { makeDataDir, runSetup, startServer, signIn, staffFetch, placeOrder, openDb, STAFF } from '../helpers.js';
 import { STATES, WIDTHS, MOMENT } from './states.js';
 import { checkState, guardRequests } from './checks.js';
-import { demoSet } from './data-sets.js';
+import { demoSet, NOTE } from './data-sets.js';
 
 const STAFF_STATES = STATES.filter((s) => s.page === 'staff');
 
@@ -435,10 +435,19 @@ function putBack(number) {
   sql('UPDATE "Order" SET status = ?, version = 1, cancellationReason = NULL WHERE number = ?', 'Received', number);
 }
 
+// The Ready state shows the customer's pickup tap (spec Screen States), played by the routes.
 reach.Ready = async (page, { roles }) => {
+  const n = roles.orders.ready;
+  const tapped = { at: '2026-11-30T17:28:00.000Z', label: '11:28' };
+  await editOrders(page, (body) => ({ ...body, orders: body.orders.map((o) => (o.number === n ? { ...o, customerConfirmed: tapped } : o)) }));
+  await page.route(`**/api/staff/orders/${n}`, async (route) => {
+    const res = await route.fetch();
+    route.fulfill({ response: res, json: { ...(await res.json()), customerConfirmed: tapped } });
+  });
   await signInPage(page);
-  await openOrder(page, roles.orders.ready);
+  await openOrder(page, n);
   await expect(moveButton(page, 'Mark collected')).toBeVisible();
+  await expect(panel(page).locator('.picked-up')).toHaveText('Customer says picked up, 11:28');
 };
 reach.Collected = async (page, { roles }) => {
   await signInPage(page);
@@ -737,4 +746,192 @@ test('FR-AX-01 every move, the confirm dialog and the cancel form with the keybo
   await page.keyboard.press('Enter');
   await expect(status).toHaveText('Cancelled');
   await expect(panel(page).locator('blockquote.reason')).toHaveText('Out of rice');
+});
+
+// --- Story B4 ---
+
+const PROBLEMS = '**/api/staff/problems';
+const HANDLED = '**/api/staff/problems/*/handled';
+const problemsButton = (page) => page.locator('#problems');
+const badge = (page) => page.locator('#problems .badge');
+const problemsPanel = (page) => page.locator('#problems-panel');
+const noteRow = (page, number) => problemsPanel(page).locator('li.note-row', { has: page.getByRole('heading', { name: `#${number}`, exact: true }) });
+
+// One row from the demo server's DB.
+function one(text, ...args) {
+  const db = openDb(server.dataDir);
+  try {
+    const row = db.prepare(text).get(...args);
+    return row && { ...row };
+  } finally {
+    db.close();
+  }
+}
+const noteId = () => one('SELECT id FROM ProblemNote WHERE orderNumber = ?', roles.orders.collected).id;
+// Puts the demo note on #4 back as unhandled.
+const restoreNote = () =>
+  sql('UPDATE ProblemNote SET handled = 0, handledBy = NULL, handledAt = NULL WHERE orderNumber = ?', roles.orders.collected);
+
+async function openProblems(page) {
+  await problemsButton(page).click();
+  await expect(problemsPanel(page)).toBeVisible();
+}
+
+reach['Problems list'] = async (page, { roles }) => {
+  await signInPage(page);
+  await expect(badge(page)).toHaveText('1');
+  await openProblems(page);
+  await expect(noteRow(page, roles.orders.collected)).toContainText(NOTE.text);
+};
+reach['No problems'] = async (page) => {
+  await editOrders(page, (body) => ({ ...body, openProblems: 0 }));
+  await page.route(PROBLEMS, (route) => route.fulfill({ json: { notes: [] } }));
+  await signInPage(page);
+  await expect(badge(page)).toBeHidden();
+  await openProblems(page);
+  await expect(problemsPanel(page)).toContainText('No open problems');
+};
+// Elena's mark is played by the route, so the demo note itself stays unhandled.
+reach['Note already handled'] = async (page, { roles }) => {
+  await page.route(HANDLED, (route) =>
+    route.fulfill({ status: 409, json: { reason: 'already_handled', handledBy: 'Elena', handledTime: { at: '2026-11-30T17:28:00.000Z', label: '11:28' } } }));
+  await reach['Problems list'](page, { roles });
+  await noteRow(page, roles.orders.collected).getByRole('button', { name: 'Mark handled' }).click();
+  await expect(noteRow(page, roles.orders.collected).locator('.msg')).toHaveText('Elena already handled this at 11:28');
+};
+
+test('FR-B4-01 a pickup tap on #3 shows "Customer says picked up, {time}" on its card and its panel within 5 s', async ({ page }) => {
+  const n = roles.orders.ready;
+  await signInPage(page);
+  await expect(card(page, n)).toBeVisible();
+  try {
+    sql('UPDATE "Order" SET customerConfirmedAt = ? WHERE number = ?', '2026-11-30T17:28:00.000Z', n);
+    await expect(card(page, n).locator('.picked-up')).toHaveText('Customer says picked up, 11:28', { timeout: 5000 });
+    await openOrder(page, n);
+    await expect(panel(page).locator('.picked-up')).toHaveText('Customer says picked up, 11:28', { timeout: 5000 });
+    await expect(panel(page).locator('header .status')).toHaveText('Ready');
+  } finally {
+    sql('UPDATE "Order" SET customerConfirmedAt = NULL WHERE number = ?', n);
+  }
+});
+
+test('FR-B4-03 the Problems button shows the number of unhandled notes, and no number with none', async ({ page }) => {
+  await signInPage(page);
+  await expect(badge(page)).toHaveText('1');
+  await expect(problemsButton(page)).toHaveAccessibleName('Problems 1');
+  try {
+    sql("UPDATE ProblemNote SET handled = 1, handledBy = 'elena', handledAt = '2026-11-30T17:28:00.000Z' WHERE orderNumber = ?", roles.orders.collected);
+    await expect(badge(page)).toBeHidden({ timeout: 5000 });
+    await expect(problemsButton(page)).toHaveText('Problems');
+    await expect(problemsButton(page)).toHaveAccessibleName('Problems');
+  } finally {
+    restoreNote();
+  }
+});
+
+test('FR-B4-08 FR-AX-02 a new note shows in the open list on its next poll, and the badge "1" within 5 s, announced', async ({ page }) => {
+  const n = roles.orders.ready;
+  sql("UPDATE ProblemNote SET handled = 1, handledBy = 'elena', handledAt = '2026-11-30T17:28:00.000Z' WHERE orderNumber = ?", roles.orders.collected);
+  try {
+    await signInPage(page);
+    await expect(badge(page)).toBeHidden();
+    await openProblems(page);
+    await expect(problemsPanel(page)).toContainText('No open problems');
+    sql('INSERT INTO ProblemNote (orderNumber, text, sentAt) VALUES (?, ?, ?)', n, 'The empanadas were cold.', '2026-11-30T17:29:00.000Z');
+    await expect(noteRow(page, n)).toContainText('The empanadas were cold.', { timeout: 5000 });
+    await expect(badge(page)).toHaveText('1', { timeout: 5000 });
+    await expect(page.locator('#announce')).toHaveText('1 open problem');
+    await page.keyboard.press('Escape');
+    await expect(badge(page)).toBeVisible();
+  } finally {
+    sql('DELETE FROM ProblemNote WHERE orderNumber = ?', n);
+    restoreNote();
+  }
+});
+
+test('FR-B4-04 FR-B4-05 the list shows each note with its order number, text, time sent, Open order and Mark handled', async ({ page }) => {
+  const n = roles.orders.collected;
+  await signInPage(page);
+  await openProblems(page);
+  const row = noteRow(page, n);
+  await expect(problemsPanel(page).locator('li.note-row')).toHaveCount(1);
+  await expect(row.getByRole('heading')).toHaveText(`#${n}`);
+  await expect(row.locator('.note-text')).toHaveText(NOTE.text);
+  await expect(row.locator('.sent')).toHaveText('Sent 11:25');
+  await expect(row.getByRole('button', { name: 'Mark handled' })).toBeVisible();
+  await row.getByRole('button', { name: 'Open order' }).click();
+  await expect(panel(page).getByRole('heading', { name: `Order #${n}` })).toBeVisible();
+  await expect(panel(page).locator('.notes li')).toHaveText([`${NOTE.text} Sent 11:25. Not handled yet.`]);
+});
+
+test('FR-B4-07 FR-AX-02 Mark handled on a note elena handled first shows "Elena already handled this at {time}"', async ({ page }) => {
+  const n = roles.orders.collected;
+  await signInPage(page);
+  await openProblems(page);
+  const row = noteRow(page, n);
+  await expect(row).toBeVisible();
+  await page.route(PROBLEMS, (route) => route.abort()); // the list keeps what it shows
+  try {
+    const elena = await signIn(server, 'elena');
+    const res = await staffFetch(server, `/api/staff/problems/${noteId()}/handled`, { method: 'POST', cookie: elena });
+    expect(res.status).toBe(200);
+    const { handledTime } = await res.json();
+    await row.getByRole('button', { name: 'Mark handled' }).click();
+    const text = `Elena already handled this at ${handledTime.label}`;
+    await expect(row.locator('.msg')).toHaveText(text);
+    await expect(page.locator('#alert')).toHaveText(text);
+    await page.unroute(PROBLEMS);
+    await page.waitForTimeout(2500); // the next poll leaves the message next to the note
+    await expect(row.locator('.msg')).toHaveText(text);
+    await row.getByRole('button', { name: 'Open order' }).click();
+    await expect(panel(page).locator('.notes li')).toHaveText([`${NOTE.text} Sent 11:25. Handled by Elena at ${handledTime.label}.`]);
+  } finally {
+    restoreNote();
+  }
+});
+
+test('FR-AX-01 open the problems list, open an order from it and mark a note handled with the keyboard only', async ({ page }) => {
+  const n = roles.orders.collected;
+  await signInPage(page);
+  try {
+    await tabTo(page, problemsButton(page));
+    await page.keyboard.press('Enter');
+    await expect(problemsPanel(page)).toBeVisible();
+    const row = noteRow(page, n);
+    const openButton = row.getByRole('button', { name: 'Open order' });
+    await tabTo(page, openButton);
+    await page.keyboard.press('Enter');
+    await expect(panel(page).getByRole('heading', { name: `Order #${n}` })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(panel(page)).toBeHidden();
+    await expect(openButton).toBeFocused();
+    await tabTo(page, row.getByRole('button', { name: 'Mark handled' }));
+    await page.keyboard.press('Enter');
+    await expect(problemsPanel(page)).toContainText('No open problems');
+    await expect(page.locator('#announce')).toHaveText(`Note on #${n} marked handled`);
+    expect(one('SELECT handled, handledBy FROM ProblemNote WHERE orderNumber = ?', n)).toEqual({ handled: 1, handledBy: 'luis' });
+    await page.keyboard.press('Escape');
+    await expect(problemsPanel(page)).toBeHidden();
+    await expect(problemsButton(page)).toBeFocused();
+  } finally {
+    restoreNote();
+  }
+});
+
+test('FR-B3-14 a Mark handled that fails to save keeps the note, its button and the badge', async ({ page }) => {
+  test.setTimeout(60000);
+  const n = roles.orders.collected;
+  await signInPage(page);
+  await openProblems(page);
+  const row = noteRow(page, n);
+  for (const [name, fail] of Object.entries(FAILURES)) {
+    await clearAlert(page);
+    await page.route(HANDLED, fail);
+    await row.getByRole('button', { name: 'Mark handled' }).click();
+    await expect(page.locator('#alert'), name).toHaveText(NOT_SAVED, { timeout: 8000 });
+    await expect(row.getByRole('button', { name: 'Mark handled' }), name).toBeEnabled();
+    await expect(badge(page), name).toHaveText('1');
+    expect(one('SELECT handled FROM ProblemNote WHERE orderNumber = ?', n).handled, name).toBe(0);
+    await page.unroute(HANDLED);
+  }
 });

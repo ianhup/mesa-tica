@@ -14,6 +14,7 @@
     <a class="brand" href="/">Mesa Tica</a>
     <nav id="staff-nav" class="staff-nav" aria-label="Staff" hidden>
       <a href="/staff" aria-current="page">Board</a>
+      <button id="problems" class="btn btn-secondary" type="button" aria-haspopup="dialog">Problems <span id="problems-badge" class="badge" hidden></span></button>
       <button id="sign-out" class="btn btn-secondary" type="button">Sign out</button>
     </nav>
   </header>
@@ -71,6 +72,15 @@
         <button id="keep-order" class="btn btn-secondary" type="button">Keep order</button>
       </div>
     </form>
+  </dialog>
+  <dialog id="problems-panel" class="panel" aria-labelledby="problems-heading">
+    <header>
+      <button id="problems-back" class="btn btn-secondary" type="button">Back to board</button>
+      <div class="panel-title">
+        <h2 id="problems-heading" tabindex="-1">Problems</h2>
+      </div>
+    </header>
+    <div id="problems-list"></div>
   </dialog>
   <dialog id="collect-confirm" class="confirm" aria-labelledby="collect-heading">
     <form method="dialog">

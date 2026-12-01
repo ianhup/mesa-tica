@@ -148,6 +148,19 @@ function postStatus({ params, body, session }) {
   return { status, json: refusal };
 }
 
+function getProblems() {
+  return { json: staff.listProblems() };
+}
+
+// 200 with who and when, 409 when someone marked it first (FR-B4-07), 404 for no such note.
+function postHandled({ params, session }) {
+  const id = orderNumber(params.id); // note ids are whole numbers from 1 too
+  const out = id && staff.markHandled(id, session.employee.username);
+  if (!out) return { status: 404, json: { reason: 'not_found' } };
+  if (out.refusal) return { status: 409, json: { reason: out.refusal, handledBy: out.note.handledBy, handledTime: out.note.handledTime } };
+  return { json: out.note };
+}
+
 // A live session, or null: the row exists, its employee is on the staff, and it hasn't ended (research R1).
 function liveSession(req) {
   const id = readCookie(req);
@@ -164,6 +177,8 @@ const routes = [
   { method: 'GET', pattern: '/api/staff/orders', handler: getOrders, signedIn: true },
   { method: 'GET', pattern: '/api/staff/orders/:number', handler: getOrder, signedIn: true },
   { method: 'POST', pattern: '/api/staff/orders/:number/status', handler: postStatus, signedIn: true },
+  { method: 'GET', pattern: '/api/staff/problems', handler: getProblems, signedIn: true },
+  { method: 'POST', pattern: '/api/staff/problems/:id/handled', handler: postHandled, signedIn: true },
 ];
 
 function match(pattern, urlPath) {

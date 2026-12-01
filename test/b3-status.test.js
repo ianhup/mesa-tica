@@ -73,7 +73,10 @@ after(() => server?.close());
 
 // SC-005: after every test, each order's history follows only allowed moves, from Received to its status.
 afterEach(() => {
-  if (!server) return;
+  if (server) checkHistories();
+});
+
+function checkHistories() {
   const db = openDb(server.dataDir);
   try {
     for (const o of db.prepare('SELECT number, status FROM "Order"').all()) {
@@ -87,6 +90,33 @@ afterEach(() => {
       assert.equal(at, o.status, `SC-005 order ${o.number} status and history disagree`);
     }
   } finally {
+    db.close();
+  }
+}
+
+test('SC-005 from every status only lifecycle moves are saved, and the history check catches any other', async () => {
+  const { number } = await placeOrder(server, LINE);
+  for (const from of ['Received', 'Preparing', 'Ready', 'Collected']) {
+    for (const to of STATUSES) {
+      if (ALLOWED.has(`${from}>${to}`)) continue;
+      const { version } = await getOrder(number);
+      assert.notEqual((await post(number, { version, to, reason: REASON })).status, 200, `${from} → ${to}`);
+    }
+    checkHistories();
+    if (NEXT[from]) {
+      const { version } = await getOrder(number);
+      assert.equal((await post(number, { version, to: NEXT[from] })).status, 200);
+    }
+  }
+  // The check itself: a backward move written straight into the DB is caught.
+  const db = openDb(server.dataDir);
+  const { lastInsertRowid } = db
+    .prepare(`INSERT INTO StatusChange (orderNumber, fromStatus, toStatus, employeeId, changedAt) VALUES (?, 'Collected', 'Preparing', 'luis', '2026-11-30T17:40:00.000Z')`)
+    .run(number);
+  try {
+    assert.throws(checkHistories, /SC-005/);
+  } finally {
+    db.prepare('DELETE FROM StatusChange WHERE id = ?').run(lastInsertRowid);
     db.close();
   }
 });

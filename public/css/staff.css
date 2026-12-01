@@ -157,6 +157,34 @@ body:has(> dialog.confirm[open]) > dialog.panel { visibility: hidden; }
 .cancel-form textarea { width: 100%; }
 .cancel-form .moves { margin-top: var(--space-3); }
 
+/* Problems (B4): the badge in the nav, the list panel and the note rows. */
+.staff-nav .badge { min-width: var(--space-5); }
+/* The order opened from the problems list covers that list. */
+body:has(> #panel[open]) > #problems-panel { visibility: hidden; }
+.note-list, .notes {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-3);
+}
+.note { display: grid; gap: var(--space-2); }
+.note-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.note-head h3 { margin: 0; font-size: var(--text-xl); }
+.sent, .note-meta { margin: 0; color: var(--color-muted); font-size: var(--text-sm); }
+.note-text { margin: 0; }
+.note-actions { display: flex; flex-wrap: wrap; gap: var(--space-3); }
+.notes { gap: var(--space-1); }
+
+/* The customer's pickup tap, on the card and in the panel. */
+.picked-up { margin: 0; font-weight: 700; }
+
 /* Phone: the nav wraps under Mesa Tica, the filters then the freshness line, the columns stack. */
 @media (width < 60em) {
   main { padding: 0 var(--space-4) var(--space-6); }

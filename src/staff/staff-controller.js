@@ -37,6 +37,10 @@ export function canChange(from, to, reason) {
 // The moves the page may offer for a status (data-model "Order lifecycle").
 export const moves = (status) => (Object.hasOwn(NEXT, status) ? [NEXT[status], 'Cancelled'] : []);
 
+// The customer's "I got it" time, only while Ready or Collected (data-model, "I got it" on a Cancelled order).
+const confirmed = (o, at) =>
+  o.customerConfirmedAt && ['Ready', 'Collected'].includes(o.status) ? at(o.customerConfirmedAt) : null;
+
 export class StaffController {
   constructor({ orderStore, staffStore, now, timeZone }) {
     this.orderStore = orderStore;
@@ -74,19 +78,19 @@ export class StaffController {
     const now = this.now();
     const statusFilter = FILTERS[filter](midnightIn(this.timeZone, now));
     const at = (t) => time(t, now, this.timeZone);
+    const { orders, openProblems } = this.orderStore.listOrders(statusFilter);
     return {
       filter,
       updated: at(now),
-      orders: this.orderStore.listOrders(statusFilter).map((o) => ({
+      openProblems,
+      orders: orders.map((o) => ({
         number: o.number,
         status: o.status,
         version: o.version,
         placed: at(o.submittedAt),
         lines: o.lines,
         total: o.total,
-        // Only while Ready or Collected (data-model, "I got it" on a Cancelled order).
-        customerConfirmed:
-          o.customerConfirmedAt && ['Ready', 'Collected'].includes(o.status) ? at(o.customerConfirmedAt) : null,
+        customerConfirmed: confirmed(o, at),
       })),
     };
   }
@@ -106,6 +110,7 @@ export class StaffController {
       lines: o.lines.map((l) => ({ dishName: l.dishName, price: l.price, quantity: l.quantity, subtotal: l.price * l.quantity })),
       total: o.total,
       cancellationReason: o.cancellationReason,
+      customerConfirmed: confirmed(o, at),
       history: o.history.map((h) => ({
         fromStatus: h.fromStatus,
         toStatus: h.toStatus,
@@ -113,8 +118,39 @@ export class StaffController {
         time: at(h.changedAt),
         reason: h.reason,
       })),
+      notes: o.notes.map((n) => ({
+        id: n.id,
+        text: n.text,
+        sent: at(n.sentAt),
+        handled: n.handled === 1,
+        handledBy: n.handledBy,
+        handledTime: n.handledAt ? at(n.handledAt) : null,
+      })),
       moves: moves(o.status),
     };
+  }
+
+  // Unhandled notes, oldest first (contracts/staff-api.md GET /api/staff/problems).
+  listProblems() {
+    const now = this.now();
+    return {
+      notes: this.orderStore.listProblems().map((n) => ({
+        id: n.id,
+        orderNumber: n.orderNumber,
+        text: n.text,
+        sent: time(n.sentAt, now, this.timeZone),
+      })),
+    };
+  }
+
+  // { note } when this call marked it, { refusal: 'already_handled', note } when someone did first,
+  // or null for no such note. note is { id, handledBy, handledTime }. employee is the session's username.
+  markHandled(noteId, employee) {
+    const now = this.now();
+    const n = this.orderStore.markHandled(noteId, employee, now);
+    if (!n) return null;
+    const note = { id: n.id, handledBy: n.handledBy, handledTime: time(n.handledAt, now, this.timeZone) };
+    return n.saved ? { note } : { refusal: 'already_handled', note };
   }
 
   // contracts/staff-api.md POST /api/staff/orders/{number}/status, in one transaction (research R5):
