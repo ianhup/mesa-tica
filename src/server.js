@@ -179,6 +179,22 @@ function getTracking({ params }) {
   return out.reason ? NOT_FOUND : { json: out };
 }
 
+// No body is read (contracts/tracking-api.md "POST /api/track/{token}/got-it").
+function postGotIt({ params }) {
+  const out = tracking.confirmPickup(params.token);
+  if (out.reason === 'not_found') return NOT_FOUND;
+  return out.reason ? { status: 422, json: out } : { json: out.tracking };
+}
+
+// Only text is passed on; any other field in the body is never read (FR-C5-10).
+function postNote({ params, body }) {
+  if (!isObject(body)) return { status: 400, json: { reason: 'bad_request' } };
+  const out = tracking.sendNote(params.token, body.text);
+  if (out.reason === 'not_found') return NOT_FOUND;
+  if (out.reason === 'bad_request') return { status: 400, json: { reason: 'bad_request' } };
+  return out.reason ? { status: 422, json: out } : { json: out.tracking };
+}
+
 // signedIn: the route needs a live session, which the handler gets as session.
 // raw: the :name segments are taken as sent, with no decoding (the tracking token, research R1).
 const routes = [
@@ -192,6 +208,8 @@ const routes = [
   { method: 'GET', pattern: '/api/staff/problems', handler: getProblems, signedIn: true },
   { method: 'POST', pattern: '/api/staff/problems/:id/handled', handler: postHandled, signedIn: true },
   { method: 'GET', pattern: '/api/track/:token', handler: getTracking, raw: true },
+  { method: 'POST', pattern: '/api/track/:token/got-it', handler: postGotIt, raw: true },
+  { method: 'POST', pattern: '/api/track/:token/note', handler: postNote, raw: true },
 ];
 
 function match(pattern, urlPath, raw = false) {

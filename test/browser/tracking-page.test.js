@@ -1,7 +1,7 @@
 // Every tracking state at 1280 and 390 through checkState (005 contracts/browser-checks.md,
 // "How a page test uses them"), then the story checks. The long-text set joins with 004.
 import { test, expect } from '@playwright/test';
-import { makeDataDir, runSetup, startServer, signIn, staffFetch, placeTracked, moveOrder } from '../helpers.js';
+import { makeDataDir, runSetup, startServer, openDb, signIn, staffFetch, placeTracked, moveOrder } from '../helpers.js';
 import { STATES, WIDTHS, MOMENT } from './states.js';
 import { checkState, guardRequests } from './checks.js';
 import { demoSet } from './data-sets.js';
@@ -18,13 +18,19 @@ test.beforeAll(async () => {
   server = await startServer({ dataDir, now: MOMENT });
   roles = await demoSet(server);
   apiCookie = await signIn(server, 'luis');
+  // The story checks place many fresh orders on this one server; the seed stock (S2 25, M1 40) runs
+  // out. The tracking page never shows stock, so this changes nothing on any screenshot.
+  const db = openDb(dataDir);
+  db.exec('UPDATE Dish SET stock = 999');
+  db.close();
 });
 
 // The server clock keeps running from MOMENT; set it back so every time label on a screenshot
-// reads as at MOMENT (005 data-model.md, Demo set).
+// reads as at MOMENT (005 data-model.md, Demo set). Read through the tracking API, which needs no
+// session, so it works after a test has moved the clock past the end of luis's.
 async function resetServerClock() {
-  const { updated } = await (await staffFetch(server, '/api/staff/orders', { cookie: apiCookie })).json();
-  await server.clock.advance(Date.parse(MOMENT) - Date.parse(updated.at));
+  const { checked } = await (await fetch(`${server.baseUrl}/api/track/${roles.tracking.received}`)).json();
+  await server.clock.advance(Date.parse(MOMENT) - Date.parse(checked.at));
 }
 
 test.afterAll(async () => {
@@ -416,4 +422,459 @@ test('FR-AX-02 a status change is announced once, only when the status differs',
   await expect.poll(() => log.ends.length, { timeout: 7000 }).toBeGreaterThanOrEqual(2);
   await page.waitForTimeout(200);
   await expect(announce(page)).toHaveText('');
+});
+
+// --- Story C3 ---
+
+const statusArea = (page) => page.locator('section.status-area');
+const steps = (page) => page.locator('ol.steps li');
+const STEPS = ['Received', 'Preparing', 'Ready', 'Collected'];
+// FR-C3-01: the words and the time line for each status (contracts/tracking-api.md).
+const WORDS = {
+  Received: 'The restaurant has your order and will start it soon',
+  Preparing: 'The kitchen is working on your meal',
+  Ready: 'Your order is ready for pickup',
+  Collected: 'You picked up your order. Enjoy your meal',
+  Cancelled: 'The restaurant cancelled your order',
+};
+const TIME_LINE = {
+  Received: (o) => `Placed ${o.placed.label}`,
+  Preparing: (o) => `Preparing since ${o.statusTime.label}`,
+  Ready: (o) => `Ready since ${o.statusTime.label}`,
+  Collected: (o) => `Collected at ${o.statusTime.label}`,
+  Cancelled: (o) => `Cancelled at ${o.statusTime.label}`,
+};
+const ROLE = { Received: 'received', Preparing: 'preparing', Ready: 'ready', Collected: 'collected', Cancelled: 'cancelled' };
+const answer = async (role) => (await fetch(`${server.baseUrl}/api/track/${roles.tracking[role]}`)).json();
+
+for (const status of ['Preparing', 'Ready', 'Collected', 'Cancelled']) {
+  reach[status] = async (page) => {
+    await openOrder(page, ROLE[status]);
+    await expect(statusLabel(page)).toHaveText(status);
+  };
+}
+
+test('FR-C3-01 FR-AX-03 each status shows its word, its explanation and its time line', async ({ page }) => {
+  for (const [status, role] of Object.entries(ROLE)) {
+    await resetServerClock();
+    const o = await answer(role);
+    await openOrder(page, role);
+    await expect(statusLabel(page), status).toHaveText(status);
+    await expect(statusArea(page).locator('.explain'), status).toHaveText(WORDS[status]);
+    await expect(statusArea(page).locator('.since'), status).toHaveText(TIME_LINE[status](o));
+  }
+});
+
+test('FR-C3-02 Ready shows the pickup words, the number large, the instructions and "Pay at pickup"', async ({ page }) => {
+  const o = await answer('ready');
+  await openOrder(page, 'ready');
+  const area = statusArea(page);
+  await expect(area).toContainText('Your order is ready for pickup');
+  await expect(area.locator('.order-number')).toHaveText(`#${roles.orders.ready}`);
+  const sizes = await page.evaluate(() => {
+    const probe = document.createElement('span');
+    probe.style.fontSize = 'var(--text-3xl)';
+    document.body.append(probe);
+    const want = getComputedStyle(probe).fontSize;
+    probe.remove();
+    return { want, got: getComputedStyle(document.querySelector('.status-area .order-number')).fontSize };
+  });
+  expect(sizes.got).toBe(sizes.want);
+  await expect(area.locator('.instructions')).toHaveText(o.pickupInstructions);
+  await expect(area.locator('.pay')).toHaveText('Pay at pickup: ₡2,800');
+});
+
+test('FR-C3-03 no pickup instructions on the other statuses', async ({ page }) => {
+  for (const role of ['received', 'preparing', 'collected', 'cancelled']) {
+    await openOrder(page, role);
+    await expect(page.locator('.instructions'), role).toHaveCount(0);
+    await expect(page.locator('main'), role).not.toContainText('Pay at pickup');
+    await expect(page.locator('main'), role).not.toContainText('pickup counter');
+  }
+});
+
+test('FR-C3-04 Cancelled shows the reason quoted and the contact', async ({ page }) => {
+  const o = await answer('cancelled');
+  await openOrder(page, 'cancelled');
+  await expect(statusArea(page).locator('blockquote.reason')).toHaveText(o.cancellationReason);
+  await expect(statusArea(page).locator('.contact')).toContainText(o.contact);
+});
+
+test('FR-C3-05 a reason with <b> and a URL makes no b or a element', async ({ page }) => {
+  const reason = 'Sorry <b>bold</b> see https://example.com <a href="https://example.com">here</a>';
+  const order = await placeTracked(server);
+  await moveOrder(server, apiCookie, order.number, ['Cancelled', reason]);
+  await page.goto(`${server.baseUrl}/track/${order.token}`);
+  await expect(page.locator('blockquote.reason')).toHaveText(reason);
+  await expect(page.locator('main b')).toHaveCount(0);
+  await expect(page.locator('main a')).toHaveCount(0);
+});
+
+test('research R8 the steps follow the status, all done on Collected, none on Cancelled', async ({ page }) => {
+  for (const [status, role] of Object.entries(ROLE)) {
+    await openOrder(page, role);
+    if (status === 'Cancelled') {
+      await expect(page.locator('ol.steps')).toHaveCount(0);
+      continue;
+    }
+    await expect(steps(page), status).toHaveText(STEPS);
+    const at = STEPS.indexOf(status);
+    for (const [i, name] of STEPS.entries()) {
+      const want = status === 'Collected' || i < at ? 'done' : i === at ? 'current' : 'todo';
+      const li = steps(page).nth(i);
+      await expect(li, `${status}: ${name}`).toHaveAttribute('data-step', want);
+      if (want === 'current') await expect(li).toHaveAttribute('aria-current', 'step');
+      else await expect(li).not.toHaveAttribute('aria-current');
+    }
+  }
+});
+
+test('FR-C1-09 FR-AX-03 each status label holds the status as text, and no staff name is on the page', async ({ page }) => {
+  for (const [status, role] of Object.entries(ROLE)) {
+    await openOrder(page, role);
+    await expect(statusLabel(page)).toHaveText(status);
+    const text = await page.locator('body').textContent();
+    for (const name of ['Luis', 'luis', 'Elena', 'elena']) expect(text, `${status}: ${name}`).not.toContain(name);
+  }
+});
+
+// --- Story C4 ---
+
+const gotItButton = (page) => page.getByRole('button', { name: 'I got it' });
+const thanks = (page) => page.locator('.thanks');
+const alertRegion = (page) => page.locator('#alert');
+const THANKS = /^Thanks\. You said you got it at \d\d:\d\d\. The restaurant will mark it collected\.$/;
+const NOT_SENT = 'Not sent. Try again.';
+const isGet = (route) => route.request().method() === 'GET';
+
+// A fresh Ready order like the demo one (2 × S2), so the demo orders stay as they are.
+async function freshReady(page) {
+  const order = await placeTracked(server, [{ dishCode: 'S2', quantity: 2 }]);
+  await moveOrder(server, apiCookie, order.number, 'Preparing', 'Ready');
+  await page.goto(`${server.baseUrl}/track/${order.token}`);
+  await expect(statusLabel(page)).toHaveText('Ready');
+  return order;
+}
+
+reach['Ready, tapped'] = async (page) => {
+  await freshReady(page);
+  await gotItButton(page).click();
+  await expect(thanks(page)).toHaveText(THANKS);
+};
+reach['Not sent'] = async (page) => {
+  await openOrder(page, 'ready');
+  await page.route(TRACK, (route) => (isGet(route) ? route.continue() : route.abort()));
+  await gotItButton(page).click();
+  await expect(page.locator('main')).toContainText(NOT_SENT);
+};
+
+test('FR-C4-01 "I got it" shows only on Ready', async ({ page }) => {
+  for (const [status, role] of Object.entries(ROLE)) {
+    await openOrder(page, role);
+    await expect(gotItButton(page), status).toHaveCount(status === 'Ready' ? 1 : 0);
+  }
+});
+
+test('FR-C4-04 FR-AX-02 the tap shows the thanks line in place of the button, focused and announced; the status stays Ready', async ({ page }) => {
+  const { number } = await freshReady(page);
+  await gotItButton(page).click();
+  await expect(thanks(page)).toHaveText(THANKS);
+  await expect(gotItButton(page)).toHaveCount(0);
+  await expect(statusLabel(page)).toHaveText('Ready');
+  await expect(thanks(page)).toBeFocused();
+  await expect(announce(page)).toHaveText(THANKS);
+  // It stays, and keeps focus, through the next checks.
+  await page.waitForTimeout(4500);
+  await expect(thanks(page)).toBeFocused();
+  // spec C4 scenario 4: once staff mark it Collected, the page shows Collected.
+  await moveOrder(server, apiCookie, number, 'Collected');
+  await expect(statusLabel(page)).toHaveText('Collected', { timeout: 5000 });
+});
+
+test('FR-C4-05 FR-AX-02 a tap after a cancel the page has not seen yet shows Cancelled with the reason, announced, no thanks', async ({ page }) => {
+  const { number } = await freshReady(page);
+  await page.route(TRACK, (route) => (isGet(route) ? undefined : route.continue())); // checks held
+  await moveOrder(server, apiCookie, number, ['Cancelled', 'Kitchen fire, sorry']);
+  await gotItButton(page).click();
+  await expect(statusLabel(page)).toHaveText('Cancelled');
+  await expect(page.locator('blockquote.reason')).toHaveText('Kitchen fire, sorry');
+  await expect(thanks(page)).toHaveCount(0);
+  await expect(gotItButton(page)).toHaveCount(0);
+  await expect(announce(page)).toHaveText('Your order is now Cancelled.');
+});
+
+test('FR-C4-06 FR-AX-02 an aborted tap shows "Not sent. Try again." in the alert region and keeps the button', async ({ page }) => {
+  await freshReady(page);
+  await page.route(TRACK, (route) => (isGet(route) ? route.continue() : route.abort()));
+  await gotItButton(page).click();
+  await expect(alertRegion(page)).toHaveText(NOT_SENT);
+  await expect(page.locator('main')).toContainText(NOT_SENT);
+  await expect(gotItButton(page)).toBeVisible();
+  await page.waitForTimeout(2500);
+  await expect(page.locator('main')).toContainText(NOT_SENT);
+  await page.unroute(TRACK);
+  await gotItButton(page).click();
+  await expect(thanks(page)).toHaveText(THANKS);
+  await expect(page.locator('main')).not.toContainText(NOT_SENT);
+});
+
+test('FR-C2-10 spec C4 scenario 8 with the checks failing, the tap still saves; the warning stays until a check works', async ({ page }) => {
+  await freshReady(page);
+  await page.route(TRACK, (route) => (isGet(route) ? route.abort() : route.continue()));
+  await expect(stale(page)).toBeVisible({ timeout: 5000 });
+  const warning = await stale(page).textContent();
+  await gotItButton(page).click();
+  await expect(thanks(page)).toHaveText(THANKS);
+  await expect(stale(page)).toHaveText(warning);
+  await page.waitForTimeout(2500);
+  await expect(stale(page)).toBeVisible();
+  await page.unroute(TRACK);
+  await expect(stale(page)).toBeHidden({ timeout: 5000 });
+  await expect(thanks(page)).toHaveText(THANKS);
+});
+
+test('edge case two pages on one link: a tap on one shows on the other within 5 s', async ({ page, context }) => {
+  const { token } = await freshReady(page);
+  const other = await context.newPage();
+  await other.goto(`${server.baseUrl}/track/${token}`);
+  await expect(gotItButton(other)).toBeVisible();
+  await gotItButton(page).click();
+  await expect(thanks(other)).toHaveText(THANKS, { timeout: 5000 });
+  await expect(gotItButton(other)).toHaveCount(0);
+});
+
+test('FR-AX-01 "I got it" with the keyboard only', async ({ page }) => {
+  await freshReady(page);
+  for (let i = 0; i < 20; i++) {
+    await page.keyboard.press('Tab');
+    if (await gotItButton(page).evaluate((b) => b === document.activeElement)) break;
+  }
+  await expect(gotItButton(page)).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(thanks(page)).toHaveText(THANKS);
+  await expect(thanks(page)).toBeFocused();
+});
+
+// --- Story C5 ---
+
+const noteCard = (page) => page.locator('section.note-card');
+const noteField = (page) => page.getByLabel('What went wrong?');
+const sendButton = (page) => page.getByRole('button', { name: 'Send' });
+const noteMsg = (page) => page.locator('.note-msg');
+const SENT_MSG = 'Sent. The restaurant will look at it.';
+const SEEN_MSG = 'The restaurant has seen your note';
+const ONE_TEA = [{ dishCode: 'D2', quantity: 1 }]; // C5's own orders, so the demo dishes keep their stock
+const contactLine = (contact) => `To report a problem, contact the restaurant: ${contact}`;
+
+// A fresh order at a status, opened.
+async function freshAt(page, ...steps) {
+  const order = await placeTracked(server, ONE_TEA);
+  await moveOrder(server, apiCookie, order.number, ...steps);
+  await page.goto(`${server.baseUrl}/track/${order.token}`);
+  await expect(statusLabel(page)).toBeVisible();
+  return order;
+}
+
+// A fresh order Collected yesterday at 11:30, with the server clock back at MOMENT (FR-C5-11).
+async function collectedYesterday() {
+  await resetServerClock();
+  await server.clock.advance(-86400e3);
+  const order = await placeTracked(server, ONE_TEA);
+  await moveOrder(server, apiCookie, order.number, 'Preparing', 'Ready', 'Collected');
+  await resetServerClock();
+  return order;
+}
+
+async function markHandled(number) {
+  const { notes } = await (await staffFetch(server, '/api/staff/problems', { cookie: apiCookie })).json();
+  const { id } = notes.find((n) => n.orderNumber === number);
+  const res = await staffFetch(server, `/api/staff/problems/${id}/handled`, { method: 'POST', cookie: apiCookie });
+  expect(res.status).toBe(200);
+}
+
+// Every note POST the page sends.
+function countNotes(page) {
+  const sent = [];
+  page.on('request', (req) => {
+    if (req.method() === 'POST' && req.url().endsWith('/note')) sent.push(req.postData());
+  });
+  return sent;
+}
+
+reach['Note form'] = async (page) => {
+  await openOrder(page, 'ready');
+  await expect(noteCard(page)).toContainText('Problem with your order?');
+  await expect(noteField(page)).toBeVisible();
+};
+reach['Note refused'] = async (page) => {
+  await openOrder(page, 'ready');
+  await sendButton(page).click();
+  await expect(noteCard(page).locator('.field-error')).toHaveText('Write what went wrong');
+};
+reach['Note sent'] = async (page) => {
+  await openOrder(page, 'collected');
+  await expect(noteMsg(page)).toHaveText(SENT_MSG);
+};
+reach['Note seen'] = async (page) => {
+  const { number, token } = await placeTracked(server, ONE_TEA);
+  await moveOrder(server, apiCookie, number, 'Preparing', 'Ready', 'Collected');
+  const res = await fetch(`${server.baseUrl}/api/track/${token}/note`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"text":"The lid was loose and it spilled."}',
+  });
+  expect(res.status).toBe(200);
+  await markHandled(number);
+  await page.goto(`${server.baseUrl}/track/${token}`);
+  await expect(noteMsg(page)).toHaveText(SEEN_MSG);
+};
+reach['Note window closed'] = async (page) => {
+  const { token } = await collectedYesterday();
+  await page.goto(`${server.baseUrl}/track/${token}`);
+  await expect(page.locator('main')).toContainText('To report a problem, contact the restaurant:');
+};
+
+test('FR-C5-01 the note field shows on Ready and Collected, not on Received, Preparing or Cancelled', async ({ page }) => {
+  await openOrder(page, 'ready');
+  await expect(noteCard(page)).toContainText('Problem with your order?');
+  await expect(noteField(page)).toBeVisible();
+  await expect(sendButton(page)).toBeVisible();
+  await freshAt(page, 'Preparing', 'Ready', 'Collected');
+  await expect(noteField(page)).toBeVisible();
+  for (const role of ['received', 'preparing', 'cancelled']) {
+    await openOrder(page, role);
+    await expect(noteField(page), role).toHaveCount(0);
+    await expect(page.locator('main'), role).not.toContainText('Problem with your order?');
+  }
+});
+
+test('FR-C5-02 FR-AX-02 the count shows what is left; empty, spaces-only and over-200 notes are stopped before sending, announced', async ({ page }) => {
+  const sent = countNotes(page);
+  await freshAt(page, 'Preparing', 'Ready');
+  const count = noteCard(page).locator('.count');
+  await expect(count).toHaveText('200 characters left');
+  await expect(noteField(page)).toHaveAttribute('aria-describedby', /note-count/);
+  await noteField(page).fill('Hello');
+  await expect(count).toHaveText('195 characters left');
+  const error = noteCard(page).locator('.field-error');
+  for (const [text, words] of [['', 'Write what went wrong'], ['     ', 'Write what went wrong'], ['x'.repeat(201), 'Keep it under 200 characters']]) {
+    await noteField(page).evaluate((t, v) => {
+      t.value = v;
+      t.dispatchEvent(new Event('input', { bubbles: true }));
+    }, text);
+    await sendButton(page).click();
+    await expect(error).toHaveText(words);
+    await expect(noteField(page)).toHaveAttribute('aria-invalid', 'true');
+    await expect(alertRegion(page)).toHaveText(words);
+  }
+  expect(sent).toEqual([]);
+});
+
+test('FR-C5-06 FR-AX-02 a sent note shows its text, time and "Sent", the field is gone and focus moves to the message', async ({ page }) => {
+  await freshAt(page, 'Preparing', 'Ready', 'Collected');
+  await noteField(page).fill('One iced tea was missing');
+  await sendButton(page).click();
+  await expect(noteMsg(page)).toHaveText(SENT_MSG);
+  await expect(noteCard(page).locator('.note-text')).toHaveText('One iced tea was missing');
+  await expect(noteCard(page).locator('.sent')).toHaveText(/^Sent \d\d:\d\d$/);
+  await expect(noteField(page)).toHaveCount(0);
+  await expect(noteMsg(page)).toBeFocused();
+  await expect(announce(page)).toHaveText(SENT_MSG);
+  await page.waitForTimeout(2500);
+  await expect(noteMsg(page)).toBeFocused();
+});
+
+test('FR-C5-07 FR-C5-08 FR-AX-02 once staff mark it handled, "seen" shows within 5 s with no staff name or reply, announced', async ({ page }) => {
+  const { number } = await freshAt(page, 'Preparing', 'Ready');
+  await noteField(page).fill('Wrong drink');
+  await sendButton(page).click();
+  await expect(noteMsg(page)).toHaveText(SENT_MSG);
+  await markHandled(number);
+  await expect(noteMsg(page)).toHaveText(SEEN_MSG, { timeout: 5000 });
+  await expect(announce(page)).toHaveText(SEEN_MSG);
+  const text = await page.locator('body').textContent();
+  for (const bit of ['Luis', 'luis', 'Elena', 'Handled by', 'handled by']) expect(text).not.toContain(bit);
+});
+
+test('FR-C5-09 an aborted Send shows "Not sent. Try again." and keeps the typed text', async ({ page }) => {
+  await freshAt(page, 'Preparing', 'Ready');
+  await page.route(TRACK, (route) => (isGet(route) ? route.continue() : route.abort()));
+  await noteField(page).fill('Cold soup');
+  await sendButton(page).click();
+  await expect(alertRegion(page)).toHaveText(NOT_SENT);
+  await expect(noteCard(page)).toContainText(NOT_SENT);
+  await expect(noteField(page)).toHaveValue('Cold soup');
+  await page.waitForTimeout(2500); // a check in between keeps both
+  await expect(noteField(page)).toHaveValue('Cold soup');
+  await expect(noteCard(page)).toContainText(NOT_SENT);
+});
+
+test('spec C5 scenario 8 edge case midnight: a refused note keeps the typed text visible and shows the contact', async ({ page }) => {
+  const { token } = await freshAt(page, 'Preparing', 'Ready', 'Collected');
+  const { contact } = await (await fetch(`${server.baseUrl}/api/track/${roles.tracking.cancelled}`)).json();
+  await page.route(TRACK, (route) => (isGet(route) ? undefined : route.continue())); // checks held
+  try {
+    await server.clock.advance(86400e3); // the next day: the window has closed
+    await noteField(page).fill('Missing the salad');
+    await sendButton(page).click();
+    await expect(page.locator('main')).toContainText(contactLine(contact));
+    await expect(noteCard(page).locator('.kept')).toHaveText('Missing the salad');
+    await expect(noteField(page)).toHaveCount(0);
+  } finally {
+    await resetServerClock();
+    await page.unroute(TRACK);
+  }
+  // A second note on an order that already has one is refused with the saved note shown.
+  const other = await freshAt(page, 'Preparing', 'Ready');
+  await page.route(TRACK, (route) => (isGet(route) ? undefined : route.continue()));
+  await fetch(`${server.baseUrl}/api/track/${other.token}/note`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"text":"First one"}',
+  });
+  await noteField(page).fill('Second one');
+  await sendButton(page).click();
+  await expect(noteCard(page).locator('.note-text')).toHaveText('First one');
+  await expect(noteCard(page).locator('.kept')).toHaveText('Second one');
+  expect(token).not.toBe(other.token);
+});
+
+test('FR-C5-11 a Collected order from an earlier day shows the contact and no field', async ({ page }) => {
+  const { contact } = await (await fetch(`${server.baseUrl}/api/track/${roles.tracking.cancelled}`)).json();
+  const { token } = await collectedYesterday();
+  await page.goto(`${server.baseUrl}/track/${token}`);
+  await expect(statusLabel(page)).toHaveText('Collected');
+  await expect(page.locator('main')).toContainText(contactLine(contact));
+  await expect(noteField(page)).toHaveCount(0);
+});
+
+test('FR-C3-05 a note with <b> and a URL makes no b or a element', async ({ page }) => {
+  const text = 'The <b>bag</b> was open, see https://example.com <a href="https://example.com">x</a>';
+  await freshAt(page, 'Preparing', 'Ready');
+  await noteField(page).fill(text);
+  await sendButton(page).click();
+  await expect(noteCard(page).locator('.note-text')).toHaveText(text);
+  await expect(page.locator('main b')).toHaveCount(0);
+  await expect(page.locator('main a')).toHaveCount(0);
+});
+
+test('FR-C2-10 with the checks failing, Send still works', async ({ page }) => {
+  await freshAt(page, 'Preparing', 'Ready');
+  await page.route(TRACK, (route) => (isGet(route) ? route.abort() : route.continue()));
+  await expect(stale(page)).toBeVisible({ timeout: 5000 });
+  await noteField(page).fill('Sent while offline-ish');
+  await sendButton(page).click();
+  await expect(noteMsg(page)).toHaveText(SENT_MSG);
+  await expect(stale(page)).toBeVisible();
+});
+
+test('FR-AX-01 write and send a note with the keyboard only', async ({ page }) => {
+  await freshAt(page, 'Preparing', 'Ready', 'Collected');
+  for (let i = 0; i < 20; i++) {
+    await page.keyboard.press('Tab');
+    if (await noteField(page).evaluate((t) => t === document.activeElement)) break;
+  }
+  await expect(noteField(page)).toBeFocused();
+  await page.keyboard.type('Missing a spoon');
+  await page.keyboard.press('Tab');
+  await expect(sendButton(page)).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(noteMsg(page)).toHaveText(SENT_MSG);
+  await expect(noteMsg(page)).toBeFocused();
 });
