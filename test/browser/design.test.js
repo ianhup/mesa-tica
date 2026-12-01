@@ -5,7 +5,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { test, expect } from '@playwright/test';
-import { makeDataDir, runSetup, startServer, signIn, staffFetch, placeTracked, moveOrder, ROOT } from '../helpers.js';
+import { makeDataDir, runSetup, startServer, signIn, staffFetch, placeTracked, moveOrder, setDish, ROOT } from '../helpers.js';
 import { MOMENT, CLOSED_MOMENT } from './states.js';
 import { demoSet, longTextSet } from './data-sets.js';
 
@@ -53,7 +53,7 @@ test.beforeEach(async ({ page }) => {
 
 // The four pages by registry name. name is 'menu', 'tracking', 'staff' or 'menu-admin'; role is
 // the tracking role ('received' … 'cancelled') for 'tracking'. Returns { server, roles }.
-async function open(page, name, { width = 1280, height = 900, set = 'demo', role = 'received', signedIn = true } = {}) {
+async function open(page, name, { width = 1280, height = 900, set = 'demo', role = 'received', signedIn = true, wait = true } = {}) {
   const { server, roles } = typeof set === 'string' ? shared[set] : set;
   await page.setViewportSize({ width, height });
   if (!signedIn) await page.context().clearCookies();
@@ -69,7 +69,7 @@ async function open(page, name, { width = 1280, height = 900, set = 'demo', role
     staff: signedIn ? page.locator('#fresh') : page.getByRole('button', { name: 'Sign in' }),
     'menu-admin': page.locator('#fresh'),
   }[name];
-  await expect(ready).toBeVisible();
+  if (wait) await expect(ready).toBeVisible();
   return { server, roles };
 }
 
@@ -1073,6 +1073,7 @@ test('FR-D3-10 FR-D3-20 at 390 View cart opens the cart full screen, keeps focus
   await view.click();
   const dialog = page.locator('#cart-dialog');
   await expect(dialog).toHaveAttribute('open');
+  await settle(page); // measured once its short open motion has ended
   const { w, h } = await windowSize(page);
   expect(await box(dialog)).toEqual({ x: 0, y: 0, width: w, height: h });
   // Heading and Close at the top; total and Place order at the bottom.
@@ -1182,6 +1183,7 @@ test('FR-D3-15 at 390 the columns stack in order, and 50 orders make the page lo
 // A panel's place: on the right, --panel-width wide and the window's height at 1280; the whole
 // window at 390.
 async function expectPanel(page, locator, width, what) {
+  await settle(page); // measured once its short open motion has ended
   const { w, h } = await windowSize(page);
   const b = await box(locator);
   if (width === 1280) {
@@ -1442,3 +1444,597 @@ test('FR-D4-09 under the status area come the order details, the note card, then
     for (let i = 1; i < tops.length; i++) expect(tops[i][1], `${role}: ${tops[i][0]} under ${tops[i - 1][0]}`).toBeGreaterThan(tops[i - 1][1]);
   }
 });
+
+// --- D5: every screen state designed ---
+
+const block = (page, kind) => page.locator(`.block[data-kind="${kind}"]`);
+// The parent the block sits in, by id: it takes the place of that content.
+const placeOf = (locator) => locator.first().evaluate((e) => e.parentElement.closest('[id]')?.id);
+const noMotion = (page) => page.evaluate(() => document.getAnimations().length);
+
+test('FR-D5-03 every loading state is the same loading block, in the place of the content, with no motion', async ({ page }) => {
+  for (const width of WIDTHS) {
+    const seen = [];
+    const take = async (where, place) => {
+      const b = block(page, 'loading');
+      await expect(b, `${where} at ${width}`).toBeVisible();
+      await expect(b).toHaveAttribute('role', 'status');
+      await expect(b).not.toBeEmpty();
+      expect(await placeOf(b), `${where}: in the place of the content`).toBe(place);
+      expect(await noMotion(page), `${where}: no animation`).toBe(0);
+      seen.push([where, await look(b)]);
+    };
+    await page.route('**/api/menu', () => {}); // never answered
+    await open(page, 'menu', { width, wait: false });
+    await take('menu', 'dishes');
+    await page.unrouteAll({ behavior: 'ignoreErrors' });
+
+    await page.route('**/api/track/**', () => {});
+    await open(page, 'tracking', { width, wait: false });
+    await take('tracking', 'view');
+    await page.unrouteAll({ behavior: 'ignoreErrors' });
+
+    // The first board request finds no sign-in; every one after the sign-in is held.
+    let first = true;
+    await page.route('**/api/staff/orders?*', (route) => {
+      if (first) {
+        first = false;
+        return route.continue();
+      }
+    });
+    await open(page, 'staff', { width, signedIn: false });
+    await page.getByLabel('Username').fill('luis');
+    await page.getByLabel('Password').fill(shared.demo.roles.staff.password);
+    await page.getByRole('button', { name: 'Sign in' }).click();
+    await take('board', 'orders');
+    await page.unrouteAll({ behavior: 'ignoreErrors' });
+
+    await page.route('**/api/staff/menu', () => {});
+    await open(page, 'menu-admin', { width, wait: false });
+    await take('menu admin', 'dishes');
+    await page.unrouteAll({ behavior: 'ignoreErrors' });
+
+    for (const [where, l] of seen.slice(1)) expect(l, `${where} at ${width} as on the menu`).toEqual(seen[0][1]);
+  }
+});
+
+test('FR-D5-04 every empty state is the same empty block, with its action', async ({ page }) => {
+  // Every dish out of season, so the menu has none to show.
+  const server = await freshServer();
+  const { dishes } = await (await fetch(`${server.baseUrl}/api/menu`)).json();
+  for (const d of dishes) setDish(server, d.code, { endDate: '2026-11-01' });
+  const bare = { server, roles: { staff: { user: 'luis' } } };
+
+  for (const width of WIDTHS) {
+    const seen = [];
+    const take = async (where, locator, action) => {
+      await expect(locator, `${where} at ${width}`).toBeVisible();
+      await expect(locator).toHaveAttribute('data-kind', 'empty');
+      if (action) await expect(locator.getByRole('button', { name: action }), `${where}: ${action}`).toBeVisible();
+      seen.push([where, await look(locator)]);
+    };
+    await open(page, 'menu', { width });
+    if (width < 960) await page.getByRole('button', { name: 'View cart' }).click();
+    await take('Your cart is empty', page.locator('#cart .block', { hasText: 'Your cart is empty' }));
+
+    await open(page, 'menu', { width, set: bare, wait: false });
+    await take('No dishes available right now', page.locator('#dishes .block', { hasText: 'No dishes available right now' }));
+
+    await open(page, 'menu', { width });
+    await page.getByLabel('Search the menu').fill('pizza');
+    await take('No dishes match', page.locator('#dishes .block', { hasText: 'No dishes match' }), 'Clear search and tags');
+
+    // The demo board has no order in Preparing once only #1 is kept.
+    await page.route('**/api/staff/orders?*', async (route) => {
+      const res = await route.fetch();
+      const body = await res.json();
+      route.fulfill({ response: res, json: { ...body, orders: body.orders.filter((o) => o.status !== 'Preparing') } });
+    });
+    await open(page, 'staff', { width });
+    await take('No orders Preparing', page.locator('section.column .block', { hasText: 'No orders Preparing' }));
+    await page.unrouteAll({ behavior: 'ignoreErrors' });
+
+    await page.route('**/api/staff/orders?*', async (route) => {
+      const res = await route.fetch();
+      const filter = new URL(route.request().url()).searchParams.get('filter');
+      route.fulfill({ response: res, json: filter === 'cancelled' ? { ...(await res.json()), orders: [] } : await res.json() });
+    });
+    await open(page, 'staff', { width });
+    await page.getByRole('button', { name: 'Cancelled', exact: true }).click();
+    await take('No cancelled orders', page.locator('#orders .block', { hasText: /^No cancelled orders$/i }));
+    await page.unrouteAll({ behavior: 'ignoreErrors' });
+
+    await open(page, 'staff', { width, set: bare });
+    await page.locator('#problems').click();
+    await take('No open problems', page.locator('#problems-list .block', { hasText: 'No open problems' }));
+
+    await page.route('**/api/staff/menu', async (route) => {
+      if (route.request().method() !== 'GET') return route.continue();
+      const res = await route.fetch();
+      route.fulfill({ response: res, json: { ...(await res.json()), dishes: [] } });
+    });
+    await open(page, 'menu-admin', { width, wait: false });
+    await take('No dishes yet', page.locator('#dishes .block', { hasText: 'No dishes yet' }), 'Add dish');
+    await page.unrouteAll({ behavior: 'ignoreErrors' });
+
+    for (const [where, l] of seen.slice(1)) expect(l, `${where} at ${width} as "Your cart is empty"`).toEqual(seen[0][1]);
+  }
+});
+
+test('FR-D5-05 every error state is the same error block, with Try again or its hint', async ({ page }) => {
+  for (const width of WIDTHS) {
+    const seen = [];
+    const take = async (where, locator, more) => {
+      await expect(locator, `${where} at ${width}`).toBeVisible({ timeout: 8000 });
+      await expect(locator).toHaveAttribute('data-kind', 'error');
+      await more(locator);
+      seen.push([where, await look(locator)]);
+    };
+    await page.route('**/api/menu', (route) => route.abort());
+    await open(page, 'menu', { width, wait: false });
+    await take('The menu could not load', page.locator('#dishes .block', { hasText: 'The menu could not load' }),
+      (b) => expect(b.getByRole('button', { name: 'Try again' })).toBeVisible());
+    await page.unrouteAll({ behavior: 'ignoreErrors' });
+
+    await page.route('**/api/track/**', (route) => route.abort());
+    await open(page, 'tracking', { width, wait: false });
+    await take("Can't load", page.locator('#view .block', { hasText: "Can't load your order right now. Trying again." }), async () => {});
+    await page.unrouteAll({ behavior: 'ignoreErrors' });
+
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(`${shared.demo.server.baseUrl}/track/${'z'.repeat(22)}`);
+    await take('This link is not valid', page.locator('#view .block', { hasText: 'This link is not valid' }),
+      (b) => expect(b).toContainText('Check that you opened the whole link'));
+
+    for (const [where, l] of seen.slice(1)) expect(l, `${where} at ${width} as on the menu`).toEqual(seen[0][1]);
+  }
+});
+
+test('FR-D5-06 closed: the info message first in the content, and the same words as Place order\'s reason', async ({ page }) => {
+  for (const width of WIDTHS) {
+    await shared.demo.server.clock.set(CLOSED_MOMENT);
+    await page.clock.setFixedTime(new Date(CLOSED_MOMENT));
+    await open(page, 'menu', { width });
+    const closed = page.locator('#open-status');
+    await expect(closed).toHaveText('Closed. Opens tomorrow at 10:00');
+    await expect(closed).toHaveAttribute('data-kind', 'info');
+    expect(await page.evaluate(() => [...document.querySelector('main').querySelectorAll('*')]
+      .find((e) => e.checkVisibility() && !e.closest('.vh') && e.textContent.trim())?.id), `${width}: first in the content`).toBe('open-status');
+    await page.locator('article.dish button.add').first().click();
+    if (width < 960) await page.getByRole('button', { name: 'View cart' }).click();
+    const place = page.locator('#place-order');
+    await expect(place).toBeDisabled();
+    const reason = await place.evaluate((e) => e.getAttribute('aria-describedby').split(/\s+/)
+      .map((id) => document.getElementById(id)).filter((d) => d?.checkVisibility()).map((d) => d.textContent.trim()).join(' '));
+    expect(reason, `${width}: Place order's reason`).toBe('Closed. Opens tomorrow at 10:00');
+    await shared.demo.server.clock.set(MOMENT);
+    await page.clock.setFixedTime(new Date(MOMENT));
+  }
+});
+
+// The colour and opacity of the data a stale page keeps, to compare before and after.
+const keptLook = (locator) => locator.first().evaluate((e) => {
+  let opacity = 1;
+  for (let n = e; n; n = n.parentElement) opacity *= parseFloat(getComputedStyle(n).opacity);
+  return { color: getComputedStyle(e).color, opacity };
+});
+
+test('FR-D5-07 stale is the same warning at the top of the content, above the freshness line, with the data kept at full contrast', async ({ page }) => {
+  const cases = [
+    ['staff', '**/api/staff/orders?*', 'article.order-card h3, article.order-card .open-order'],
+    ['menu-admin', '**/api/staff/menu', 'li.dish-row .dish-name'],
+    ['tracking', '**/api/track/**', '.status-lg'],
+  ];
+  for (const width of WIDTHS) {
+    let first = null;
+    for (const [name, url, data] of cases) {
+      await open(page, name, { width });
+      const before = await keptLook(page.locator(data));
+      await page.route(url, (route) => (route.request().method() === 'GET' ? route.abort() : route.continue()));
+      const stale = page.locator('#stale');
+      await expect(stale, `${name} at ${width}`).toBeVisible({ timeout: 6000 });
+      await expect(stale).toHaveClass(/\bmsg\b/);
+      await expect(stale).toHaveAttribute('data-kind', 'warning');
+      const l = await look(stale);
+      if (first) expect(l, `${name} at ${width} as on the board`).toEqual(first);
+      else first = l;
+      // At the top of the content: nothing shown in main above it, and above the freshness line.
+      const above = await stale.evaluate((s) => {
+        const top = s.getBoundingClientRect().top;
+        return [...document.querySelector('main').querySelectorAll('*')]
+          .filter((e) => !s.contains(e) && !e.contains(s) && e.checkVisibility() && !e.closest('.vh') && e.getBoundingClientRect().height > 0)
+          .filter((e) => e.getBoundingClientRect().bottom <= top + 1).map((e) => e.tagName + (e.id ? '#' + e.id : ''));
+      });
+      expect(above, `${name} at ${width}: nothing above the warning`).toEqual([]);
+      const fresh = page.locator('#fresh');
+      if (await fresh.isVisible()) expect((await box(stale)).y, `${name}: above the freshness line`).toBeLessThan((await box(fresh)).y);
+      expect(await keptLook(page.locator(data)), `${name} at ${width}: the kept data`).toEqual(before);
+      await page.unrouteAll({ behavior: 'ignoreErrors' });
+    }
+  }
+});
+
+// A warning message with its changes, one li each, right next to what changed.
+async function expectConflict(msg, where, { changes, next }) {
+  await expect(msg, where).toBeVisible();
+  await expect(msg).toHaveClass(/\bmsg\b/);
+  await expect(msg).toHaveAttribute('data-kind', 'warning');
+  if (changes > 1) await expect(msg.locator('li'), `${where}: one line per change`).toHaveCount(changes);
+  const m = await box(msg);
+  const n = await box(next);
+  const gap = n.y >= m.y ? n.y - (m.y + m.height) : m.y - (n.y + n.height);
+  expect(gap, `${where}: next to what changed`).toBeLessThanOrEqual(48);
+  expect(gap).toBeGreaterThanOrEqual(-1);
+}
+
+test('FR-D5-08 each conflict is a warning next to what changed, each change on its own line', async ({ page }) => {
+  for (const width of WIDTHS) {
+    // Menu changed: in the cart, above the lines.
+    await open(page, 'menu', { width });
+    const { dishes } = await (await fetch(`${shared.demo.server.baseUrl}/api/menu`)).json();
+    await page.route('**/api/orders', (route) => route.fulfill({ status: 422, json: { reason: 'menu_changed', dishes, changes: [
+      { change: 'price', name: dishes[0].name, from: 4000, to: dishes[0].price },
+      { change: 'price', name: dishes[1].name, from: 1000, to: dishes[1].price },
+    ] } }));
+    await page.locator('article.dish button.add').nth(0).click();
+    await page.locator('article.dish button.add').nth(1).click();
+    if (width < 960) await page.getByRole('button', { name: 'View cart' }).click();
+    await page.locator('#place-order').click();
+    const changed = page.locator('#cart-message .msg');
+    await expectConflict(changed, `menu changed at ${width}`, { changes: 2, next: page.locator('#cart-lines') });
+    expect((await box(changed)).y, 'above the lines').toBeLessThan((await box(page.locator('#cart-lines'))).y);
+    await page.unrouteAll({ behavior: 'ignoreErrors' });
+
+    // Order changed: in the panel, above the moves.
+    const { server, roles } = await open(page, 'staff', { width });
+    const order = await (await staffFetch(server, `/api/staff/orders/${roles.orders.received}`, { cookie: await signIn(server, 'luis') })).json();
+    await page.route('**/api/staff/orders/*/status', (route) => route.fulfill({ status: 409, json: { reason: 'conflict', order } }));
+    await openOrder(page, roles.orders.received);
+    await page.locator('#panel-moves .move[data-to="Preparing"]').click();
+    await expectConflict(page.locator('#panel-message'), `order changed at ${width}`, { changes: 1, next: page.locator('#panel-moves') });
+    expect((await box(page.locator('#panel-message'))).y, 'above the moves').toBeLessThan((await box(page.locator('#panel-moves'))).y);
+    await page.unrouteAll({ behavior: 'ignoreErrors' });
+
+    // Dish changed: at the top of the form, with what the other person changed.
+    const fresh = await freshServer();
+    const staff = { server: fresh, roles: { staff: { user: 'luis' } } };
+    await open(page, 'menu-admin', { width, set: staff });
+    await ADMIN_EDIT(page, 'M1').click();
+    const form = page.locator('#editor');
+    await expect(form.getByLabel('Price', { exact: true })).toBeVisible();
+    const elena = await signIn(fresh, 'elena');
+    const m1 = (await (await staffFetch(fresh, '/api/staff/menu', { cookie: elena })).json()).dishes.find((d) => d.code === 'M1');
+    const saved = await staffFetch(fresh, '/api/staff/menu/M1', { method: 'POST', cookie: elena, body: { version: m1.version, stockSeen: m1.stock, changes: { stock: '30', price: '4900' } } });
+    expect(saved.status, 'Elena saves first').toBe(200);
+    await form.getByLabel('Description', { exact: true }).fill('Rice, beans and chicken.');
+    await form.getByRole('button', { name: 'Save' }).click();
+    const conflict = form.locator('.msg[data-kind="warning"]');
+    await expect(conflict).toContainText('Elena changed this dish at 11:30');
+    await expectConflict(conflict, `dish changed at ${width}`, { changes: 2, next: form.locator('h2').first() });
+    const formTop = await conflict.evaluate((m) => {
+      const f = m.closest('form, dialog');
+      return [...f.querySelectorAll('input, textarea, fieldset')].every((x) => x.getBoundingClientRect().top >= m.getBoundingClientRect().bottom);
+    });
+    expect(formTop, 'above every field').toBe(true);
+
+    // Stock changed by orders: right under the stock field.
+    await page.keyboard.press('Escape');
+    await open(page, 'menu-admin', { width, set: staff });
+    const row = page.locator('li.dish-row[data-code="S1"]');
+    await row.getByLabel('Stock left', { exact: true }).fill('10');
+    await placeTracked(fresh, [{ dishCode: 'S1', quantity: 1 }]);
+    await row.getByRole('button', { name: 'Save' }).click();
+    const note = row.locator('.stock-note');
+    await expect(note).toContainText('were ordered since you opened this');
+    await expectConflict(note, `stock changed at ${width}`, { changes: 1, next: row.locator('.stock-form') });
+    expect((await box(note)).y, 'under the stock field').toBeGreaterThan((await box(row.locator('.stock-form'))).y);
+
+    // Note already handled: next to the note (#4's note in the demo set).
+    await page.route('**/api/staff/problems/*/handled', (route) =>
+      route.fulfill({ status: 409, json: { reason: 'already_handled', handledBy: 'Elena', handledTime: { at: '2026-11-30T17:28:00.000Z', label: '11:28' } } }));
+    await open(page, 'staff', { width });
+    await page.locator('#problems').click();
+    const noteRow = page.locator('#problems-list li.note-row').first();
+    await noteRow.getByRole('button', { name: 'Mark handled' }).click();
+    const taken = noteRow.locator('.msg[data-kind="warning"]');
+    await expect(taken).toHaveText('Elena already handled this at 11:28');
+    await expectConflict(taken, `note already handled at ${width}`, { changes: 1, next: noteRow.locator('.note-text') });
+    await page.unrouteAll({ behavior: 'ignoreErrors' });
+  }
+});
+
+test('FR-D5-09 Ready and Cancelled are the same labels on the board card, the opened order and the tracking page, and the reason the same quote', async ({ page }) => {
+  for (const width of WIDTHS) {
+    const { roles } = await open(page, 'staff', { width });
+    await page.getByRole('button', { name: 'All', exact: true }).click();
+    const looks = {};
+    for (const [status, role] of [['Ready', 'ready'], ['Cancelled', 'cancelled']]) {
+      const onCard = await look(page.locator(`article.order-card .status[data-status="${status}"]`));
+      await openOrder(page, roles.orders[role]);
+      const opened = await look(page.locator('#panel-status .status'));
+      expect(opened, `${status} opened order at ${width}`).toEqual(onCard);
+      if (status === 'Cancelled') looks.reason = await look(page.locator('#panel blockquote.reason'));
+      await page.getByRole('button', { name: 'Back to board' }).click();
+      looks[status] = onCard;
+    }
+    for (const [status, role] of [['Ready', 'ready'], ['Cancelled', 'cancelled']]) {
+      await open(page, 'tracking', { width, role });
+      expect(shape(await look(page.locator('.status-lg'))), `${status} on tracking at ${width}`).toEqual(shape(looks[status]));
+    }
+    expect(await look(page.locator('blockquote.reason')), `the reason at ${width}`).toEqual(looks.reason);
+  }
+});
+
+// How far the boxes under a new message moved, against the message's own height (with its margins
+// and the gap it takes in a flex or grid parent).
+const pageTop = (locator) => locator.first().evaluate((e) => e.getBoundingClientRect().top + window.scrollY);
+async function shiftAfter(page, watched, act, msg) {
+  const before = await pageTop(watched);
+  await act();
+  await expect(msg).toBeVisible();
+  await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'));
+  const own = await msg.first().evaluate((m) => {
+    const s = getComputedStyle(m);
+    const p = getComputedStyle(m.parentElement);
+    const gap = /flex|grid/.test(p.display) ? parseFloat(p.rowGap) || 0 : 0;
+    return m.getBoundingClientRect().height + parseFloat(s.marginTop) + parseFloat(s.marginBottom) + gap;
+  });
+  return { moved: (await pageTop(watched)) - before, own };
+}
+
+test('FR-D5-10 a message moves what is under it by no more than its own height', async ({ page }) => {
+  for (const width of WIDTHS) {
+    const check = ({ moved, own }, what) => expect(moved, `${what} at ${width}: moved ${moved} for a ${own} px message`).toBeLessThanOrEqual(Math.ceil(own) + 1);
+
+    const server = await freshServer();
+    await open(page, 'menu-admin', { width, set: { server, roles: { staff: { user: 'luis' } } } });
+    const row = page.locator('li.dish-row[data-code="M4"]');
+    await row.getByLabel('Stock left', { exact: true }).fill('14');
+    check(await shiftAfter(page, page.locator('li.dish-row[data-code="M4"] + li.dish-row'),
+      () => row.getByRole('button', { name: 'Save' }).click(), row.locator('.msg', { hasText: 'Saved' })), 'Saved');
+
+    await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+    await menuConfirmation(page, width);
+    check(await shiftAfter(page, page.locator('#cart .pay'),
+      () => page.getByRole('button', { name: 'Copy link' }).click(), page.locator('#cart .copy-result')), 'Link copied');
+
+    await open(page, 'tracking', { width, set: await noteOrder(), role: 'note' });
+    await page.getByLabel('What went wrong?').fill('The drink was missing.');
+    check(await shiftAfter(page, page.locator('#fresh'),
+      () => page.getByRole('button', { name: 'Send' }).click(), page.locator('.msg', { hasText: 'Sent. The restaurant will look at it.' })), 'Sent');
+
+    const { roles } = await open(page, 'staff', { width });
+    await page.route('**/api/staff/orders/*/status', (route) => route.fulfill({ status: 422, json: { reason: 'not_allowed', next: 'Preparing' } }));
+    await openOrder(page, roles.orders.received);
+    check(await shiftAfter(page, page.locator('#panel-moves'),
+      () => page.locator('#panel-moves .move[data-to="Preparing"]').click(), page.locator('#panel-message')), 'a refusal');
+    await page.unrouteAll({ behavior: 'ignoreErrors' });
+  }
+});
+
+// --- D6: calm motion and forced colors ---
+
+// Records every animation that starts in the page from now on, then reads them back after ms.
+async function startRecording(page) {
+  await page.evaluate(() => {
+    cancelAnimationFrame(window.__raf);
+    window.__anims = [];
+    const tick = () => {
+      for (const a of document.getAnimations()) if (!window.__anims.includes(a)) window.__anims.push(a);
+      window.__raf = requestAnimationFrame(tick);
+    };
+    tick();
+  });
+}
+async function recorded(page, ms) {
+  await page.waitForTimeout(ms);
+  return page.evaluate(() => {
+    cancelAnimationFrame(window.__raf);
+    return window.__anims.map((a) => {
+      const t = a.effect?.getTiming() ?? {};
+      const el = a.effect?.target;
+      const name = el ? `${el.tagName.toLowerCase()}${el.id ? '#' + el.id : ''}.${[...el.classList].join('.')}${a.effect.pseudoElement ?? ''}` : '?';
+      return { name, kind: a.constructor.name, property: a.transitionProperty ?? a.animationName, duration: Number(t.duration), iterations: t.iterations, status: !!el?.matches?.('.status') };
+    });
+  });
+}
+// Lets what a load or a click started finish, so a recording starts from rest.
+const settle = (page) => page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'));
+
+// The five motions of FR-D6-01, each as [name, setup, act]: setup opens the page, act starts the motion.
+function motions(width) {
+  return [
+    ['the phone cart opens', async (page) => {
+      await open(page, 'menu', { width: 390 });
+      await page.locator('article.dish button.add').first().click();
+    }, (page) => page.getByRole('button', { name: 'View cart' }).click()],
+    ['an order panel opens', async (page) => open(page, 'staff', { width }),
+      (page) => page.locator('.open-order').first().click()],
+    ['a menu admin panel opens', async (page) => open(page, 'menu-admin', { width }),
+      (page) => page.locator('[data-action="edit"]').first().click()],
+    ['a message appears', async (page) => {
+      await open(page, 'menu', { width });
+      await page.route('**/api/orders', (route) => route.fulfill({ json: confirmation }));
+      await page.locator('article.dish button.add').first().click();
+      if (width < 960) await page.getByRole('button', { name: 'View cart' }).click();
+    }, (page) => page.locator('#place-order').click()],
+    ['a button is held down', async (page) => open(page, 'menu', { width }), async (page) => {
+      await page.locator('article.dish button.add').first().hover();
+      await settle(page);
+      await startRecording(page); // from the press, not the hover
+      await page.mouse.down();
+    }],
+  ];
+}
+
+test('FR-D6-01 nothing moves at rest or on hover, on any page', async ({ page }) => {
+  for (const width of WIDTHS) {
+    for (const name of PAGES) {
+      await open(page, name, { width });
+      await settle(page);
+      await startRecording(page);
+      const rest = await recorded(page, 2500); // spans a 2-second check on the polling pages
+      expect(rest, `${name} at ${width}: at rest`).toEqual([]);
+      await startRecording(page);
+      const control = page.locator('main .btn:visible, main .filter:visible');
+      await ((await control.count()) ? control.first() : page.locator('a.brand')).hover();
+      expect(await recorded(page, 400), `${name} at ${width}: on hover`).toEqual([]);
+      await page.mouse.move(0, 0);
+    }
+  }
+});
+
+test('FR-D6-01 FR-D6-02 the phone cart, the panels, a message and a press move once, for 200 ms or less', async ({ page }) => {
+  for (const width of WIDTHS) {
+    for (const [what, setup, act] of motions(width)) {
+      if (what === 'the phone cart opens' && width !== 390) continue;
+      await setup(page);
+      await settle(page);
+      await startRecording(page);
+      await act(page);
+      const anims = await recorded(page, 400);
+      await page.mouse.up();
+      expect(anims.length, `${what} at ${width}: it moves`).toBeGreaterThan(0);
+      for (const a of anims) {
+        expect(a.duration, `${what} at ${width}: ${a.name} ${a.property}`).toBeLessThanOrEqual(200);
+        expect(a.iterations, `${what} at ${width}: ${a.name} ${a.property} runs once`).toBe(1);
+      }
+    }
+  }
+});
+
+test('FR-D6-01 a status label fades only when the status really changes, on the board and the tracking page', async ({ page }) => {
+  const server = await freshServer();
+  const { number, token } = await placeTracked(server);
+  const cookie = await signIn(server, 'luis');
+  const set = { server, roles: { staff: { user: 'luis' }, tracking: { mine: token } } };
+  const fades = (anims) => anims.filter((a) => a.status);
+  let step = 0;
+  for (const [name, opts] of [['staff', {}], ['tracking', { role: 'mine' }]]) {
+    await open(page, name, { set, ...opts });
+    await settle(page);
+    await startRecording(page);
+    expect(fades(await recorded(page, 2500)), `${name}: a check with the same status`).toEqual([]);
+    await startRecording(page);
+    await moveOrder(server, cookie, number, ['Preparing', 'Ready'][step++]);
+    const after = fades(await recorded(page, 3000));
+    expect(after.length, `${name}: one fade for the new status (${after.map((a) => a.name).join(', ')})`).toBe(1);
+    expect(after[0].duration).toBeLessThanOrEqual(200);
+    await startRecording(page);
+    expect(fades(await recorded(page, 2500)), `${name}: the next check, same status`).toEqual([]);
+  }
+});
+
+// Every computed transition and animation duration in the page.
+const durations = (page) => page.evaluate(() => {
+  const out = new Set();
+  for (const e of document.querySelectorAll('*')) {
+    for (const ps of [null, '::before', '::after']) {
+      const s = getComputedStyle(e, ps);
+      for (const d of `${s.transitionDuration},${s.animationDuration}`.split(',')) out.add(d.trim());
+    }
+  }
+  return [...out];
+});
+
+test('FR-D6-03 SC-005 with reduced motion nothing moves, also when it is turned on with the page open', async ({ page }) => {
+  for (const when of ['before load', 'with the page open']) {
+    for (const width of WIDTHS) {
+      for (const [what, setup, act] of motions(width)) {
+        if (what === 'the phone cart opens' && width !== 390) continue;
+        await page.emulateMedia({ reducedMotion: when === 'before load' ? 'reduce' : 'no-preference' });
+        await setup(page);
+        if (when !== 'before load') await page.emulateMedia({ reducedMotion: 'reduce' });
+        await settle(page);
+        await startRecording(page);
+        await act(page);
+        const anims = await recorded(page, 400);
+        await page.mouse.up();
+        expect(anims, `${what} at ${width}, reduced motion ${when}`).toEqual([]);
+        expect((await durations(page)).filter((d) => d !== '0s' && d !== 'auto'), `${what} at ${width}, reduced motion ${when}: durations`).toEqual([]);
+      }
+    }
+  }
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+});
+
+test('FR-D6-05 the focus ring, the field borders and the icons use the colors the contrast check covers', async ({ page }) => {
+  await open(page, 'menu');
+  const field = page.locator('#search');
+  expect(await css(field, 'border-top-color'), 'field border').toBe(await tokenColor(page, '--color-border'));
+  await field.focus();
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Tab');
+  expect(await css(field, 'outline-color'), 'focus ring').toBe(await tokenColor(page, '--color-focus'));
+  expect(await css(page.locator('.nuts'), 'background-color', '::before'), 'nuts icon').toBe(await tokenColor(page, '--color-warning'));
+  for (const kind of ['info', 'success', 'warning', 'error']) {
+    await page.evaluate((k) => {
+      const m = document.createElement('div');
+      m.className = 'msg';
+      m.dataset.kind = k;
+      m.id = `x-${k}`;
+      m.textContent = k;
+      document.querySelector('main').prepend(m);
+    }, kind);
+    expect(await css(page.locator(`#x-${kind}`), 'background-color', '::before'), `${kind} icon`).toBe(await tokenColor(page, `--color-${kind}`));
+  }
+  await open(page, 'staff');
+  await page.getByRole('button', { name: 'All', exact: true }).click();
+  for (const st of STATUSES) {
+    const l = page.locator(`article.order-card .status[data-status="${st}"]`);
+    expect((await look(l))['::before background-color'], `${st} icon`).toBe(await tokenColor(page, `--status-${st.toLowerCase()}`));
+  }
+  await open(page, 'tracking', { role: 'preparing' });
+  const ICON = { done: '--color-primary', current: '--color-highlight', todo: '--color-muted' };
+  for (const [state, token] of Object.entries(ICON)) {
+    expect(await css(page.locator(`ol.steps li[data-step="${state}"]`), 'background-color', '::before'), `${state} step icon`).toBe(await tokenColor(page, token));
+  }
+});
+
+// A system color as getComputedStyle writes it in the current mode.
+const systemColor = (page, name) => page.evaluate((n) => {
+  const d = document.createElement('div');
+  d.style.color = n;
+  document.body.append(d);
+  const c = getComputedStyle(d).color;
+  d.remove();
+  return c;
+}, name);
+const hasBorder = (locator) => locator.first().evaluate((e) => {
+  const s = getComputedStyle(e);
+  return ['Top', 'Right', 'Bottom', 'Left'].some((side) => s[`border${side}Style`] !== 'none' && parseFloat(s[`border${side}Width`]) > 0);
+});
+
+test('FR-D6-06 in forced colors the labels, tags, warning, messages and focus ring stay visible', async ({ page }) => {
+  await page.emulateMedia({ forcedColors: 'active' });
+  const keepsBorder = async (part, l) => expect(await hasBorder(l), `${part} keeps a border`).toBe(true);
+  const iconInText = async (where, l) => {
+    expect(await css(l, 'forced-color-adjust', '::before'), `${where} icon`).toBe('none');
+    expect(await css(l, 'background-color', '::before'), `${where} icon`).toBe(await systemColor(page, 'CanvasText'));
+  };
+  await open(page, 'staff');
+  await keepsBorder('status', page.locator('article.order-card .status'));
+  await keepsBorder('problems badge', page.locator('#problems-badge'));
+  await iconInText('status', page.locator('article.order-card .status'));
+
+  await open(page, 'menu');
+  await keepsBorder('tag', page.locator('article.dish .tag'));
+  await keepsBorder('nuts', page.locator('article.dish .nuts'));
+  await keepsBorder('dish-label', page.locator('article.dish .dish-label'));
+  await keepsBorder('msg', page.locator('#open-status'));
+  await iconInText('message', page.locator('#open-status'));
+  await iconInText('nuts', page.locator('article.dish .nuts'));
+  await page.locator('article.dish button.add').first().click();
+  await keepsBorder('cart badge', page.locator('#cart-count'));
+  await page.locator('#filters .filter').first().click();
+  const picked = page.locator('#filters .filter[aria-pressed="true"]');
+  await iconInText('picked filter', picked);
+  expect(await css(picked, 'border-top-color'), 'the picked filter').toBe(await systemColor(page, 'Highlight'));
+  await page.locator('#search').focus();
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Tab');
+  expect(await css(page.locator('#search'), 'outline-style'), 'the focus ring').not.toBe('none');
+  expect(parseFloat(await css(page.locator('#search'), 'outline-width')), 'the focus ring').toBeGreaterThanOrEqual(2);
+  await page.emulateMedia({ forcedColors: 'none' });
+});
+

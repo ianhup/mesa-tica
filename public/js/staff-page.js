@@ -56,6 +56,8 @@ let stopBoard = () => {}; // the board loop, restarted by a filter change, stopp
 let lastLabel = null; // "Last update" of the last good answer
 let stale = false;
 let known = null; // order numbers in the last answer for this filter, to announce new ones
+const lastStatus = new Map(); // order number → the status last drawn on its card
+let changedNow = new Set(); // order numbers whose status changed in this check
 
 // --- Sign in and out ---
 
@@ -83,6 +85,7 @@ function showBoard() {
   stale = false;
   lastLabel = null;
   known = null;
+  lastStatus.clear();
   openProblems = null;
   setFilter('active');
   $('orders').replaceChildren(el('div', { class: 'block', 'data-kind': 'loading', role: 'status' }, 'Loading orders…'));
@@ -202,6 +205,10 @@ function showOrders(board) {
   const numbers = board.orders.map((o) => o.number);
   const added = known ? numbers.filter((n) => !known.has(n)) : [];
   known = new Set(numbers);
+  // A status label fades in only when its order's status really changed since the last check
+  // (005 research R7); a check with the same status draws the label with no motion.
+  changedNow = new Set(board.orders.filter((o) => lastStatus.has(o.number) && lastStatus.get(o.number) !== o.status).map((o) => o.number));
+  for (const o of board.orders) lastStatus.set(o.number, o.status);
   if (added.length === 1) said.push(`New order #${added[0]}`);
   else if (added.length > 1) said.push(`New orders ${added.map((n) => `#${n}`).join(', ')}`);
   const badgeChange = showBadge(board.openProblems);
@@ -217,7 +224,7 @@ function showOrders(board) {
   if (focused) opener(focused)?.focus();
 }
 
-const statusLabel = (status) => el('span', { class: 'status', 'data-status': status }, status);
+const statusLabel = (status, changed = false) => el('span', { class: 'status', 'data-status': status, 'data-changed': changed }, status);
 const opener = (number) => document.querySelector(`.open-order[data-number="${number}"]`);
 
 function orderCard(o) {
@@ -226,7 +233,7 @@ function orderCard(o) {
       el('div', { class: 'order-head' },
         el('h3', { class: 'order-number' },
           el('button', { class: 'open-order', type: 'button', 'data-number': o.number, 'aria-haspopup': 'dialog' }, `#${o.number}`)),
-        statusLabel(o.status)),
+        statusLabel(o.status, changedNow.has(o.number))),
       el('p', { class: 'placed' }, 'Placed ', el('time', { datetime: o.placed.at }, o.placed.label)),
       el('ul', { class: 'lines' }, ...o.lines.map((l) => el('li', {}, `${l.quantity} × ${l.dishName}`))),
       el('p', { class: 'order-total' }, 'Total ', el('span', { class: 'price price-total' }, formatColones(o.total))),
@@ -314,7 +321,7 @@ function pollOrder() {
 // Draws the order only when it changed, so a poll with nothing new leaves the panel alone.
 function showOrder(o) {
   if (shown && JSON.stringify(shown) === JSON.stringify(o)) return;
-  if (shown?.status !== o.status) $('panel-status').replaceChildren(statusLabel(o.status));
+  if (shown?.status !== o.status) $('panel-status').replaceChildren(statusLabel(o.status, Boolean(shown)));
   shown = o;
   const cancel = o.status === 'Cancelled' && o.history.findLast((h) => h.toStatus === 'Cancelled');
   $('panel-details').replaceChildren(...[

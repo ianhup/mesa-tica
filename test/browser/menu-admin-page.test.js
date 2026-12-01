@@ -813,7 +813,7 @@ test('FR-M4-02 FR-M4-14 Add dish opens the same fields empty, Contains nuts unan
   await withServer(async (s) => {
     const posts = countPosts(page);
     await openAdmin(page, s);
-    const opener = page.getByRole('button', { name: 'Add dish' });
+    const opener = page.locator('#add-dish');
     await opener.click();
     const form = editor(page);
     await expect(openPanel(page).getByRole('heading', { name: 'Add dish' })).toBeVisible();
@@ -983,7 +983,7 @@ test('FR-AX-01 edit and add a dish with the keyboard only, and focus goes back o
     await expect(openPanel(page)).toHaveCount(0);
     await expect(edit).toBeFocused();
     // Add: every field by keyboard.
-    const opener = page.getByRole('button', { name: 'Add dish' });
+    const opener = page.locator('#add-dish');
     await tabTo(page, opener);
     await page.keyboard.press('Enter');
     const form = editor(page);

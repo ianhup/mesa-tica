@@ -40,6 +40,8 @@
 
     <section id="board" class="board" aria-labelledby="board-heading" hidden>
       <h1 id="board-heading" class="vh" tabindex="-1">Order board</h1>
+      <!-- Stale: at the top of the content, above the filters and the freshness line (005 layouts.md). -->
+      <div id="stale" class="msg" data-kind="warning" hidden></div>
       <div class="board-tools">
         <div class="filter-list" role="group" aria-label="Show orders">
           <button class="filter" type="button" data-filter="active" aria-pressed="true">Active</button>
@@ -49,7 +51,6 @@
         </div>
         <p id="fresh" class="fresh" hidden></p>
       </div>
-      <div id="stale" class="msg" data-kind="warning" hidden></div>
       <div id="orders"></div>
     </section>
   </main>

@@ -739,6 +739,8 @@ reach['Note seen'] = async (page) => {
   await markHandled(number);
   await page.goto(`${server.baseUrl}/track/${token}`);
   await expect(noteMsg(page)).toHaveText(SEEN_MSG);
+  // FR-D5-01: the spec's Screen States table gives Note seen the info message.
+  await expect(noteMsg(page)).toHaveAttribute('data-kind', 'info');
 };
 reach['Note window closed'] = async (page) => {
   const { token } = await collectedYesterday();

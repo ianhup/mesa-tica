@@ -20,12 +20,13 @@
     </nav>
   </header>
   <main>
+    <!-- Stale: at the top of the content, above the heading and the freshness line (005 layouts.md). -->
+    <div id="stale" class="msg" data-kind="warning" hidden></div>
     <div class="admin-head">
       <h1 id="heading" tabindex="-1">Menu admin</h1>
       <p id="fresh" class="fresh" hidden></p>
       <button id="add-dish" class="btn btn-primary" type="button">Add dish</button>
     </div>
-    <div id="stale" class="msg" data-kind="warning" hidden></div>
     <div id="dishes"></div>
   </main>
   <dialog id="history" class="panel" aria-labelledby="history-heading">

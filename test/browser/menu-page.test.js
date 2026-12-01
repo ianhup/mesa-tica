@@ -202,7 +202,7 @@ const reach = {
       route.fulfill({ response: res, json: { ...(await res.json()), dishes: [] } });
     });
     await page.goto(open.baseUrl + '/');
-    await expect(page.locator('.block[data-kind="empty"]')).toContainText('No dishes available right now');
+    await expect(page.locator('#dishes .block[data-kind="empty"]')).toContainText('No dishes available right now');
   },
   async Open(page, { open }) {
     await gotoMenu(page, open);
@@ -217,7 +217,7 @@ const reach = {
   async 'No matches'(page, { open }) {
     await gotoMenu(page, open);
     await page.getByLabel('Search the menu').fill('pizza');
-    await expect(page.locator('.block[data-kind="empty"]')).toContainText('No dishes match');
+    await expect(page.locator('#dishes .block[data-kind="empty"]')).toContainText('No dishes match');
   },
   async 'Contains nuts'(page, { open, roles }) {
     await gotoMenu(page, open);
@@ -553,7 +553,7 @@ test('FR-A4-06 "No dishes match" and Clear search and tags empties the search an
   await filter(page, 'vegan').click();
   await expect(filter(page, 'vegan')).toHaveAttribute('aria-pressed', 'true');
   await search(page).fill('pizza');
-  const block = page.locator('.block[data-kind="empty"]');
+  const block = page.locator('#dishes .block[data-kind="empty"]');
   await expect(block).toContainText('No dishes match');
   await expect(page.locator('article.dish')).toHaveCount(0);
   await block.getByRole('button', { name: 'Clear search and tags' }).click();

@@ -313,3 +313,77 @@ test('SC-001 100% of colors, text sizes and spacing values in public/ come from 
   assert.ok(checked > 0);
   assert.deepStrictEqual(failed, [], `${checked - failed.length} of ${checked} files (${Math.round((100 * (checked - failed.length)) / checked)}%) use only tokens`);
 });
+
+// --- D6: motion and contrast (data-model.md "Design values.Motion", "Contrast pairs") ---
+
+const MS = (v) => (/^\d*\.?\d+ms$/.test(v) ? Number.parseFloat(v) : /^\d*\.?\d+s$/.test(v) ? 1000 * Number.parseFloat(v) : NaN);
+
+test('FR-D6-02 every duration token is 200 ms or less, and no animation loops, alternates or repeats', () => {
+  const durations = Object.entries(tokens()).filter(([, v]) => /^\d*\.?\d+m?s$/.test(v));
+  assert.ok(durations.length > 0, 'tokens.css has a duration token');
+  for (const [name, v] of durations) assert.ok(MS(v) <= 200, `${name}: ${v} is over 200 ms`);
+  for (const file of publicFiles(/\.css$/)) {
+    const css = noComments(fs.readFileSync(file, 'utf8'));
+    const where = path.relative(ROOT, file);
+    assert.doesNotMatch(css, /\binfinite\b/, `${where}: infinite`);
+    assert.doesNotMatch(css, /\balternate(-reverse)?\b/, `${where}: alternate`);
+    for (const m of css.matchAll(/animation-iteration-count\s*:\s*([^;}]+)/g)) assert.equal(m[1].trim(), '1', `${where}: animation-iteration-count ${m[1]}`);
+  }
+});
+
+// A token's hex value, following var() through other tokens (--status-ready → --color-success → --color-primary).
+function hexOf(all, name, seen = []) {
+  const v = all[name];
+  assert.ok(v, `no token ${name}`);
+  assert.ok(!seen.includes(name), `${name} refers to itself`);
+  const ref = v.match(/^var\((--[\w-]+)\)$/);
+  if (ref) return hexOf(all, ref[1], [...seen, name]);
+  assert.match(v, /^#[0-9a-f]{6}$/i, `${name} is a 6-digit hex`);
+  return v;
+}
+// WCAG 2.2 relative luminance and contrast ratio.
+function luminance(hex) {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+    .map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+export function contrast(a, b) {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+const PALE = ['--color-info-bg', '--color-success-bg', '--color-warning-bg', '--color-error-bg'];
+const KINDS = ['info', 'success', 'warning', 'error'];
+const STATUS = ['received', 'preparing', 'ready', 'collected', 'cancelled'];
+// [foreground, backgrounds, minimum]: one row per row of data-model.md "Contrast pairs", plus each
+// status label's text and icon on its own pale background (the status tokens point at the kinds).
+const PAIRS = [
+  ['--color-text', ['--color-page', '--color-surface', ...PALE], 4.5],
+  ['--color-muted', ['--color-page', '--color-surface', ...PALE], 4.5],
+  ['--color-on-primary', ['--color-primary', '--color-primary-hover', '--color-primary-pressed'], 4.5],
+  ['--color-on-primary', ['--color-danger', '--color-danger-hover'], 4.5],
+  ['--color-highlight', ['--color-page', '--color-surface'], 4.5],
+  ['--color-on-highlight', ['--color-highlight'], 4.5],
+  ...KINDS.map((k) => [`--color-${k}`, [`--color-${k}-bg`], 4.5]),
+  ...KINDS.map((k) => [`--color-${k}`, ['--color-page', '--color-surface'], 4.5]),
+  ['--color-border', ['--color-page', '--color-surface'], 3],
+  ['--color-focus', ['--color-page', '--color-surface', ...PALE], 3],
+  ...STATUS.map((s) => [`--status-${s}`, [`--status-${s}-bg`], 4.5]),
+];
+
+export function contrastProblems(all) {
+  const out = [];
+  for (const [fg, bgs, min] of PAIRS) {
+    for (const bg of bgs) {
+      const ratio = contrast(hexOf(all, fg), hexOf(all, bg));
+      if (ratio < min) out.push(`${fg} on ${bg}: ${ratio.toFixed(2)} < ${min}`);
+    }
+  }
+  return out;
+}
+
+test('FR-D6-04 FR-D6-05 every color pair in data-model.md passes its contrast minimum', () => {
+  assert.equal(contrast('#000000', '#FFFFFF').toFixed(1), '21.0', 'the WCAG formula');
+  assert.equal(contrast('#777777', '#FFFFFF').toFixed(2), '4.48');
+  assert.deepStrictEqual(contrastProblems(tokens()), []);
+});

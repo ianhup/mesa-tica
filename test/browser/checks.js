@@ -1,6 +1,6 @@
-// checkState and the request guard (005 contracts/browser-checks.md, checks 1 to 12). Each
+// checkState and the request guard (005 contracts/browser-checks.md, checks 1 to 13). Each
 // check's label starts with the requirement it checks, so a failure names it.
-// 005 T260 adds check 13.
+// 005 T260 adds check 13 (FR-D5-02).
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -109,7 +109,7 @@ async function atWidths(page, width, fn) {
 }
 
 const CHECKS = [
-  ['FR-D6-10 axe-core finds 0 violations', async (page) => {
+  ['FR-D6-10 SC-003 axe-core finds 0 violations', async (page) => {
     if (!(await page.evaluate(() => typeof window.axe === 'object'))) {
       // Evaluated, not added as a <script>: the page's CSP rightly blocks inline scripts.
       await page.evaluate(`${fs.readFileSync(AXE_PATH, 'utf8')};void 0`);
@@ -122,12 +122,12 @@ const CHECKS = [
     if (violations.length) throw new Error(violations.join('; '));
   }],
 
-  ['FR-D3-02 no sideways scroll', (page, { width }) =>
+  ['FR-D3-02 SC-002 no sideways scroll', (page, { width }) =>
     atWidths(page, width, async (w) => {
       try { await noSideScroll(page); } catch (e) { throw new Error(`at ${w}: ${e.message}`); }
     })],
 
-  ['FR-D3-03 no cut-off text', (page, { width }) =>
+  ['FR-D3-03 SC-002 no cut-off text', (page, { width }) =>
     atWidths(page, width, async (w) => {
       try { await noCutOffText(page); } catch (e) { throw new Error(`at ${w}: ${e.message}`); }
     })],
@@ -164,7 +164,7 @@ const CHECKS = [
     if (bad.length) throw new Error(bad.slice(0, 5).join('; '));
   }],
 
-  ['FR-D3-04 44 x 44 targets at 390', async (page, { width }) => {
+  ['FR-D3-04 SC-004 44 x 44 targets at 390', async (page, { width }) => {
     if (width !== 390) return;
     const bad = await page.evaluate(() => {
       const { shown, name } = window.__checks;
@@ -282,13 +282,13 @@ const CHECKS = [
     }
   }],
 
-  ['FR-D1-07 FR-D1-08 no request to another site and no font', async (page) => {
+  ['FR-D1-07 FR-D1-08 SC-006 no request to another site and no font', async (page) => {
     const bad = guards.get(page);
     if (!bad) throw new Error('guardRequests(page, baseUrls) was not called before the page opened');
     if (bad.length) throw new Error(bad.join('; '));
   }],
 
-  ['FR-D6-07 screenshot for review', async (page, { pageName, state, width, set }) => {
+  ['FR-D6-07 FR-D6-11 screenshot for review, demo set and fixed clock', async (page, { pageName, state, width, set }) => {
     if (set !== 'demo') return;
     await page.screenshot({
       path: path.join(HERE, 'screenshots', pageName, `${slug(state)}-${width}.png`),
@@ -298,13 +298,46 @@ const CHECKS = [
     });
   }],
 
-  ['FR-D6-08 matches the reference image', async (page, { pageName, state, width, set }) => {
+  ['FR-D6-08 SC-009 matches the reference image', async (page, { pageName, state, width, set }) => {
     const key = STATES.find((s) => s.page === pageName && s.state === state)?.key;
     if (set !== 'demo' || !key) return;
     await expect(page).toHaveScreenshot(`${slug(state)}-${width}.png`, {
       fullPage: true,
       mask: [page.locator(MASK_SELECTOR)],
     });
+  }],
+
+  ['FR-D5-02 no blank page and no unstyled message', async (page) => {
+    const bad = await page.evaluate(() => {
+      const { shown, name } = window.__checks;
+      const out = [];
+      // An open modal (the phone cart, a panel) is the page while it shows; main is hidden behind it.
+      const modals = [...document.querySelectorAll('dialog:modal')];
+      const roots = modals.length ? modals : [document.querySelector('main')].filter(Boolean);
+      const filled = (root) => shown(root) && [...root.querySelectorAll('*')].some((e) => shown(e) &&
+        (e.matches('button, a, input, select, textarea, summary') || [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())));
+      if (!roots.some(filled)) out.push(`${modals.length ? 'the open dialog' : 'main'} is blank`);
+      const styled = (e) => {
+        const s = getComputedStyle(e);
+        const border = ['Top', 'Right', 'Bottom', 'Left'].some((side) => s[`border${side}Style`] !== 'none' && parseFloat(s[`border${side}Width`]) > 0);
+        return border && s.backgroundColor !== 'rgba(0, 0, 0, 0)';
+      };
+      for (const e of document.querySelectorAll('.msg')) {
+        if (!shown(e)) continue;
+        if (!['info', 'success', 'warning', 'error'].includes(e.dataset.kind)) out.push(`${name(e)} has no message kind`);
+        if (!e.textContent.trim()) out.push(`${name(e)} is empty`);
+        if (getComputedStyle(e, '::before').maskImage === 'none') out.push(`${name(e)} has no icon`);
+        if (!styled(e)) out.push(`${name(e)} has the browser's default look`);
+      }
+      for (const e of document.querySelectorAll('.block')) {
+        if (!shown(e)) continue;
+        if (!['loading', 'empty', 'error'].includes(e.dataset.kind)) out.push(`${name(e)} has no block kind`);
+        if (!e.textContent.trim()) out.push(`${name(e)} is empty`);
+        if (!styled(e)) out.push(`${name(e)} has the browser's default look`);
+      }
+      return out;
+    });
+    if (bad.length) throw new Error(bad.join('; '));
   }],
 ];
 

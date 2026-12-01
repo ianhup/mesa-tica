@@ -113,8 +113,8 @@ p { margin: 0 0 var(--space-3); }
   font-weight: 700;
   text-decoration: none;
   cursor: pointer;
-  transition: transform var(--motion-duration) var(--motion-ease),
-    background-color var(--motion-duration) var(--motion-ease);
+  /* The one motion a button has: the press (FR-D6-01). Hover changes the fill at once. */
+  transition: transform var(--motion-duration) var(--motion-ease);
 }
 
 .btn:active:not(:disabled) { transform: scale(0.98); }
@@ -294,6 +294,8 @@ fieldset.choices[aria-invalid="true"] .choice-row {
   font-weight: 700;
 }
 .status-lg { font-size: var(--text-3xl); padding: var(--space-1) var(--space-5); }
+/* Fades in once, only when the page puts in a label for a status that really changed (R7). */
+.status[data-changed] { animation: fade-in var(--motion-duration) var(--motion-ease); }
 .status[data-status="Received"] { --st: var(--status-received); --st-bg: var(--status-received-bg); --icon: url(/img/icons/received.svg); }
 .status[data-status="Preparing"] { --st: var(--status-preparing); --st-bg: var(--status-preparing-bg); --icon: url(/img/icons/preparing.svg); }
 .status[data-status="Ready"] { --st: var(--status-ready); --st-bg: var(--status-ready-bg); --icon: url(/img/icons/ready.svg); }
@@ -452,6 +454,17 @@ dialog.panel {
   border-width: 0 0 0 var(--border-thin);
   overflow-y: auto;
 }
+/* Opens and closes with a short fade and slide from the right (research R7). */
+dialog.panel {
+  opacity: 0;
+  translate: var(--space-5) 0;
+  transition: opacity var(--motion-duration) var(--motion-ease), translate var(--motion-duration) var(--motion-ease),
+    overlay var(--motion-duration) allow-discrete, display var(--motion-duration) allow-discrete;
+}
+dialog.panel[open] { opacity: 1; translate: 0 0; }
+@starting-style {
+  dialog.panel[open] { opacity: 0; translate: var(--space-5) 0; }
+}
 dialog.panel > header {
   display: flex;
   flex-wrap: wrap;
@@ -484,11 +497,23 @@ dialog.panel > header h2 { margin: 0; }
   dialog.panel { width: 100%; padding: var(--space-4); border-width: 0; }
 }
 
-/* Forced colors: keep the borders that carry meaning. */
+/* Forced colors: the icons keep their shape in the text color, the borders that carry meaning
+   stay, the picked filter and the focus ring use Highlight (tokens-and-parts.md). */
 @media (forced-colors: active) {
+  .status::before,
+  .msg::before,
+  .field-error::before,
+  .block[data-kind="error"]::before,
+  .nuts::before,
+  .filter[aria-pressed="true"]::before,
+  ol.steps li[data-step]::before {
+    forced-color-adjust: none;
+    background-color: CanvasText;
+  }
   .status, .tag, .nuts, .msg, .dish-label, .badge, .block, blockquote.reason { border-color: CanvasText; }
   .badge { border: var(--border-thin) solid CanvasText; }
   .filter[aria-pressed="true"] { border-color: Highlight; }
+  :focus-visible { outline: var(--focus-width) solid Highlight; }
 }
 
 @media (prefers-reduced-motion: reduce) {

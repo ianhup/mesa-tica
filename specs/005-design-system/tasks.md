@@ -340,8 +340,8 @@ description: "Task list for 005 Design, built last, after 004 Menu Admin"
 
 ### Tests for D5 (write first, see them fail)
 
-- [ ] T259 [P] [D5] Create `test/d6-screenshots.test.js` with `FR-D5-01 the states registry matches the spec`. It reads the four tables under "### Screen States (all four pages)" in `specs/005-design-system/spec.md` and maps the page headings `/`, `/track/{token}`, `/staff` and `/staff/menu` to `menu`, `tracking`, `staff` and `menu-admin`. It checks that `STATES` from `test/browser/states.js` has the same 78 rows, with the same `data-model.md` `States registry.page` and `States registry.state`, in the same order, and that `States registry.key` is true for exactly the 8 key states in FR-D6-08. See it fail by renaming one row in `states.js`, then put it back.
-- [ ] T260 [P] [D5] Add the state checks to `test/browser/design.test.js` at 1280 and 390, and check 13 to `checkState` in `test/browser/checks.js`:
+- [X] T259 [P] [D5] Create `test/d6-screenshots.test.js` with `FR-D5-01 the states registry matches the spec`. It reads the four tables under "### Screen States (all four pages)" in `specs/005-design-system/spec.md` and maps the page headings `/`, `/track/{token}`, `/staff` and `/staff/menu` to `menu`, `tracking`, `staff` and `menu-admin`. It checks that `STATES` from `test/browser/states.js` has the same 78 rows, with the same `data-model.md` `States registry.page` and `States registry.state`, in the same order, and that `States registry.key` is true for exactly the 8 key states in FR-D6-08. See it fail by renaming one row in `states.js`, then put it back.
+- [X] T260 [P] [D5] Add the state checks to `test/browser/design.test.js` at 1280 and 390, and check 13 to `checkState` in `test/browser/checks.js`:
   - `FR-D5-02`: check 13 in `contracts/browser-checks.md`. `main` is visible and not empty, and every visible `.msg` and `.block` has its kind, its text and its shared look (no browser-default border or background). It runs in every page test's states, so all 78 states at both widths and with both sets are checked. See it fail by emptying `main` in one `reach` entry and by putting in a `.msg` with no `data-kind`, then undo it.
   - `FR-D5-03`: the menu, tracking, board and menu admin loading states are each `.block[data-kind="loading"]` with `role="status"`, the same `look()`, text in the place of the content, and no `getAnimations()`.
   - `FR-D5-04`:
@@ -358,27 +358,27 @@ description: "Task list for 005 Design, built last, after 004 Menu Admin"
 
 ### Implementation for D5
 
-- [ ] T261 [D5] In `public/css/parts.css`, finish the blocks and the quoted reason per `contracts/tokens-and-parts.md` "Parts", using only tokens:
+- [X] T261 [D5] In `public/css/parts.css`, finish the blocks and the quoted reason per `contracts/tokens-and-parts.md` "Parts", using only tokens:
   - Loading block: a card with a dashed border and centred muted text. No spinner and no animation.
   - Empty block: a dashed card with centred text and its action under it.
   - Error block: a thick error border, the `error` icon, the text and its action.
   - `blockquote.reason`: a thick muted left border.
 
   Makes T260's look checks pass.
-- [ ] T262 [P] [D5] In `public/css/menu.css` and `public/js/menu-page.js`, put the menu states where `contracts/layouts.md` "Menu page" and "Every page" say:
+- [X] T262 [P] [D5] In `public/css/menu.css` and `public/js/menu-page.js`, put the menu states where `contracts/layouts.md` "Menu page" and "Every page" say:
   - The closed info message goes at the top of the content, with the same text as the off reason.
   - Menu changed goes in the cart, above the lines, with one `li` per change.
   - The empty and error blocks go in the place of the dishes or the cart lines.
-- [ ] T263 [P] [D5] In `public/css/tracking.css` and `public/js/tracking-page.js`, put the tracking states where `contracts/layouts.md` "Tracking page" says:
+- [X] T263 [P] [D5] In `public/css/tracking.css` and `public/js/tracking-page.js`, put the tracking states where `contracts/layouts.md` "Tracking page" says:
   - Loading, Can't load and Link not valid (with its hint) are blocks in the place of the status area, under the header.
   - The Cancelled reason is a `blockquote.reason`.
-- [ ] T264 [P] [D5] In `public/css/staff.css` and `public/js/staff-page.js`, put the board states where `contracts/layouts.md` "Staff board" says:
+- [X] T264 [P] [D5] In `public/css/staff.css` and `public/js/staff-page.js`, put the board states where `contracts/layouts.md` "Staff board" says:
   - The empty block goes inside an empty column, and in the place of the list for an empty filter and No open problems.
   - Stale goes at the top of the content.
   - Change refused and Conflict go in the panel above the moves, with the typed reason kept.
   - Note already handled goes next to the note.
   - The Cancelled reason in the opened order is a `blockquote.reason`.
-- [ ] T265 [P] [D5] In `public/css/menu-admin.css` and `public/js/menu-admin-page.js`, put the menu admin states where `contracts/layouts.md` "Menu admin" says:
+- [X] T265 [P] [D5] In `public/css/menu-admin.css` and `public/js/menu-admin-page.js`, put the menu admin states where `contracts/layouts.md` "Menu admin" says:
   - "No dishes yet" with Add dish, and "The menu could not load" with Try again, go in the place of the list.
   - Stale goes at the top of the content.
   - Stock changed by orders and Still marked sold out go right under the stock field.
@@ -397,17 +397,17 @@ description: "Task list for 005 Design, built last, after 004 Menu Admin"
 
 ### Tests for D6 (write first, see them fail)
 
-- [ ] T266 [P] [D6] Add the motion and contrast file checks to `test/d1-tokens.test.js`:
+- [X] T266 [P] [D6] Add the motion and contrast file checks to `test/d1-tokens.test.js`:
   - `FR-D6-02` (`data-model.md` `Design values.Motion`): every duration token is at most 200 ms. No CSS file in `public/` has `infinite`, `alternate` or an `animation-iteration-count` other than 1.
   - `FR-D6-04` and `FR-D6-05`: every row of `data-model.md` "Contrast pairs" is checked at its minimum. The hex values are read from `tokens.css`, `var()` references resolved (for example `--color-success` → `--color-primary`, `--status-*` → their role tokens) and the WCAG formula applied, with each failing pair named.
 
   See them fail by putting a too-light `--color-muted` and a `--motion-duration` of 300 ms in a copy of the tokens the test reads, then use the real file.
-- [ ] T267 [P] [D6] Add the review record checks to `test/d6-screenshots.test.js`. Needs T259.
+- [X] T267 [P] [D6] Add the review record checks to `test/d6-screenshots.test.js`. Needs T259.
   - `FR-D6-07` and `SC-007`: `specs/005-design-system/screenshot-review.md` has exactly one review row per state in `STATES` and per width (156 rows). Each row has `data-model.md` `Review record.Page`, `Review record.State` (as in the registry), `Review record.Width` (`1280` or `390`), `Review record.Date` (`YYYY-MM-DD`), `Review record.Reviewer` (`Ian`), `Review record.Scroll`, `Review record.Text`, `Review record.Parts` and `Review record.Contrast` all `pass`, and `Review record.Result` `pass`.
   - `FR-D6-09`: `playwright.config.js` has `updateSnapshots: 'none'`, and every reference image in the four `*-page.test.js-snapshots/` folders has a row with `Review record.Result` `approved` for its page, state and width whose `Review record.Image` is the SHA-256 of that image file (`node:crypto` `createHash('sha256')`), so an image replaced without a new approval fails.
 
   See them fail by deleting one row, then put it back.
-- [ ] T268 [P] [D6] Add the motion and forced-colors checks to `test/browser/design.test.js`:
+- [X] T268 [P] [D6] Add the motion and forced-colors checks to `test/browser/design.test.js`:
   - `FR-D6-01`: after load and with nothing pressed, and after a hover, `document.getAnimations()` is empty. Animations run only when the phone cart, an order panel or a menu admin panel opens or closes, when a message appears, when a status label changes on the board or tracking page, and when a button is held down.
   - `FR-D6-02`: each of those animations has `effect.getTiming().duration` ≤ 200 and `iterations` 1.
   - `FR-D6-01`, status fade: on the board and the tracking page, a 2-second check that returns the same status starts no animation on `.status`, and only a real status change (a move with `moveOrder`) starts one fade.
@@ -419,8 +419,8 @@ description: "Task list for 005 Design, built last, after 004 Menu Admin"
 
 ### Implementation for D6
 
-- [ ] T269 [P] [D6] In `public/css/tokens.css`, change any color that T266 finds below its minimum, and write the new value in `contracts/tokens-and-parts.md` "Color" and in the "Computed" column of `data-model.md` "Contrast pairs" (`data-model.md` `Design values.Colors by role`). Change nothing that passes.
-- [ ] T270 [D6] In `public/css/parts.css`, write the motion and forced colors per research R7 and `contracts/tokens-and-parts.md` "Forced colors and reduced motion", with `--motion-duration` and `--motion-ease` only:
+- [X] T269 [P] [D6] In `public/css/tokens.css`, change any color that T266 finds below its minimum, and write the new value in `contracts/tokens-and-parts.md` "Color" and in the "Computed" column of `data-model.md` "Contrast pairs" (`data-model.md` `Design values.Colors by role`). Change nothing that passes.
+- [X] T270 [D6] In `public/css/parts.css`, write the motion and forced colors per research R7 and `contracts/tokens-and-parts.md` "Forced colors and reduced motion", with `--motion-duration` and `--motion-ease` only:
   - `dialog.panel` opens and closes with a fade and a short slide, through `@starting-style` and a `transition` on `[open]`. `dialog.confirm` gets no motion, since FR-D6-01 doesn't list it.
   - `.msg` fades in once when put in. `.status` fades in once only when the status really changes (research R7): in `public/js/staff-page.js` and `public/js/tracking-page.js`, a check that returns the status already on screen keeps the label element as it is, and only a new status puts in a new label with the fade.
   - `.btn:active` scales to 0.98.
@@ -428,7 +428,7 @@ description: "Task list for 005 Design, built last, after 004 Menu Admin"
   - The reduced-motion rule stays the last rule in the file.
 
   Makes T268 pass with T271.
-- [ ] T271 [P] [D6] In `public/css/menu.css`, give the phone cart `<dialog>` the same open and close motion as the panel (`@starting-style`, `--motion-duration`), under `60em` only.
+- [X] T271 [P] [D6] In `public/css/menu.css`, give the phone cart `<dialog>` the same open and close motion as the panel (`@starting-style`, `--motion-duration`), under `60em` only.
 
 **Checkpoint**: `npm test` passes `d1-tokens` and `d6-screenshots`. `design.test.js -g "FR-D6-|SC-005"` passes. With reduced motion on, nothing moves on any page.
 
@@ -438,7 +438,7 @@ description: "Task list for 005 Design, built last, after 004 Menu Admin"
 
 **Purpose**: The band and the icons changed every picture, so the whole screenshot set is reviewed again and the 16 reference images are approved again. Then the constitution's done gate for this feature, and for 001 to 004 with it.
 
-- [ ] T272 Run `npm test` and `npm run test:browser`. Every suite passes, and every page test's `afterAll` finds all its states checked at 1280 and 390 with both sets (312 runs). The only expected failures are the 16 key states' `toHaveScreenshot`, since the band and the icons changed them; T274 handles those.
+- [X] T272 Run `npm test` and `npm run test:browser`. Every suite passes, and every page test's `afterAll` finds all its states checked at 1280 and 390 with both sets (312 runs). The only expected failures are the 16 key states' `toHaveScreenshot`, since the band and the icons changed them; T274 handles those.
 - [ ] T273 Review the 156 new screenshots in `test/browser/screenshots/<page>/` and `status-labels-grayscale.png` against the visual checklist. The checklist items are no sideways scrolling, no cut-off or overlapping text, shared parts used and contrast passed, plus the five labels told apart in grayscale. Fix what fails. Then update each of the 156 rows in `specs/005-design-system/screenshot-review.md` with `data-model.md` `Review record.Date`, `Review record.Reviewer`, the four items and `Review record.Result`.
 - [ ] T274 After Ian approves the 16 key screenshots, do these in order:
   1. Run `npx playwright test --update-snapshots` once.
@@ -448,7 +448,7 @@ description: "Task list for 005 Design, built last, after 004 Menu Admin"
 - [ ] T275 [P] Do the keyboard-only pass in quickstart section 5 on all four pages at 1280 and 390. Write the date and result in `specs/005-design-system/status.md`, one line per story D1 to D6.
 - [ ] T275a [P] Do the screen reader pass with VoiceOver on macOS that constitution II asks for once per page before the hand-in, on `/`, `/track/{token}`, `/staff` and `/staff/menu` with the demo set: every control has its name and role, every status and message is read, the polite and alert regions announce their changes, and the band is skipped. Write the date and result in each page's feature `status.md` (`specs/001-customer-ordering/status.md`, `002-staff-orders`, `003-order-tracking` and `004-menu-admin`), one line per page.
 - [ ] T276 [P] Run quickstart sections 1 to 4 by hand from a fresh clone. This includes the raw-value demo in section 1, a screen reader skipping the band, and turning on reduced motion with a page open. Fix any step in `specs/005-design-system/quickstart.md` that doesn't match.
-- [ ] T277 Check that every ID in `spec.md` appears in at least one test name in this feature's own test files (`test/d1-tokens.test.js`, `test/d6-screenshots.test.js`, `test/browser/design.test.js`, and the `checkState` checks and long passes 005 adds to the four page tests), not anywhere under `test/`, because the SC IDs repeat across features and a match in another feature's test proves nothing for this one: FR-D1-01 to FR-D1-14, FR-D2-01 to FR-D2-22, FR-D3-01 to FR-D3-20, FR-D4-01 to FR-D4-09, FR-D5-01 to FR-D5-10, FR-D6-01 to FR-D6-12, and SC-001 to SC-009. The `checkState` IDs count through the page tests' names. List any gap with `grep` and add the missing test.
+- [X] T277 Check that every ID in `spec.md` appears in at least one test name in this feature's own test files (`test/d1-tokens.test.js`, `test/d6-screenshots.test.js`, `test/browser/design.test.js`, and the `checkState` checks and long passes 005 adds to the four page tests), not anywhere under `test/`, because the SC IDs repeat across features and a match in another feature's test proves nothing for this one: FR-D1-01 to FR-D1-14, FR-D2-01 to FR-D2-22, FR-D3-01 to FR-D3-20, FR-D4-01 to FR-D4-09, FR-D5-01 to FR-D5-10, FR-D6-01 to FR-D6-12, and SC-001 to SC-009. The `checkState` IDs count through the page tests' names. List any gap with `grep` and add the missing test.
 
 ---
 
