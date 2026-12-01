@@ -1,6 +1,5 @@
-// The data sets the browser checks run on (005 data-model.md, Demo set).
-// longTextSet waits for 004's POST /api/staff/menu (005 research R11).
-import { STAFF, placeOrder, signIn, staffFetch } from '../helpers.js';
+// The data sets the browser checks run on (005 data-model.md, Demo set and Long-text set).
+import { STAFF, placeOrder, signIn, staffFetch, openDb, moveOrder } from '../helpers.js';
 
 // The demo orders, placed in this order (005 data-model.md), then moved by luis (002 T101).
 const ORDERS = [
@@ -60,5 +59,79 @@ export async function demoSet(server) {
     staff: { user: 'luis', password: STAFF.luis.password },
     orders, // role → order number
     tracking, // role → tracking token
+  };
+}
+
+// --- Long-text set (005 data-model.md "Long-text set", research R11) ---
+
+// text repeated and cut to n characters, never ending in a space.
+const fit = (text, n) => text.repeat(Math.ceil(n / text.length) + 1).slice(0, n).replace(/ $/, 'x');
+// A 60-character name ending in its own two-digit number, so no two fold to the same name.
+const longName = (words, i) => `${fit(words, 57)} ${String(i).padStart(2, '0')}`;
+const WORDS = 'Slow roasted pork shoulder with garlic citrus and fresh herbs ';
+const WORD40 = 'a'.repeat(40);
+const DESCRIPTION = fit('Rice and beans cooked slowly with onion, sweet pepper and cilantro, served hot. ', 300);
+const DESCRIPTION40 = `${fit('Served with a side salad and fried ripe plantain. ', 300 - 41)} ${WORD40}`;
+const ING40 = (c) => c.repeat(40);
+const ALL = ['vegan', 'vegetarian', 'gluten free', 'spicy'];
+
+// Every dish through POST /api/staff/menu (004), the next order number set to 99945 (the one
+// direct write), then 55 orders and their moves, note and reason through 002's and 003's routes.
+export async function longTextSet(server) {
+  const cookie = await signIn(server, 'luis');
+  const add = async (fields) => {
+    const res = await staffFetch(server, '/api/staff/menu', {
+      method: 'POST', cookie,
+      body: { fields: { price: '₡999,999', stock: '999', tags: [], containsNuts: false, endDate: null, ...fields } },
+    });
+    if (res.status !== 201) throw new Error(`long-text dish got ${res.status}: ${await res.text()}`);
+    const { code, name } = await res.json();
+    return { code, name };
+  };
+  const one = (i) => ({ name: longName(WORDS, i), description: DESCRIPTION, ingredients: ING40('b') });
+  const plain = await add({
+    ...one(1), description: DESCRIPTION40, ingredients: Array.from({ length: 10 }, (_, i) => ING40(String.fromCharCode(99 + i))).join(', '),
+    tags: ALL, containsNuts: true,
+  });
+  const lowStock = await add({ ...one(2), name: longName('Arrozconpollocostarricensedelacasa', 2).replaceAll(' ', 'x'), stock: '3', tags: [...ALL, 'nut free'] });
+  const soldOut = await add({ ...one(3), stock: '0', tags: ALL, containsNuts: true });
+  const seasonal = await add({ ...one(4), endDate: '2026-11-30' });
+  for (let i = 5; i <= 11; i++) await add(one(i));
+
+  const db = openDb(server.dataDir);
+  try {
+    db.prepare(`DELETE FROM sqlite_sequence WHERE name = 'Order'`).run();
+    db.prepare(`INSERT INTO sqlite_sequence (name, seq) VALUES ('Order', 99944)`).run();
+  } finally {
+    db.close();
+  }
+
+  // 50 Received orders of 1 × a seed dish, spread over dishes with stock enough for them.
+  const seed = ['M1', 'M2', 'S2', 'S3', 'D1', 'D2'];
+  const placed = [];
+  for (let i = 0; i < 50; i++) placed.push(await placeOrder(server, [{ dishCode: seed[i % seed.length], quantity: 1 }]));
+  const big = [];
+  for (let i = 0; i < 5; i++) big.push(await placeOrder(server, [{ dishCode: plain.code, quantity: 99 }]));
+  const [preparing, ready2, collected, cancelled, ready] = big.map((o) => o.number);
+  const reason = `${fit('We ran out of what this order needs today, sorry. ', 200 - 61)} ${'x'.repeat(60)}`;
+  await moveOrder(server, cookie, preparing, 'Preparing');
+  await moveOrder(server, cookie, ready2, 'Preparing', 'Ready');
+  await moveOrder(server, cookie, collected, 'Preparing', 'Ready', 'Collected');
+  await moveOrder(server, cookie, cancelled, ['Cancelled', reason]);
+  await moveOrder(server, cookie, ready, 'Preparing', 'Ready');
+  const token = (o) => o.trackingLink.slice('/track/'.length);
+  const sent = await fetch(`${server.baseUrl}/api/track/${token(big[2])}/note`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ text: fit('My order was missing a drink and the sauce, please call me. ', 200) }),
+  });
+  if (sent.status !== 200) throw new Error(`long-text note got ${sent.status}: ${await sent.text()}`);
+
+  return {
+    dishes: { plain, soldOut, lowStock, nuts: plain, seasonal },
+    cart: [{ dishCode: plain.code, quantity: 99 }],
+    staff: { user: 'luis', password: STAFF.luis.password },
+    orders: { received: placed[0].number, preparing, ready, collected, cancelled },
+    tracking: { received: token(placed[0]), preparing: token(big[0]), ready: token(big[4]), collected: token(big[2]), cancelled: token(big[3]) },
   };
 }

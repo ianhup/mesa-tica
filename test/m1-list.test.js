@@ -162,3 +162,49 @@ test('FR-M1-02 FR-M1-10 SC-002 POST /api/staff/menu/D2 saves nothing without a l
     await assertStaffOnly(server, { method: 'POST', path: '/api/staff/menu/D2', body: SOLD_OUT });
   });
 });
+
+// --- GET /api/staff/menu/{code}/history (M5) ---
+
+test('FR-M1-01 FR-M1-03 luis and elena can both read a dish history', async () => {
+  await admin(async ({ server, cookie }) => {
+    const elena = await signIn(server, 'elena');
+    for (const c of [cookie, elena]) {
+      const res = await staffFetch(server, '/api/staff/menu/D2/history', { cookie: c });
+      assert.equal(res.status, 200);
+      assert.deepStrictEqual(await res.json(), { code: 'D2', entries: [] });
+    }
+  });
+});
+
+test('FR-M1-02 SC-002 GET /api/staff/menu/D2/history gives nothing without a live sign-in', async () => {
+  await admin(async ({ server }) => {
+    await assertStaffOnly(server, { path: '/api/staff/menu/D2/history' });
+  });
+});
+
+// --- POST /api/staff/menu (M4) ---
+
+const gallo = (name) => ({
+  fields: {
+    name, description: 'Rice and black beans fried with onion and cilantro.', ingredients: 'rice, black beans, onion, cilantro',
+    price: '2500', tags: ['vegan', 'vegetarian', 'gluten free'], containsNuts: false, stock: '20', endDate: null,
+  },
+});
+
+test('FR-M1-01 FR-M1-03 luis and elena can both add a dish', async () => {
+  await admin(async ({ server, cookie, list }) => {
+    const elena = await signIn(server, 'elena');
+    for (const [c, name] of [[cookie, 'Gallo pinto'], [elena, 'Olla de carne']]) {
+      const res = await staffFetch(server, '/api/staff/menu', { method: 'POST', cookie: c, body: gallo(name) });
+      assert.equal(res.status, 201);
+      assert.equal((await res.json()).name, name);
+    }
+    assert.equal((await list()).dishes.length, 14);
+  });
+});
+
+test('FR-M1-02 FR-M1-10 SC-002 POST /api/staff/menu adds nothing without a live sign-in or from another site', async () => {
+  await admin(async ({ server }) => {
+    await assertStaffOnly(server, { method: 'POST', path: '/api/staff/menu', body: gallo('Gallo pinto') });
+  });
+});

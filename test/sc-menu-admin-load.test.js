@@ -1,28 +1,48 @@
 // SC-001 and FR-M1-08 for menu admin (004 research R14): 100 dishes, 10 signed-in pollers every 2 s.
-// Local server only until T213 switches the fill to POST /api/staff/menu and adds BASE_URL.
+// Runs against BASE_URL with LUIS_PASSWORD and ELENA_PASSWORD when set (a test deploy, in opening
+// hours), else a local server. The menu is filled to 100 dishes through POST /api/staff/menu.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeDataDir, runSetup, startServer, openDb, signIn, staffFetch, placeTracked } from './helpers.js';
+import { makeDataDir, runSetup, startServer, staffFetch, placeTracked, STAFF } from './helpers.js';
 
 const DISHES = 100;
 const POLLERS = 10;
 
+let local;
 let server;
+const remote = process.env.BASE_URL?.replace(/\/$/, '');
+const passwords = remote
+  ? { luis: process.env.LUIS_PASSWORD, elena: process.env.ELENA_PASSWORD }
+  : { luis: STAFF.luis.password, elena: STAFF.elena.password };
+
+async function signInAs(user) {
+  assert.ok(passwords[user], `set ${user.toUpperCase()}_PASSWORD to run against BASE_URL`);
+  const res = await staffFetch(server, '/api/staff/sign-in', { method: 'POST', body: { username: user, password: passwords[user] } });
+  assert.equal(res.status, 200, `sign-in as ${user}`);
+  return res.headers.get('set-cookie').split(';')[0];
+}
 
 before(async () => {
-  const dataDir = makeDataDir();
-  runSetup(dataDir);
-  const db = openDb(dataDir);
-  const insert = db.prepare(
-    `INSERT INTO Dish (code, name, description, price, available, ingredients, tags, containsNuts, stock, endDate)
-     VALUES (?, ?, 'A load test dish.', 2500, 1, '["rice"]', '[]', 0, 50, NULL)`,
-  );
-  const have = db.prepare('SELECT count(*) AS n FROM Dish').get().n;
-  for (let i = have + 1; i <= DISHES; i++) insert.run(`N${i}`, `Load dish ${i}`);
-  db.close();
-  server = await startServer({ dataDir, now: '2026-11-30T17:30:00Z' });
+  if (remote) server = { baseUrl: remote };
+  else {
+    const dataDir = makeDataDir();
+    runSetup(dataDir);
+    local = await startServer({ dataDir, now: '2026-11-30T17:30:00Z' });
+    server = local;
+  }
+  // Fill to 100 dishes the way staff add them; a deploy filled by an earlier run gets no more.
+  const cookie = await signInAs('luis');
+  const { dishes } = await (await staffFetch(server, '/api/staff/menu', { cookie })).json();
+  for (let i = dishes.length + 1; i <= DISHES; i++) {
+    const fields = {
+      name: `Load dish ${i}`, description: 'A load test dish.', ingredients: 'rice', price: '2500',
+      tags: [], containsNuts: false, stock: '50', endDate: null,
+    };
+    const res = await staffFetch(server, '/api/staff/menu', { method: 'POST', cookie, body: { fields } });
+    assert.equal(res.status, 201, `adding load dish ${i}: ${await res.text()}`);
+  }
 });
-after(() => server?.close());
+after(() => local?.close());
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const p95 = (xs) => [...xs].sort((a, b) => a - b)[Math.ceil(xs.length * 0.95) - 1];
@@ -30,7 +50,7 @@ const p95 = (xs) => [...xs].sort((a, b) => a - b)[Math.ceil(xs.length * 0.95) - 
 // Watches: what each poller must see, and when it was made. A watch is { code, stock, at }.
 test('SC-001 FR-M1-08 with 100 dishes and 10 pollers, p95 page and list load under 2 s, and an order\'s stock and a staff save on every list within 5 s', async () => {
   const cookies = [];
-  for (let i = 0; i < POLLERS; i++) cookies.push(await signIn(server, i % 2 ? 'elena' : 'luis'));
+  for (let i = 0; i < POLLERS; i++) cookies.push(await signInAs(i % 2 ? 'elena' : 'luis'));
   const elena = cookies[1];
   const list = async () => (await (await staffFetch(server, '/api/staff/menu', { cookie: elena })).json()).dishes;
 
@@ -52,7 +72,7 @@ test('SC-001 FR-M1-08 with 100 dishes and 10 pollers, p95 page and list load und
       const done = performance.now();
       assert.equal(res.status, 200);
       listLoads.push(done - t);
-      assert.equal(body.dishes.length, DISHES);
+      assert.ok(body.dishes.length >= DISHES, `${body.dishes.length} dishes`);
       for (const w of watches) {
         if (w.seen[i] === null && body.dishes.find((d) => d.code === w.code).stock === w.stock) w.seen[i] = done;
       }

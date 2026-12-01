@@ -208,6 +208,17 @@ function postDish({ params, body, session }) {
   return out.dish ? { json: out.dish } : { status: SAVE_STATUS[out.refusal.reason], json: out.refusal };
 }
 
+function postAdd({ body, session }) {
+  if (!isObject(body)) return { status: 400, json: { reason: 'bad_request' } };
+  const out = menuAdmin.addDish(body.fields, session.employee.username);
+  return out.dish ? { status: 201, json: out.dish } : { status: SAVE_STATUS[out.refusal.reason], json: out.refusal };
+}
+
+function getHistory({ params }) {
+  const out = menuAdmin.getHistory(params.code);
+  return out.reason ? NOT_FOUND : { json: out };
+}
+
 // signedIn: the route needs a live session, which the handler gets as session.
 // raw: the :name segments are taken as sent, with no decoding (the tracking token, research R1).
 const routes = [
@@ -221,7 +232,9 @@ const routes = [
   { method: 'GET', pattern: '/api/staff/problems', handler: getProblems, signedIn: true },
   { method: 'POST', pattern: '/api/staff/problems/:id/handled', handler: postHandled, signedIn: true },
   { method: 'GET', pattern: '/api/staff/menu', handler: () => ({ json: menuAdmin.listDishes() }), signedIn: true },
+  { method: 'POST', pattern: '/api/staff/menu', handler: postAdd, signedIn: true },
   { method: 'POST', pattern: '/api/staff/menu/:code', handler: postDish, signedIn: true },
+  { method: 'GET', pattern: '/api/staff/menu/:code/history', handler: getHistory, signedIn: true },
   { method: 'GET', pattern: '/api/track/:token', handler: getTracking, raw: true },
   { method: 'POST', pattern: '/api/track/:token/got-it', handler: postGotIt, raw: true },
   { method: 'POST', pattern: '/api/track/:token/note', handler: postNote, raw: true },
