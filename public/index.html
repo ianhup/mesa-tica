@@ -31,7 +31,7 @@
       </section>
       <section id="cart" class="cart" aria-labelledby="cart-heading">
         <div class="cart-head">
-          <h2 id="cart-heading" tabindex="-1">Your cart</h2>
+          <h2 id="cart-heading" tabindex="-1">Your cart <span id="cart-count" class="badge" hidden></span></h2>
           <button id="cart-close" class="btn btn-secondary" type="button">Close</button>
         </div>
         <p id="cart-locked" class="msg" data-kind="info" hidden></p>
@@ -40,7 +40,7 @@
         <ul id="cart-lines" class="cart-lines"></ul>
         <div class="cart-foot">
           <p id="cart-total-row" class="cart-total-row" hidden>Total <span id="cart-total" class="price price-total"></span></p>
-          <button id="place-order" class="btn btn-primary" type="button" disabled aria-describedby="cart-empty">Place order</button>
+          <button id="place-order" class="btn btn-primary" type="button" disabled aria-describedby="cart-empty"><span class="idle">Place order</span><span class="busy">Placing your order…</span></button>
           <p id="place-reason" class="off-reason" hidden></p>
         </div>
       </section>

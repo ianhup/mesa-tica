@@ -23,14 +23,16 @@
     <section id="sign-in" class="card sign-in" aria-labelledby="sign-in-heading">
       <h1 id="sign-in-heading" tabindex="-1">Sign in</h1>
       <div id="sign-in-message" class="msg" hidden></div>
-      <form id="sign-in-form" class="sign-in-form">
+      <form id="sign-in-form" class="sign-in-form" novalidate>
         <div class="field">
           <label for="username">Username</label>
           <input id="username" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="200" required>
+          <p id="username-error" class="field-error" hidden></p>
         </div>
         <div class="field">
           <label for="password">Password</label>
           <input id="password" name="password" type="password" autocomplete="current-password" maxlength="200" required>
+          <p id="password-error" class="field-error" hidden></p>
         </div>
         <button id="sign-in-button" class="btn btn-primary" type="submit"><span class="idle">Sign in</span><span class="busy">Signing in…</span></button>
       </form>
@@ -65,8 +67,9 @@
     <form id="cancel-form" class="cancel-form" hidden>
       <div class="field">
         <label for="cancel-reason">Reason for cancelling</label>
-        <textarea id="cancel-reason" maxlength="200" aria-describedby="cancel-count"></textarea>
+        <textarea id="cancel-reason" maxlength="200" aria-describedby="cancel-count cancel-reason-error"></textarea>
         <p id="cancel-count" class="count">0 / 200</p>
+        <p id="cancel-reason-error" class="field-error" hidden></p>
       </div>
       <div class="moves">
         <button id="confirm-cancel" class="btn btn-danger" type="submit"><span class="idle">Confirm cancel</span><span class="busy">Cancelling…</span></button>

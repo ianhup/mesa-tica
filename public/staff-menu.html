@@ -15,6 +15,7 @@
     <nav class="staff-nav" aria-label="Staff">
       <a href="/staff">Board</a>
       <a href="/staff/menu" aria-current="page">Menu</a>
+      <a id="problems" class="btn btn-secondary" href="/staff#problems">Problems <span id="problems-badge" class="badge" hidden></span></a>
       <button id="sign-out" class="btn btn-secondary" type="button">Sign out</button>
     </nav>
   </header>
@@ -45,7 +46,7 @@
       <h2 id="confirm-heading"></h2>
       <div class="actions">
         <button id="confirm-safe" class="btn btn-secondary" value="safe" autofocus></button>
-        <button id="confirm-go" class="btn btn-primary" value="confirm"></button>
+        <button id="confirm-go" class="btn btn-danger" value="confirm"></button>
       </div>
     </form>
   </dialog>

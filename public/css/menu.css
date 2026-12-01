@@ -169,7 +169,7 @@ main {
   resize: none;
   overflow-wrap: anywhere;
 }
-.copy-result { margin: 0; font-weight: 700; }
+.copy-result { margin: 0; }
 #bar-locked { flex-basis: 100%; margin: 0; }
 
 /* Phone: the cart bar and the full-screen cart dialog (research R10). */

@@ -51,16 +51,16 @@ description: "Task list for 005 Design, built last, after 004 Menu Admin"
 
 **⚠️ CRITICAL**: No story work starts until this phase is done.
 
-- [ ] T230 [P] Add to `test/d1-tokens.test.js`: `FR-D1-02 icon files have shapes only`. The 11 files in `../005-design-system/contracts/tokens-and-parts.md` "Icons" exist in `public/img/icons/`: `received`, `preparing`, `ready`, `collected`, `cancelled`, `check`, `current`, `todo`, `info`, `warning` and `error`, each `.svg`. Each file has at least one shape element. No file has a `fill`, `stroke`, `style` or `class` attribute or a `<style>` element. The only attributes on `<svg>` are `xmlns` and `viewBox`. See it fail (no files yet).
-- [ ] T231 [P] Add `clock.set(iso)` to `test/helpers.js`, next to 002's `clock.advance(ms)`. It moves the server's test clock to the given moment the same way `advance` does (research R8). `design.test.js` uses it for the closed menu.
-- [ ] T232 Create `test/browser/design.test.js` per `contracts/browser-checks.md` "design.test.js", with no tests yet:
+- [X] T230 [P] Add to `test/d1-tokens.test.js`: `FR-D1-02 icon files have shapes only`. The 11 files in `../005-design-system/contracts/tokens-and-parts.md` "Icons" exist in `public/img/icons/`: `received`, `preparing`, `ready`, `collected`, `cancelled`, `check`, `current`, `todo`, `info`, `warning` and `error`, each `.svg`. Each file has at least one shape element. No file has a `fill`, `stroke`, `style` or `class` attribute or a `<style>` element. The only attributes on `<svg>` are `xmlns` and `viewBox`. See it fail (no files yet).
+- [X] T231 [P] Add `clock.set(iso)` to `test/helpers.js`, next to 002's `clock.advance(ms)`. It moves the server's test clock to the given moment the same way `advance` does (research R8). `design.test.js` uses it for the closed menu.
+- [X] T232 Create `test/browser/design.test.js` per `contracts/browser-checks.md` "design.test.js", with no tests yet:
   - `beforeAll` starts one server at `MOMENT` that runs `demoSet` and one at `MOMENT` that runs `longTextSet`.
   - `beforeEach` runs `page.clock.setFixedTime(new Date(MOMENT))`.
   - An `open(page, name, { width, set })` helper goes to `/`, to the tracking link of a role, to `/staff` or to `/staff/menu`, signing in as `roles.staff` for the two staff pages.
   - A `look(locator)` helper returns the computed `color`, `background-color`, `border-*`, `border-radius`, `font-size`, `font-weight` and `padding`, plus the `::before` `mask-image` and `background-color`. Later stories use it to compare one part across pages.
 
   Needs T231.
-- [ ] T233 [P] Draw the 11 icons in `public/img/icons/` per `contracts/tokens-and-parts.md` "Icons" and research R4. Each file is one simple shape with no color:
+- [X] T233 [P] Draw the 11 icons in `public/img/icons/` per `contracts/tokens-and-parts.md` "Icons" and research R4. Each file is one simple shape with no color:
   - The five statuses, each a different shape: tray, pot, bell, bag and crossed circle.
   - `check`, `current` (a filled dot in a ring) and `todo` (an empty ring).
   - `info`, `warning` (a triangle) and `error` (an octagon).
@@ -79,7 +79,7 @@ description: "Task list for 005 Design, built last, after 004 Menu Admin"
 
 ### Tests for D1 (write first, see them fail)
 
-- [ ] T234 [P] [D1] Add the D1 file checks to `test/d1-tokens.test.js` (plan Test Plan):
+- [X] T234 [P] [D1] Add the D1 file checks to `test/d1-tokens.test.js` (plan Test Plan):
   - `FR-D1-01`: `tokens.css` has exactly one `:root` block and nothing else. Each of `public/index.html`, `track.html`, `staff.html` and `staff-menu.html` links `/css/tokens.css`, then `/css/parts.css`, then its own page CSS, in that order.
   - `FR-D1-07`: no `@font-face` in any CSS, and no `.woff`, `.woff2`, `.ttf`, `.otf` or `.eot` file in `public/`.
   - `FR-D1-08`: no `http:`, `https:` or `//` URL in an `href`, `src` or `action` attribute, a CSS `url()`, a JS `import` or a `fetch` string anywhere in `public/`. The one exception is `xmlns="http://www.w3.org/2000/svg"` in SVG files. JS comments are not URLs.
@@ -89,7 +89,7 @@ description: "Task list for 005 Design, built last, after 004 Menu Admin"
   - `SC-001`: one test that runs the FR-D1-02, -09 and -10 rules over every file and reports 100%.
 
   See them fail (the band file is missing; for the rest, break one link order or put in a raw `margin`, then undo it).
-- [ ] T235 [P] [D1] Add the D1 browser checks to `test/browser/design.test.js`, on all four pages at 1280 and 390 with the demo set:
+- [X] T235 [P] [D1] Add the D1 browser checks to `test/browser/design.test.js`, on all four pages at 1280 and 390 with the demo set:
   - `FR-D1-03`: `html` background is `--color-page`.
   - `FR-D1-04`: Add, Place order, Sign in, Save, Start preparing and I got it are `.btn-primary`, deep green with light text.
   - `FR-D1-05`: the brand, `.price`, the cart count and problems `.badge`, a pressed `.filter` and the current step use `--color-highlight`.
@@ -107,8 +107,8 @@ description: "Task list for 005 Design, built last, after 004 Menu Admin"
 
 ### Implementation for D1
 
-- [ ] T236 [P] [D1] Draw `public/img/oxcart-band.svg` per research R4: one tile that repeats sideways, with simple Sarchí-style shapes (diamonds, dots, petals). The green row goes wholly in the top half of the `viewBox` and the terracotta row wholly in the bottom half. Shapes only, with `xmlns` and `viewBox` as the only attributes on `<svg>`. Makes the band part of T234 pass.
-- [ ] T237 [D1] In `public/css/parts.css`, finish "Header and band" in `contracts/tokens-and-parts.md`, using only tokens:
+- [X] T236 [P] [D1] Draw `public/img/oxcart-band.svg` per research R4: one tile that repeats sideways, with simple Sarchí-style shapes (diamonds, dots, petals). The green row goes wholly in the top half of the `viewBox` and the terracotta row wholly in the bottom half. Shapes only, with `xmlns` and `viewBox` as the only attributes on `<svg>`. Makes the band part of T234 pass.
+- [X] T237 [D1] In `public/css/parts.css`, finish "Header and band" in `contracts/tokens-and-parts.md`, using only tokens:
   - `.site-header` is `position: relative`, with a bottom padding of `--band-height` plus a step (`data-model.md` `Design values.Layout`).
   - `::before` and `::after` hold the band: `content: ""`, absolutely placed along the bottom edge, full width, `--band-height` tall, `mask: url(/img/oxcart-band.svg) 0 0 / auto 200% repeat-x`. `::before` is `--color-primary`. `::after` is `--color-highlight` with `mask-position: 0 100%`. No transition and no animation.
   - `.brand` is `--text-2xl`, bold and terracotta.
@@ -116,7 +116,7 @@ description: "Task list for 005 Design, built last, after 004 Menu Admin"
   - The highlight color goes on `.price`, `.badge`, `.filter[aria-pressed="true"]` and `li[data-step="current"]`, and never on an error part.
 
   Makes T235's FR-D1-05, -06, -11 to -14 pass.
-- [ ] T238 [D1] Make the rest of T234 and T235 pass in the files they name:
+- [X] T238 [D1] Make the rest of T234 and T235 pass in the files they name:
   - In the four HTML files, the link order is tokens, then parts, then the page CSS.
   - In `public/css/menu.css`, `tracking.css`, `staff.css` and `menu-admin.css`, every `font-size` and spacing value uses a token (T234's rules).
   - The main action of each screen area is `btn-primary` in `public/js/menu-page.js`, `tracking-page.js`, `staff-page.js` and `menu-admin-page.js`.
@@ -135,7 +135,7 @@ description: "Task list for 005 Design, built last, after 004 Menu Admin"
 
 ### Tests for D2 (write first, see them fail)
 
-- [ ] T239 [D2] Add the cross-page part checks to `test/browser/design.test.js`, comparing `look()` across every page a part shows on, at 1280 and 390:
+- [X] T239 [D2] Add the cross-page part checks to `test/browser/design.test.js`, comparing `look()` across every page a part shows on, at 1280 and 390:
   - `FR-D2-01` and `SC-008`: every part in FR-D2-01's list looks the same wherever it shows.
   - `FR-D2-09`: the four `.msg` kinds each have a different `::before` icon (`info`, `check`, `warning`, `error`), border color and background.
   - `FR-D2-10`:
@@ -157,7 +157,7 @@ description: "Task list for 005 Design, built last, after 004 Menu Admin"
   - `FR-D2-22`: `.fresh` is in the same place and has the same `look()` on the board, menu admin and tracking.
 
   See them fail.
-- [ ] T240 [D2] Add the control checks to `test/browser/design.test.js`:
+- [X] T240 [D2] Add the control checks to `test/browser/design.test.js`:
   - `FR-D2-02`: Cancel order, Remove, Remove both and Confirm cancel are `.btn-danger`.
   - `FR-D2-04`: a primary, a secondary and a danger button each differ in `look()` when focused, hovered, pressed (mouse held down), off (`disabled`) and busy. A busy Place order and Save, with the request held by `page.route`, show "Placing your order…" and "Saving…" and keep their width and height to the pixel.
   - `FR-D2-07`: a refused quantity, stock count, cancel reason, note and password each show `.field-error` under the field, with the `error` icon and the thick error border, with the same `look()` on all four pages.
@@ -170,7 +170,7 @@ description: "Task list for 005 Design, built last, after 004 Menu Admin"
 
 ### Implementation for D2
 
-- [ ] T241 [D2] In `public/css/parts.css`, wire the icons and finish the part looks per `contracts/tokens-and-parts.md` "Parts" and research R4, R5, using only tokens:
+- [X] T241 [D2] In `public/css/parts.css`, wire the icons and finish the part looks per `contracts/tokens-and-parts.md` "Parts" and research R4, R5, using only tokens:
   - Every icon is a `::before` with `content: ""`, `inline-block`, `--icon-size` square, `mask: url(/img/icons/<name>.svg) center / contain no-repeat`, and a token or `currentColor` as its `background-color`. The icons go on:
     - `.status` per `data-status`;
     - `.msg` per `data-kind`;
@@ -183,24 +183,24 @@ description: "Task list for 005 Design, built last, after 004 Menu Admin"
   - `.price-total` is `--text-xl` and bold.
 
   Makes T239's look checks and T240's FR-D2-04, -07 and -20 pass.
-- [ ] T242 [P] [D2] In `public/js/menu-page.js`, make what T239 and T240 find on `/` match the parts contract:
+- [X] T242 [P] [D2] In `public/js/menu-page.js`, make what T239 and T240 find on `/` match the parts contract:
   - The confirmation has the `.status` "Received" label.
   - "Link copied" is a success message and "Closed. Opens…" an info message.
   - Not confirmed yet and Menu changed are warning messages, and Refused: closed is an error message.
   - Prices use `.price` and the total `.price-total`. The cart count is a `.badge`.
   - Place order holds both its idle and busy texts.
-- [ ] T243 [P] [D2] In `public/js/tracking-page.js`, make what T239 and T240 find on the tracking page match the parts contract:
+- [X] T243 [P] [D2] In `public/js/tracking-page.js`, make what T239 and T240 find on the tracking page match the parts contract:
   - The status is `.status.status-lg`.
   - "Updates unavailable" is a warning message, "Sent. The restaurant will look at it." a success message, and Not sent an error message.
   - The note field has `.count` and `.field-error`.
   - The freshness line is `.fresh`.
-- [ ] T244 [P] [D2] In `public/js/staff-page.js` and `public/staff.html`, make what T239 and T240 find on the board match the parts contract:
+- [X] T244 [P] [D2] In `public/js/staff-page.js` and `public/staff.html`, make what T239 and T240 find on the board match the parts contract:
   - Status labels are `.status`, and the problems count is a `.badge`.
   - Mark collected opens `dialog.confirm` with Go back first. It acts only when `returnValue === 'confirm'` and then returns focus (research R6).
   - Cancel and Confirm cancel are `.btn-danger`.
   - "Updates stopped" and conflicts are warning messages, and refusals are error messages.
   - The password and cancel reason fields have `.field-error`, and the cancel reason has `.count`.
-- [ ] T245 [P] [D2] In `public/js/menu-admin-page.js` and `public/staff-menu.html`, make what T239 and T240 find on `/staff/menu` match the parts contract:
+- [X] T245 [P] [D2] In `public/js/menu-admin-page.js` and `public/staff-menu.html`, make what T239 and T240 find on `/staff/menu` match the parts contract:
   - "Remove Contains nuts from {dish}?" (Keep warning first, Remove as `.btn-danger`) and "Remove vegan as well?" (Keep both first, Remove both as `.btn-danger`) are `dialog.confirm`. Each returns focus when it closes.
   - "Saved" is a success message, and "Stock changed by orders" and conflicts are warning messages.
   - Save holds both "Save" and "Saving…".

@@ -118,7 +118,7 @@ function noteCard(o) {
     parts.push(
       el('p', { class: 'note-text' }, o.note.text),
       el('p', { class: 'sent' }, `Sent ${o.note.sent.label}`),
-      el('p', { class: 'msg note-msg', 'data-kind': o.note.seen ? 'success' : 'info', tabindex: '-1', 'data-keep': 'note-msg' },
+      el('p', { class: 'msg note-msg', 'data-kind': 'success', tabindex: '-1', 'data-keep': 'note-msg' },
         o.note.seen ? SEEN_MSG : SENT_MSG));
   } else if (o.noteOpen) {
     noteForm ??= makeNoteForm();

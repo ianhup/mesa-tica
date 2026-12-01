@@ -17,6 +17,29 @@ function el(tag, attrs = {}, ...children) {
 }
 
 const announce = (text) => ($('announce').textContent = text);
+
+// A refused field: its problem under it and the error border, or neither (005 FR-D2-07).
+function fieldError(field, text) {
+  const error = $(`${field.id}-error`);
+  error.textContent = text;
+  error.hidden = !text;
+  if (text) field.setAttribute('aria-invalid', 'true');
+  else field.removeAttribute('aria-invalid');
+}
+
+// Tab and Shift+Tab stay inside a question (005 FR-D2-18): a native modal dialog lets focus
+// leave for the browser's own controls.
+function keepFocusIn(dialog) {
+  dialog.addEventListener('keydown', (e) => {
+    if (e.key !== 'Tab') return;
+    const buttons = [...dialog.querySelectorAll('button')];
+    const i = buttons.indexOf(document.activeElement);
+    if (e.shiftKey ? i === 0 : i === buttons.length - 1) {
+      e.preventDefault();
+      buttons.at(e.shiftKey ? -1 : 0).focus();
+    }
+  });
+}
 const alertText = (text) => ($('alert').textContent = text);
 
 const TIMEOUT_MS = 5000; // a save with no answer by then has failed (research R9); polls are in poll.js
@@ -64,12 +87,24 @@ function showBoard() {
   setFilter('active');
   $('orders').replaceChildren(el('div', { class: 'block', 'data-kind': 'loading', role: 'status' }, 'Loading orders…'));
   pollBoard();
+  // Sent here by menu admin's Problems link (005 FR-D1-12): the list opens over the board.
+  if (location.hash === '#problems') {
+    history.replaceState(null, '', location.pathname);
+    $('problems').click();
+  }
 }
 
 let signingIn = false;
 $('sign-in-form').addEventListener('submit', async (event) => {
   event.preventDefault();
   if (signingIn) return;
+  // An empty field is refused here, under the field (005 FR-D2-07).
+  const empty = [['username', 'Enter your username'], ['password', 'Enter your password']]
+    .filter(([id, text]) => (fieldError($(id), $(id).value ? '' : text), !$(id).value));
+  if (empty.length) {
+    alertText(empty.map(([id]) => $(`${id}-error`).textContent).join('. '));
+    return $(empty[0][0]).focus();
+  }
   signingIn = true;
   const button = $('sign-in-button');
   button.dataset.busy = '';
@@ -194,7 +229,7 @@ function orderCard(o) {
         statusLabel(o.status)),
       el('p', { class: 'placed' }, 'Placed ', el('time', { datetime: o.placed.at }, o.placed.label)),
       el('ul', { class: 'lines' }, ...o.lines.map((l) => el('li', {}, `${l.quantity} × ${l.dishName}`))),
-      el('p', { class: 'order-total' }, 'Total ', el('span', { class: 'price' }, formatColones(o.total))),
+      el('p', { class: 'order-total' }, 'Total ', el('span', { class: 'price price-total' }, formatColones(o.total))),
       pickedUp(o)));
 }
 
@@ -260,6 +295,7 @@ $('panel').addEventListener('close', () => {
   cancelling = false;
   $('cancel-form').hidden = true;
   $('cancel-reason').value = '';
+  fieldError($('cancel-reason'), '');
   updateCount();
   hideMessage();
   if ($('problems-panel').open) (problemOpener(number) ?? $('problems-heading')).focus();
@@ -287,7 +323,7 @@ function showOrder(o) {
         el('span', { class: 'line-name' }, `${l.quantity} × ${l.dishName}`), ' ',
         el('span', { class: 'line-each' }, `${formatColones(l.price)} each`), ' ',
         el('span', { class: 'line-subtotal price' }, formatColones(l.subtotal))))),
-    el('p', { class: 'panel-total' }, 'Total ', el('span', { class: 'price' }, formatColones(o.total))),
+    el('p', { class: 'panel-total' }, 'Total ', el('span', { class: 'price price-total' }, formatColones(o.total))),
     pickedUp(o),
     o.status === 'Cancelled' && el('blockquote', { class: 'reason' }, o.cancellationReason),
     cancel && el('p', { class: 'cancelled-by' }, `Cancelled by ${cancel.employee} at ${cancel.time.label}`),
@@ -314,7 +350,8 @@ let sending = false; // a move is on its way: one at a time, so a double press c
 const moveEl = (to) => document.querySelector(`#panel-moves .move[data-to="${to}"]`);
 const updateCount = () => ($('cancel-count').textContent = `${$('cancel-reason').value.length} / 200`);
 
-function tell(text) {
+function tell(text, kind = 'error') {
+  $('panel-message').dataset.kind = kind;
   $('panel-message').textContent = text;
   $('panel-message').hidden = false;
   alertText(text);
@@ -326,7 +363,7 @@ function drawMoves() {
   $('cancel-form').hidden = !cancelling;
   const focused = document.activeElement?.closest('#panel-moves .move')?.dataset.to;
   $('panel-moves').replaceChildren(...(cancelling ? [] : shown.moves.map((to) =>
-    el('button', { class: `btn ${to === 'Cancelled' ? 'btn-secondary' : 'btn-primary'} move`, type: 'button', 'data-to': to },
+    el('button', { class: `btn ${to === 'Cancelled' ? 'btn-danger' : 'btn-primary'} move`, type: 'button', 'data-to': to },
       el('span', { class: 'idle' }, MOVE_TEXT[to]),
       el('span', { class: 'busy' }, 'Saving…')))));
   if (focused) moveEl(focused)?.focus();
@@ -358,6 +395,7 @@ $('collect-confirm').addEventListener('close', () => {
 });
 
 $('cancel-reason').addEventListener('input', updateCount);
+keepFocusIn($('collect-confirm'));
 $('cancel-form').addEventListener('submit', (event) => {
   event.preventDefault();
   send('Cancelled', $('confirm-cancel'));
@@ -365,6 +403,7 @@ $('cancel-form').addEventListener('submit', (event) => {
 $('keep-order').addEventListener('click', () => {
   cancelling = false;
   hideMessage();
+  fieldError($('cancel-reason'), '');
   drawMoves();
   moveEl('Cancelled')?.focus();
 });
@@ -410,14 +449,16 @@ async function send(to, button) {
   if (res?.status === 200) {
     cancelling = false;
     $('cancel-reason').value = '';
+    fieldError($('cancel-reason'), '');
     showOrder(body);
     announce(`Order #${number} is now ${body.status}`);
     (document.querySelector('#panel-moves .move') ?? $('panel-heading')).focus();
   } else if (res?.status === 409) {
     showOrder(body.order); // the typed reason stays in its field
-    tell(conflictText(body.order));
+    tell(conflictText(body.order), 'warning');
   } else if (res?.status === 422) {
     tell(refusalText(body));
+    if (/^reason_/.test(body?.reason)) fieldError($('cancel-reason'), refusalText(body));
   } else if (res?.status === 401) {
     showSignIn(ENDED, 'info');
   } else {

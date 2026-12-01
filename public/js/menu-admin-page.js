@@ -509,8 +509,9 @@ function choices(field, legend, ...labels) {
   return el('fieldset', { class: 'choices', id: field, 'data-field': field, 'data-notes': '' },
     el('legend', {}, legend), el('div', { class: 'choice-row' }, ...labels));
 }
+// text is a string, or the part it shows as (a tag in the shared .tag look).
 const choice = (type, name, value, text, checked) =>
-  el('label', { class: 'choice' }, el('input', { type, name, value, checked }), ` ${text}`);
+  el('label', { class: 'choice' }, el('input', { type, name, value, checked }), ' ', text);
 
 function openEditor(d) {
   const adding = !d;
@@ -523,8 +524,8 @@ function openEditor(d) {
     textField('description', 'Description', v.description, { textarea: true }),
     textField('ingredients', 'Ingredients', v.ingredients, { textarea: true, rows: 2, hint: 'Separate them with commas' }),
     textField('price', 'Price', v.price, { hint: 'In colones, for example 4500' }),
-    choices('tags', 'Tags', ...TAGS.map((t) => choice('checkbox', 'tags', t, t, v.tags.includes(t)))),
-    choices('containsNuts', 'Contains nuts',
+    choices('tags', 'Tags', ...TAGS.map((t) => choice('checkbox', 'tags', t, el('span', { class: 'tag' }, t), v.tags.includes(t)))),
+    choices('containsNuts', el('span', { class: 'nuts' }, 'Contains nuts'),
       choice('radio', 'containsNuts', 'yes', 'Yes', v.containsNuts === true),
       choice('radio', 'containsNuts', 'no', 'No', v.containsNuts === false)),
     adding && textField('stock', 'Stock left', '', { inputmode: 'numeric' }),
@@ -578,6 +579,18 @@ function showErrors(errors) {
 function formMessage(node) {
   $('editor-message').replaceChildren(...(node ? [node] : []));
 }
+
+// Tab and Shift+Tab stay inside the question (005 FR-D2-18): a native modal dialog lets focus
+// leave for the browser's own controls. The board has the same few lines for its question.
+$('confirm').addEventListener('keydown', (e) => {
+  if (e.key !== 'Tab') return;
+  const buttons = [$('confirm-safe'), $('confirm-go')];
+  const i = buttons.indexOf(document.activeElement);
+  if (e.shiftKey ? i === 0 : i === buttons.length - 1) {
+    e.preventDefault();
+    buttons.at(e.shiftKey ? -1 : 0).focus();
+  }
+});
 
 // Asks the confirm question; true when the second choice was picked (005 research R6).
 function ask(question, safe, go) {
@@ -715,3 +728,13 @@ $('sign-out').addEventListener('click', async () => {
 });
 
 start();
+
+// The problems badge, as on the board (005 FR-D1-12): the number of open notes, no number at 0.
+// The list's own poll handles a stale answer and a sign-in that ends.
+poll('/api/staff/problems', {
+  onData: ({ notes }) => {
+    $('problems-badge').textContent = notes.length ? String(notes.length) : '';
+    $('problems-badge').hidden = !notes.length;
+  },
+  onSignedOut: () => {},
+});
