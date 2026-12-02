@@ -17,3 +17,19 @@ T123 says that a `401` in step 3 means research R3 and T088's address rule have 
 The 10 wrong sign-ins stay in `RefusedSignIn` until a refusal more than 30 minutes later deletes them (research R3).
 
 **Left for Ian.** As T123 says, change research R3 and T088's address rule (the same choice as 001's T315), deploy, and run step 3 again. Run step 4 only on a test deploy.
+
+## Railway again (T123), after the X-Real-IP fix
+
+2026-12-02, 15:25 to 15:28 Costa Rica time, on https://mesa-tica-production.up.railway.app: deployment `5180544b` (commit `f7a0a97`, branch `14-iteration-2-fixes`), started at 15:22. The sign-in limit now reads `X-Real-IP` (research R3, T088). Step 3 with curl; step 2 from the browser's cookies (Playwright, Chromium).
+
+| Step | Result |
+|---|---|
+| 1. The deploy log | Pass for "no password": the deploy log of `5180544b` (read at 15:28) has no password. It shows "setup done" and no "created" lines, because luis and elena already existed. The "created" lines passed on `9a38a8e5` (above). |
+| 2. The sign-in cookie | Pass. Signed in as luis on `/staff` at 15:25: the cookie `mesa_staff` has `Secure`, `HttpOnly`, `SameSite=Strict` and `Path=/api/staff`. It was read from the browser, not with `curl -si`, so `Max-Age` was not seen. |
+| 3. The address check (research R3) | **Pass.** 15:26:58 to 15:27:01: 10 wrong sign-ins as luis, each with a different fake `X-Real-IP` and a different fake `X-Forwarded-For`, each gave `401`. The 11th, with another fake of each, gave `429` with `{"reason":"too_many_tries"}`, and a 12th with no header of ours gave `429` too. |
+| 4. Remove an employee | Not done. It needs `railway ssh` in the service, and it would take a demo account off the staff. |
+| 5. Speed (optional) | Not run. Same reason as above. |
+
+So Railway's edge sets `X-Real-IP` and the client's own value doesn't get through: the sign-in limit holds. This closes the first part of "Left for Ian" above. This computer can't sign in to the staff pages until 15:42 Costa Rica time (15 minutes after the 10th wrong sign-in).
+
+**Left for Ian.** Step 4, only on a test deploy. T123 stays open until it is done.

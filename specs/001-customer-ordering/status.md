@@ -42,3 +42,26 @@ Clean-up: all 8 test orders were cancelled on the board as luis, with the reason
 
 1. The order limit: as the spec's owner, choose the address rule for Railway (research R24 names `X-Real-IP` as the alternative it turned down), then deploy and run the first two rows again.
 2. The redeploy row: run `railway redeploy` (or push), wait for SUCCESS in `railway deployment list`, place one order on the live menu and check it is accepted. Then cancel it on the board and set that dish's stock back in menu admin.
+
+## Railway again (T315), after the X-Real-IP fix
+
+2026-12-02, 15:23 to 15:29 Costa Rica time, on https://mesa-tica-production.up.railway.app: deployment `5180544b` (commit `f7a0a97`, branch `14-iteration-2-fixes`), started at 15:22. The order limit now reads `X-Real-IP` (FR-A3-31). Every test order was one Iced tea, sent from one computer: orders 1 to 7 and the resend with curl, the last one on the menu page with Playwright (Chromium, 1280 px).
+
+| Step | Result |
+|---|---|
+| 5 orders, each with a different fake `X-Real-IP` and a different fake `X-Forwarded-For`, get `200` | **Pass.** 15:23:45 to 15:23:46, orders #9 to #13. |
+| The 6th, with another fake of each, gets `429` with the message on the page | **Pass.** The 6th got `429` with `{"reason":"too_many_orders"}`. At 15:24:50 one more order on the menu page, with no header of ours, got `429`, and the cart showed "Too many orders from this connection. Try again in a few minutes." No confirmation showed and no order was made. |
+| A 7th with no header of ours gets `429` | **Pass.** `429`. |
+| A resend of order 2 with its `submissionId` | **Pass.** `200` with #10, order 2's number. Nothing new was made. |
+| The Railway log lines show no address | **Pass.** The deploy log of `5180544b` (read at 15:28) has `POST /api/orders 200` 6 times and `POST /api/orders 429` 3 times, and no address. The only address-like text is `0.0.0.0` in "listening on". None of the fake addresses shows. |
+| After a redeploy a new order is accepted | Not done. It needs a redeploy, which is for Ian. |
+| A dish photo and a placeholder show on `/` from the Railway address only | Not checked again on this deploy. No dish has a photo now, and all 12 cards show the placeholder. The photo row passed on `9a38a8e5` (above). |
+
+So Railway's edge sets `X-Real-IP` and the customer's own value doesn't get through: from one computer the limit holds. This closes item 1 of "Left for Ian" above.
+
+Clean-up: orders #9 to #13 were cancelled on the board as luis at 15:26, with the reason "Test order from the live check, not a real order". Cancelling gave no stock back (FR-A5-09): Iced tea was at 45, and it was set back to 50 in menu admin (price ₡1,000, no photo, on sale). Then luis signed out. The Active board is empty. The Cancelled and All filters show #1 to #13 until midnight Costa Rica time, and the next order will be #14. This computer can place orders again from 15:39 (15 minutes after the 5th order).
+
+**Left for Ian.**
+
+1. The redeploy row, as in item 2 above. T315 stays open until it is done.
+2. The photo row: decide whether the pass on `9a38a8e5` counts for this deploy. If not, save a photo for one dish in menu admin, check it and the placeholders on `/`, then remove the photo.
