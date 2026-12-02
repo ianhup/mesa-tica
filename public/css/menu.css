@@ -9,13 +9,13 @@ main {
   padding: 0 var(--space-5) var(--space-6);
 }
 
-#open-status { margin-bottom: var(--space-5); }
+#open-status { margin-bottom: var(--space-6); }
 
 /* Two columns: the menu, and the cart column on the right. */
 .menu-layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr) var(--cart-width);
-  gap: var(--space-5);
+  gap: var(--space-6);
   align-items: start;
 }
 
@@ -23,7 +23,7 @@ main {
 .menu-tools {
   display: grid;
   gap: var(--space-3);
-  margin-bottom: var(--space-5);
+  margin-bottom: var(--space-6);
 }
 .search-field input { width: 100%; max-width: var(--read-max); }
 .filters {
@@ -49,7 +49,7 @@ main {
   padding: 0;
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(var(--card-min), 100%), 1fr));
-  gap: var(--space-4);
+  gap: var(--space-5);
 }
 
 .dish-grid > li { display: grid; }
@@ -57,45 +57,21 @@ main {
 .dish {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
+  padding: 0;
   overflow-wrap: anywhere;
 }
-.dish > * { margin: 0; }
-.dish-name { font-size: var(--text-lg); }
-/* Every card starts with a 4:3 photo frame (001 research R20): a photo of any shape fills it, or
-   the placeholder draws the dish icon in it, so a row's cards line up and nothing moves when a
-   photo arrives. */
-.dish-photo {
-  aspect-ratio: 4 / 3;
-  border-radius: var(--radius-sm);
-  background: var(--color-page);
-  overflow: hidden;
+/* The photo frame (parts.css) is the card's first child at its full width, with only the top
+   corners rounded; the card's padding goes to .dish-body under it (FR-D3-21). */
+.dish > .dish-photo { border-radius: var(--radius-md) var(--radius-md) 0 0; }
+.dish-body {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-4);
 }
-.dish-photo img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-.dish-photo-placeholder {
-  display: grid;
-  place-items: center;
-  height: 100%;
-}
-.dish-photo-placeholder::before {
-  content: "";
-  width: var(--space-8);
-  height: var(--space-8);
-  mask: url(/img/icons/dish.svg) center / contain no-repeat;
-  background-color: var(--color-muted);
-}
-@media (forced-colors: active) {
-  .dish-photo-placeholder::before {
-    forced-color-adjust: none;
-    background-color: CanvasText;
-  }
-}
-
+.dish-body > * { margin: 0; }
+.dish-name { font-size: var(--text-xl); }
 .tags {
   list-style: none;
   margin: 0;
@@ -108,7 +84,7 @@ main {
 .labels { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 
 /* The Add row sits at the bottom of the card, so a row's Add buttons line up. */
-.dish > .add-row { margin-top: auto; padding-top: var(--space-2); }
+.dish-body > .add-row { margin-top: auto; padding-top: var(--space-2); }
 .add-row > .field-error { margin-top: var(--space-2); }
 
 /* Cart column: sticky at the top of the window; lines scroll inside; total, off reason and

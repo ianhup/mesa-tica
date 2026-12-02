@@ -39,7 +39,8 @@ p { margin: 0 0 var(--space-3); }
 }
 
 /* Header: across the full window, its content in the middle column, as wide as the content under
-   it. Mesa Tica on the left, the staff nav on the right of the same row. */
+   it. Mesa Tica on the left, the staff nav on the right of the same row. Deep green above the band
+   (FR-D1-15): one fill that stops where the band's strip starts, so the band sits on the cream. */
 .site-header {
   position: relative;
   display: grid;
@@ -47,8 +48,11 @@ p { margin: 0 0 var(--space-3); }
     minmax(var(--space-5), 1fr) minmax(0, calc(var(--page-max) - 2 * var(--space-5))) minmax(var(--space-5), 1fr);
   align-items: center;
   gap: var(--space-3) 0;
-  padding: var(--space-4) 0 calc(var(--band-height) + var(--space-3));
+  padding: var(--space-5) 0 calc(var(--band-height) + var(--space-4));
+  background: linear-gradient(var(--color-primary), var(--color-primary)) top / 100% calc(100% - var(--band-height)) no-repeat;
 }
+/* The ring on the green: light, same width, style and offset (FR-D2-20). */
+.site-header :focus-visible { outline-color: var(--color-on-primary); }
 .site-header > * { grid-column: 2; grid-row: 1; }
 .site-header > .staff-nav { justify-self: end; }
 
@@ -78,7 +82,7 @@ p { margin: 0 0 var(--space-3); }
   min-height: var(--target-min);
   font-size: var(--text-2xl);
   font-weight: 700;
-  color: var(--color-highlight);
+  color: var(--color-on-primary);
   text-decoration: none;
 }
 
@@ -94,7 +98,7 @@ p { margin: 0 0 var(--space-3); }
   align-items: center;
   min-height: var(--target-min);
   padding: 0 var(--space-2);
-  color: var(--color-text);
+  color: var(--color-on-primary);
   font-weight: 700;
 }
 .staff-nav a[aria-current="page"] { text-decoration-thickness: var(--border-thick); }
@@ -256,6 +260,36 @@ fieldset.choices[aria-invalid="true"] .choice-row {
   padding: var(--space-4);
 }
 
+/* Dish photo frame (FR-D2-23): one 4:3 frame on the menu card and in the menu admin photo field.
+   A photo of any shape fills it, or the placeholder draws the dish icon in it (001 research R20),
+   so a row's frames are one size and nothing moves when a photo arrives. Nothing is placed over
+   it, and it never fades in. */
+.dish-photo {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  border-radius: var(--radius-md);
+  background: var(--color-page);
+  overflow: hidden;
+}
+.dish-photo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.dish-photo-placeholder {
+  display: grid;
+  place-items: center;
+  height: 100%;
+}
+.dish-photo-placeholder::before {
+  content: "";
+  width: var(--space-8);
+  height: var(--space-8);
+  mask: url(/img/icons/dish.svg) center / contain no-repeat;
+  background-color: var(--color-muted);
+}
+
 /* Message */
 @keyframes fade-in { from { opacity: 0; } }
 
@@ -393,6 +427,8 @@ ol.steps li[data-step="todo"] { --icon: url(/img/icons/todo.svg); color: var(--c
   font-weight: 400;
 }
 .price-total { font-size: var(--text-xl); font-weight: 700; }
+/* A dish card's price (FR-D2-24); a cart line keeps .price at body size, under the total. */
+.price-dish { font-size: var(--text-lg); font-weight: 700; }
 
 /* Badge */
 .badge {
@@ -506,14 +542,16 @@ dialog.panel > header h2 { margin: 0; }
   .block[data-kind="error"]::before,
   .nuts::before,
   .filter[aria-pressed="true"]::before,
-  ol.steps li[data-step]::before {
+  ol.steps li[data-step]::before,
+  .dish-photo-placeholder::before {
     forced-color-adjust: none;
     background-color: CanvasText;
   }
   .status, .tag, .nuts, .msg, .dish-label, .badge, .block, blockquote.reason { border-color: CanvasText; }
   .badge { border: var(--border-thin) solid CanvasText; }
   .filter[aria-pressed="true"] { border-color: Highlight; }
-  :focus-visible { outline: var(--focus-width) solid Highlight; }
+  :focus-visible, .site-header :focus-visible { outline: var(--focus-width) solid Highlight; }
+  .site-header { background-image: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {

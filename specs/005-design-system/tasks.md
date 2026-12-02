@@ -462,13 +462,13 @@ The registry and the counts were brought in line with the spec when it changed, 
 
 ### Before any code
 
-- [ ] T316 Check the starting point: 001 T306 (the photo or placeholder in `dishCard`) and T309, and 004 T289 to T291 (the photo field) are done, and `npm test` fails only on `FR-D6-07`'s missing review rows. This phase restyles what those tasks build, so it starts after them.
+- [X] T316 Check the starting point: 001 T306 (the photo or placeholder in `dishCard`) and T309, and 004 T289 to T291 (the photo field) are done, and `npm test` fails only on `FR-D6-07`'s missing review rows. This phase restyles what those tasks build, so it starts after them.
 
 ### Tests for iteration 2 (write first, see them fail)
 
-- [ ] T317 [P] [D1] In `test/d1-tokens.test.js`: `FR-D1-13` `--band-height` is at least `1.5rem`; `FR-D6-04` and `FR-D6-05` add to `PAIRS` the new `data-model.md` "Contrast pairs" row, `--color-on-primary` on `--color-primary` at 4.5 (text) and at 3 (the focus ring on the header). See the band check fail (`0.75rem` today).
-- [ ] T318 [D1] In `test/browser/design.test.js`, add a third server to `beforeAll`: at `MOMENT` with `demoSet`, then a JPEG made with `page.evaluate` on a `<canvas>` saved on M1 through `POST /api/staff/menu/M1` with luis's cookie (`staffFetch`), as 004 T284 does. No other server gets a photo, so the other design checks and every screenshot stay as they were (`contracts/browser-checks.md` "design.test.js").
-- [ ] T319 [D1] Add the D1 checks to `test/browser/design.test.js`, on all four pages at 1280 and 390 with the demo set (`contracts/tokens-and-parts.md` "Header and band", `contracts/layouts.md` "Every page"):
+- [X] T317 [P] [D1] In `test/d1-tokens.test.js`: `FR-D1-13` `--band-height` is at least `1.5rem`; `FR-D6-04` and `FR-D6-05` add to `PAIRS` the new `data-model.md` "Contrast pairs" row, `--color-on-primary` on `--color-primary` at 4.5 (text) and at 3 (the focus ring on the header). See the band check fail (`0.75rem` today).
+- [X] T318 [D1] In `test/browser/design.test.js`, add a third server to `beforeAll`: at `MOMENT` with `demoSet`, then a JPEG made with `page.evaluate` on a `<canvas>` saved on M1 through `POST /api/staff/menu/M1` with luis's cookie (`staffFetch`), as 004 T284 does. No other server gets a photo, so the other design checks and every screenshot stay as they were (`contracts/browser-checks.md` "design.test.js").
+- [X] T319 [D1] Add the D1 checks to `test/browser/design.test.js`, on all four pages at 1280 and 390 with the demo set (`contracts/tokens-and-parts.md` "Header and band", `contracts/layouts.md` "Every page"):
   - `FR-D1-05`: change the existing check. `.brand` is not `--color-highlight`, and a pressed `.filter` has the `--color-highlight` background and `--color-on-highlight` text.
   - `FR-D1-13`: the band's `::before` and `::after` are 24 px tall at 320, 390, 768, 1280 and 1920.
   - `FR-D1-15`: `.site-header`'s computed `background-image` is a gradient in `--color-primary` and its `background-size` leaves the bottom `--band-height` uncovered, so the band sits on the cream.
@@ -476,20 +476,20 @@ The registry and the counts were brought in line with the spec when it changed, 
   - `FR-D1-17`: from the boxes, at both widths: two `.dish` cards next to each other (across or down) are at least 24 px apart, and so are two board order cards, two menu admin rows or cards, and two cards on the tracking page; at least 32 px lie between the open message and the tools, the tools and the dish grid, the grid and the cart column (1280), the board's filter row and its columns, the menu admin heading row and the list.
 
   See them fail.
-- [ ] T320 [D2] Add the part checks to `test/browser/design.test.js` at 1280 and 390:
+- [X] T320 [D2] Add the part checks to `test/browser/design.test.js` at 1280 and 390:
   - `FR-D2-15`: the pressed filter's fill, text and `check` icon are as in T319, and the `look()` of an unpressed filter differs in background.
   - `FR-D2-20`: a focused `.brand`, staff link and Sign out have `outline-color` `--color-on-primary`; a focused Add and a field have `--color-focus`; the `outline-width`, `outline-style` and `outline-offset` are the same on all of them.
   - `FR-D2-23` (third server): M1's menu card `.dish-photo` and the M1 edit form's `.dish-photo` have the same `aspect-ratio` (4 / 3), background, `border-radius` and `img` `object-fit: cover`; D2's placeholder frame on `/` is the same width and height as M1's.
   - `FR-D2-24`: `.dish-name` is 24 px and 700; `.price-dish` is 20 px, 700 and `--color-highlight`; a cart line `.price` stays 16 px and 400, and `.price-total` is still larger and bolder than it.
 
   See them fail.
-- [ ] T321 [D3] Add the card layout checks to `test/browser/design.test.js`, on the third server and on the long-text server, at 1280 and 390:
+- [X] T321 [D3] Add the card layout checks to `test/browser/design.test.js`, on the third server and on the long-text server, at 1280 and 390:
   - `FR-D3-21` and `SC-010`: every `.dish` has `.dish-photo` as its first child; the frame's top and sides meet the card's inner border edge (within 1 px); every frame on the page has the same width and height, 4:3 within 1 px; the `h2` tops of the cards in one row are equal; the same with `/photos/*` answered `404` by `page.route` (the placeholder takes M1's photo's place).
   - `FR-D3-07`: at 1280 the grid has exactly three columns beside the cart.
   - `FR-D3-22`: no text or control box intersects a `.dish-photo` box.
 
   See them fail.
-- [ ] T322 [D6] Add to the forced-colors and motion checks in `test/browser/design.test.js`:
+- [X] T322 [D6] Add to the forced-colors and motion checks in `test/browser/design.test.js`:
   - `FR-D6-06`: with `forcedColors: 'active'`, `.site-header`'s `background-image` is `none`, and the focused staff link's outline still shows.
   - `FR-D6-01` (third server): with `/photos/*` held by `page.route`, releasing M1's photo starts no animation (`document.getAnimations()` stays empty).
 
@@ -497,21 +497,21 @@ The registry and the counts were brought in line with the spec when it changed, 
 
 ### Implementation for iteration 2
 
-- [ ] T323 [D1] In `public/css/tokens.css`, change the values only (`contracts/tokens-and-parts.md` "Tokens", research R14): `--text-lg` `1.25rem`, `--text-xl` `1.5rem`, `--text-2xl` `2rem`, `--band-height` `1.5rem`, `--card-min` `16rem`. Add, rename and remove nothing. Makes T317 and T319's FR-D1-13 pass.
-- [ ] T324 [D1] In `public/css/parts.css`, per `contracts/tokens-and-parts.md` "Header and band" and "Forced colors and reduced motion", using only tokens:
+- [X] T323 [D1] In `public/css/tokens.css`, change the values only (`contracts/tokens-and-parts.md` "Tokens", research R14): `--text-lg` `1.25rem`, `--text-xl` `1.5rem`, `--text-2xl` `2rem`, `--band-height` `1.5rem`, `--card-min` `16rem`. Add, rename and remove nothing. Makes T317 and T319's FR-D1-13 pass.
+- [X] T324 [D1] In `public/css/parts.css`, per `contracts/tokens-and-parts.md` "Header and band" and "Forced colors and reduced motion", using only tokens:
   - `.site-header` gets the one-gradient green fill that leaves the bottom `--band-height` to the cream, and the padding `--space-5` on top and `--band-height` plus `--space-4` at the bottom. The band's `::before` and `::after` stay as they are.
   - `.brand` is `--color-on-primary` (still `--text-2xl` and bold), and `.staff-nav a:not(.btn)` is `--color-on-primary`.
   - `.site-header :focus-visible` sets `outline-color: var(--color-on-primary)` and nothing else.
   - In `@media (forced-colors: active)`, `.site-header` has `background-image: none`.
 
   Makes T319's FR-D1-15 and -16, T320's FR-D2-20 and T322's FR-D6-06 pass.
-- [ ] T325 [D2] In `public/css/parts.css`, add the "Dish photo frame" part and `.price-dish` per `contracts/tokens-and-parts.md` "Parts": move the `.dish-photo`, its `img` and `.dish-photo-placeholder` rules from `public/css/menu.css` (001 T306) and the frame rules of the photo field from `public/css/menu-admin.css` (004 T290) into the one part, so both pages use the same rules. If 004 T289's photo in the edit form is not inside a `<div class="dish-photo">`, wrap it in one in `public/js/menu-admin-page.js`. Add `.price-dish { font-size: var(--text-lg); font-weight: 700; }`. Makes T320's FR-D2-23 pass.
-- [ ] T326 [D3] In `public/js/menu-page.js` and `public/css/menu.css`, per `contracts/layouts.md` "Menu page `/`", using only tokens: in `dishCard`, put everything after the `.dish-photo` frame in `<div class="dish-body">` and give the price `class="price price-dish"`; `article.card.dish` has no padding, `.dish-body` has `--space-4` and the flex column (so Add stays at the bottom), and the frame has only its top corners rounded; `.dish-name` is `--text-xl`; the grid's gap is `--space-5`, the gap between the menu and the cart column `--space-6`, and `#open-status` and `.menu-tools` have `--space-6` under them. Change nothing the page does or says. Makes T320's FR-D2-24, T321 and the menu part of T319's FR-D1-17 pass.
-- [ ] T327 [P] [D1] In `public/css/staff.css`, `public/css/menu-admin.css` and `public/css/tracking.css`, per `contracts/layouts.md` "Every page", using only tokens: `--space-5` between order cards, menu admin rows and cards, and the tracking page's cards; `--space-6` under the board's filter row and the menu admin heading row. Makes the rest of T319's FR-D1-17 pass.
+- [X] T325 [D2] In `public/css/parts.css`, add the "Dish photo frame" part and `.price-dish` per `contracts/tokens-and-parts.md` "Parts": move the `.dish-photo`, its `img` and `.dish-photo-placeholder` rules from `public/css/menu.css` (001 T306) and the frame rules of the photo field from `public/css/menu-admin.css` (004 T290) into the one part, so both pages use the same rules. If 004 T289's photo in the edit form is not inside a `<div class="dish-photo">`, wrap it in one in `public/js/menu-admin-page.js`. Add `.price-dish { font-size: var(--text-lg); font-weight: 700; }`. Makes T320's FR-D2-23 pass.
+- [X] T326 [D3] In `public/js/menu-page.js` and `public/css/menu.css`, per `contracts/layouts.md` "Menu page `/`", using only tokens: in `dishCard`, put everything after the `.dish-photo` frame in `<div class="dish-body">` and give the price `class="price price-dish"`; `article.card.dish` has no padding, `.dish-body` has `--space-4` and the flex column (so Add stays at the bottom), and the frame has only its top corners rounded; `.dish-name` is `--text-xl`; the grid's gap is `--space-5`, the gap between the menu and the cart column `--space-6`, and `#open-status` and `.menu-tools` have `--space-6` under them. Change nothing the page does or says. Makes T320's FR-D2-24, T321 and the menu part of T319's FR-D1-17 pass.
+- [X] T327 [P] [D1] In `public/css/staff.css`, `public/css/menu-admin.css` and `public/css/tracking.css`, per `contracts/layouts.md` "Every page", using only tokens: `--space-5` between order cards, menu admin rows and cards, and the tracking page's cards; `--space-6` under the board's filter row and the menu admin heading row. Makes the rest of T319's FR-D1-17 pass.
 
 ### Done gate for iteration 2
 
-- [ ] T328 Run `npm test` and `npm run test:browser`. Every suite passes, and every page test's `afterAll` finds all its states checked at 1280 and 390 with both sets (340 runs). The only expected failures are the 16 key states' `toHaveScreenshot`, since the header changed them all, and `d6-screenshots`' review rows. `FR-D4-07` must still pass at 390 × 700 with the taller header; if it doesn't, fix the top of the tracking page in `public/css/tracking.css`, not the band's height or the name's size.
+- [X] T328 Run `npm test` and `npm run test:browser`. Every suite passes, and every page test's `afterAll` finds all its states checked at 1280 and 390 with both sets (340 runs). The only expected failures are the 16 key states' `toHaveScreenshot`, since the header changed them all, and `d6-screenshots`' review rows. `FR-D4-07` must still pass at 390 × 700 with the taller header; if it doesn't, fix the top of the tracking page in `public/css/tracking.css`, not the band's height or the name's size.
 - [ ] T329 Review all 170 screenshots in `test/browser/screenshots/<page>/` and `status-labels-grayscale.png` against the visual checklist (no sideways scrolling, no cut-off or overlapping text, shared parts used, contrast passed, and the five labels told apart in grayscale), and fix what fails. The reviewer then updates `Review record.Date` on every review row whose Result is `pass`, and adds the review rows of the 7 new states at both widths that 001 T312 and 004 T294 haven't added yet, with the reviewer's own name in `Review record.Reviewer`. No row whose Result is `approved` is changed. When 001 T312 and 004 T294 are not done yet, this one review covers their screenshots too, and they are ticked with it. Run `npm test` and see `d6-screenshots`' `FR-D6-07` pass with 170 rows.
 - [ ] T330 Replace the 16 reference images only under FR-D6-09, in this order:
   1. The reviewer approves the 16 new key screenshots.
@@ -519,7 +519,7 @@ The registry and the counts were brought in line with the spec when it changed, 
   3. Only then run `npx playwright test --update-snapshots` once. When 001 T312 is not done yet, this one run also replaces its menu Open images.
   4. Run `npm run test:browser` and `npm test` again and see `toHaveScreenshot` and `d6-screenshots` pass.
 - [ ] T331 [P] Do the keyboard-only pass of quickstart section 5 on the header of all four pages at 1280 and 390 (the light focus ring on the green, never under the cart bar), and on the dish cards (Tab skips photos and placeholders). Write the date and result as one more line in `specs/005-design-system/status.md`, for D1. If T275 is not done yet, do this as part of it.
-- [ ] T332 Check that FR-D1-15 to FR-D1-17, FR-D2-23, FR-D2-24, FR-D3-21, FR-D3-22 and SC-010 each appear in at least one test name in this feature's own test files (T277's rule), list any gap with `grep`, and add the missing test.
+- [X] T332 Check that FR-D1-15 to FR-D1-17, FR-D2-23, FR-D2-24, FR-D3-21, FR-D3-22 and SC-010 each appear in at least one test name in this feature's own test files (T277's rule), list any gap with `grep`, and add the missing test.
 
 **Checkpoint**: `npm test` passes `d1-tokens` and `d6-screenshots`. `npm run test:browser` passes all 85 states with both sets, and the 16 reference images match their new approved rows. No token was added or renamed, and no class was added (`03-class.mmd` unchanged, research R12).
 

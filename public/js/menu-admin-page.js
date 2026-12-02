@@ -562,7 +562,7 @@ function photoField() {
   const error = p.error && ERRORS.photo_invalid;
   return el('fieldset', { class: 'photo-field', id: 'photo' },
     el('legend', {}, 'Photo'),
-    src ? el('div', { class: 'photo-frame' }, el('img', { src, alt: editing.name })) : el('p', { class: 'no-photo' }, 'No photo'),
+    src ? el('div', { class: 'dish-photo' }, el('img', { src, alt: editing.name })) : el('p', { class: 'no-photo' }, 'No photo'),
     p.preparing && el('p', { class: 'photo-status', id: 'photo-preparing', role: 'status' }, 'Preparing photo…'),
     el('div', { class: 'photo-actions' },
       el('label', { class: 'btn btn-secondary photo-pick' }, src ? 'Replace photo' : 'Add photo',

@@ -94,16 +94,18 @@ function dishCard(d) {
   return el('li', {},
     el('article', { class: 'card dish', 'data-code': d.code },
       photoFrame(d),
-      el('h2', { class: 'dish-name' }, d.name),
-      el('p', {}, el('span', { class: 'price' }, formatColones(d.price))),
-      el('p', {}, d.description),
-      el('p', {}, `Ingredients: ${d.ingredients.join(', ')}`),
-      d.tags.length > 0 && el('ul', { class: 'tags' }, ...d.tags.map((t) => el('li', {}, el('span', { class: 'tag' }, t)))),
-      (d.containsNuts || d.soldOut || low) && el('p', { class: 'labels' },
-        d.containsNuts && el('span', { class: 'nuts' }, 'Contains nuts'),
-        d.soldOut && el('span', { class: 'dish-label', 'data-kind': 'sold-out', id: `sold-${d.code}` }, 'Sold out'),
-        low && el('span', { class: 'dish-label', 'data-kind': 'low' }, low)),
-      el('div', { class: 'add-row' }, add, refused),
+      // The frame across the top at the card's full width, the rest under it (FR-D3-21).
+      el('div', { class: 'dish-body' },
+        el('h2', { class: 'dish-name' }, d.name),
+        el('p', {}, el('span', { class: 'price price-dish' }, formatColones(d.price))),
+        el('p', {}, d.description),
+        el('p', {}, `Ingredients: ${d.ingredients.join(', ')}`),
+        d.tags.length > 0 && el('ul', { class: 'tags' }, ...d.tags.map((t) => el('li', {}, el('span', { class: 'tag' }, t)))),
+        (d.containsNuts || d.soldOut || low) && el('p', { class: 'labels' },
+          d.containsNuts && el('span', { class: 'nuts' }, 'Contains nuts'),
+          d.soldOut && el('span', { class: 'dish-label', 'data-kind': 'sold-out', id: `sold-${d.code}` }, 'Sold out'),
+          low && el('span', { class: 'dish-label', 'data-kind': 'low' }, low)),
+        el('div', { class: 'add-row' }, add, refused)),
     ));
 }
 

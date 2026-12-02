@@ -464,9 +464,10 @@ test('FR-A1-13 with every photo held, names, prices and Add show and work, and t
   }
   await expect.poll(() => held.length).toBeGreaterThan(0);
   const m1 = card(page, 'M1');
-  const before = await m1.boundingBox();
   await addButton(page, 'Chicken casado').click();
   await expect(cartLine(page, 'Chicken casado')).toBeVisible();
+  // Measured after the click, which may scroll Add into view (005 iteration 2 made the cards taller).
+  const before = await m1.boundingBox();
   release();
   const img = m1.locator('.dish-photo img');
   await expect.poll(() => img.evaluate((i) => i.complete && i.naturalWidth)).toBeGreaterThan(0);

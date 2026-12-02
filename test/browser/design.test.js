@@ -7,18 +7,29 @@ import path from 'node:path';
 import { test, expect } from '@playwright/test';
 import { makeDataDir, runSetup, startServer, signIn, staffFetch, placeTracked, moveOrder, setDish, ROOT } from '../helpers.js';
 import { MOMENT, CLOSED_MOMENT } from './states.js';
-import { demoSet, longTextSet } from './data-sets.js';
+import { demoSet, longTextSet, photoFile } from './data-sets.js';
 
-// set → { server, roles }: one server per data set, both at MOMENT.
+// set → { server, roles }: one server per data set, all at MOMENT. 'photo' (iteration 2) is the
+// demo set with a JPEG saved on M1 through the menu admin route, as 004 T284 does; no other server
+// has a photo, so the other checks and every screenshot stay as they were.
 const shared = {};
 
-test.beforeAll(async () => {
-  for (const [set, fill] of Object.entries({ demo: demoSet, long: longTextSet })) {
+test.beforeAll(async ({ browser }) => {
+  for (const [set, fill] of Object.entries({ demo: demoSet, long: longTextSet, photo: demoSet })) {
     const dataDir = makeDataDir();
     runSetup(dataDir);
     const server = await startServer({ dataDir, now: MOMENT });
     shared[set] = { server, roles: await fill(server) };
   }
+  const { server } = shared.photo;
+  const page = await browser.newPage();
+  const photo = (await photoFile(page)).buffer.toString('base64');
+  await page.close();
+  const cookie = await signIn(server, 'luis');
+  const { dishes } = await (await staffFetch(server, '/api/staff/menu', { cookie })).json();
+  const { version } = dishes.find((d) => d.code === 'M1');
+  const res = await staffFetch(server, '/api/staff/menu/M1', { method: 'POST', cookie, body: { version, changes: { photo } } });
+  if (res.status !== 200) throw new Error(`photo save got ${res.status}: ${await res.text()}`);
 });
 
 test.afterAll(async () => {
@@ -159,13 +170,14 @@ test('FR-D1-04 Add, Place order, Sign in, Save, Start preparing and I got it are
   }
 });
 
-test('FR-D1-05 the brand, prices, the cart count, the problems badge, a picked filter and the current step are terracotta', async ({ page }) => {
+test('FR-D1-05 prices, the cart count, the problems badge, a picked filter and the current step are terracotta, and the brand is not', async ({ page }) => {
   for (const width of WIDTHS) {
     const at = (what) => `${what} at ${width}`;
     for (const name of PAGES) {
       await open(page, name, { width, role: 'preparing' });
       const hi = await tokenColor(page, '--color-highlight');
-      expect(await css(page.locator('.brand'), 'color'), at(`${name} brand`)).toBe(hi);
+      const onHi = await tokenColor(page, '--color-on-highlight');
+      expect(await css(page.locator('.brand'), 'color'), at(`${name} brand`)).not.toBe(hi);
       if (name === 'menu') {
         expect(await css(page.locator('article.dish .price'), 'color'), at('menu price')).toBe(hi);
         await page.locator('article.dish button.add').first().click();
@@ -176,12 +188,14 @@ test('FR-D1-05 the brand, prices, the cart count, the problems badge, a picked f
         await expect(tag).toHaveAttribute('aria-pressed', 'true');
         await page.mouse.move(0, 0);
         expect(await css(tag, 'background-color'), at('picked menu filter')).toBe(hi);
+        expect(await css(tag, 'color'), at('picked menu filter text')).toBe(onHi);
       }
       if (name === 'staff') {
         await expect(page.locator('#problems-badge')).toBeVisible();
         expect(await css(page.locator('#problems-badge'), 'background-color'), at('problems badge')).toBe(hi);
         await page.mouse.move(0, 0);
         expect(await css(page.locator('.filter[aria-pressed="true"]'), 'background-color'), at('picked board filter')).toBe(hi);
+        expect(await css(page.locator('.filter[aria-pressed="true"]'), 'color'), at('picked board filter text')).toBe(onHi);
       }
       if (name === 'tracking') expect(await css(page.locator('ol.steps li[data-step="current"]'), 'color'), at('current step')).toBe(hi);
     }
@@ -310,6 +324,99 @@ test('FR-D1-13 FR-D1-14 the oxcart band runs under the header on every page: ful
   }
 });
 
+// --- D1, iteration 2: the green header, the bigger band, more space (FR-D1-13, -15 to -17) ---
+
+test('FR-D1-13 the band\'s two halves are 24 px tall at 320, 390, 768, 1280 and 1920', async ({ page }) => {
+  for (const name of PAGES) {
+    await open(page, name);
+    const header = page.locator('header.site-header');
+    for (const width of [320, 390, 768, 1280, 1920]) {
+      await page.setViewportSize({ width, height: 900 });
+      for (const pseudo of ['::before', '::after']) {
+        expect(await css(header, 'height', pseudo), `${name} header${pseudo} at ${width}`).toBe('24px');
+      }
+    }
+  }
+});
+
+test('FR-D1-15 the header is filled with deep green above the band, and the band sits on the cream', async ({ page }) => {
+  for (const name of PAGES) for (const width of WIDTHS) {
+    await open(page, name, { width });
+    const header = page.locator('header.site-header');
+    const what = `${name} at ${width}`;
+    const green = await tokenColor(page, '--color-primary');
+    expect(await css(header, 'background-color'), `${what}: no fill under the band`).toBe('rgba(0, 0, 0, 0)');
+    expect(await css(header, 'background-image'), `${what}: one green fill`).toBe(`linear-gradient(${green}, ${green})`);
+    expect(await css(header, 'background-repeat'), what).toBe('no-repeat');
+    expect(await css(header, 'background-position-y'), `${what}: from the top`).toMatch(/^0(%|px)$/);
+    const band = await tokenPx(page, '--band-height');
+    expect(await css(header, 'background-size'), `${what}: the bottom ${band} px left to the cream`).toBe(`100% calc(100% - ${band}px)`);
+  }
+});
+
+test('FR-D1-16 Mesa Tica is 32 px, bold and light on the green, and so are the staff links', async ({ page }) => {
+  for (const name of PAGES) for (const width of WIDTHS) {
+    await open(page, name, { width });
+    const what = `${name} at ${width}`;
+    const light = await tokenColor(page, '--color-on-primary');
+    const brand = page.locator('.brand');
+    expect(await css(brand, 'font-size'), `${what}: brand size`).toBe('32px');
+    expect(Number(await css(brand, 'font-weight')), `${what}: brand weight`).toBeGreaterThanOrEqual(700);
+    expect(await css(brand, 'color'), `${what}: brand color`).toBe(light);
+    if (name === 'staff' || name === 'menu-admin') {
+      const links = page.locator('.staff-nav a:not(.btn)');
+      expect(await links.count(), `${what}: staff links`).toBeGreaterThan(0);
+      for (const color of await links.evaluateAll((ls) => ls.map((l) => getComputedStyle(l).color))) {
+        expect(color, `${what}: staff link color`).toBe(light);
+      }
+    }
+  }
+});
+
+// The smallest space between two of the boxes that sit next to each other, across or down. Two
+// boxes that share neither a row nor a column sit diagonally and don't count.
+const minGap = (locator) => locator.evaluateAll((els) => {
+  const r = els.filter((e) => e.checkVisibility()).map((e) => e.getBoundingClientRect());
+  let min = Infinity;
+  for (let i = 0; i < r.length; i++) for (let j = i + 1; j < r.length; j++) {
+    const [a, b] = [r[i], r[j]];
+    if (a.top < b.bottom && b.top < a.bottom) min = Math.min(min, Math.max(b.left - a.right, a.left - b.right));
+    else if (a.left < b.right && b.left < a.right) min = Math.min(min, Math.max(b.top - a.bottom, a.top - b.bottom));
+  }
+  return min;
+});
+// The space from the bottom of one box to the top of the one under it.
+const spaceUnder = (page, above, below) => page.evaluate(([a, b]) =>
+  document.querySelector(b).getBoundingClientRect().top - document.querySelector(a).getBoundingClientRect().bottom, [above, below]);
+
+test('FR-D1-17 cards next to each other are 24 px or more apart, and sections 32 px or more', async ({ page }) => {
+  const cards = async (locator, what) => {
+    await expect(locator.nth(1), `${what}: two or more`).toBeVisible();
+    expect(await minGap(locator), what).toBeGreaterThanOrEqual(24 - 0.5);
+  };
+  const section = async (above, below, what) => expect(await spaceUnder(page, above, below), what).toBeGreaterThanOrEqual(32 - 0.5);
+  for (const width of WIDTHS) {
+    const at = (what) => `${what} at ${width}`;
+    await open(page, 'menu', { width });
+    await cards(page.locator('article.dish'), at('dish cards'));
+    await section('#open-status', '.menu-layout', at('the open message and the tools'));
+    await section('#menu-tools', '#dishes', at('the tools and the dish grid'));
+    if (width === 1280) {
+      const gap = await page.evaluate(() => document.querySelector('#cart').getBoundingClientRect().left - document.querySelector('.menu-main').getBoundingClientRect().right);
+      expect(gap, at('the dish grid and the cart column')).toBeGreaterThanOrEqual(32 - 0.5);
+    }
+    await open(page, 'staff', { width });
+    await section('.board-tools', '#orders', at('the board\'s filter row and its columns'));
+    await page.getByRole('button', { name: 'All', exact: true }).click();
+    await cards(page.locator('article.order-card'), at('board order cards'));
+    await open(page, 'menu-admin', { width });
+    await section('.admin-head', '#dishes', at('the menu admin heading row and the list'));
+    await cards(page.locator('article.dish-admin'), at('menu admin rows'));
+    await open(page, 'tracking', { width, role: 'ready' });
+    await cards(page.locator('main.track .card'), at('tracking cards'));
+  }
+});
+
 // --- D2: the same parts everywhere ---
 
 const SIDES = ['top', 'right', 'bottom', 'left'];
@@ -342,10 +449,11 @@ test('FR-D2-01 SC-008 each shared part looks the same on every page it shows on'
     await open(page, 'menu', { width });
     await page.mouse.move(0, 0);
     await take('btn-primary', 'menu', page.locator('article.dish .btn-primary'));
+    // Iteration 2: a menu card's padding is on .dish-body, under the photo frame (FR-D3-21).
     await take('card', 'menu', page.locator('article.dish.card'));
+    seen.card.at(-1)[1].padding = await css(page.locator('article.dish .dish-body'), 'padding');
     await take('tag', 'menu', page.locator('article.dish .tag'));
     await take('nuts', 'menu', page.locator('article.dish .nuts'));
-    await take('price', 'menu', page.locator('article.dish .price'));
     await take('filter', 'menu', page.locator('#filters .filter[aria-pressed="false"]'));
     await take('field', 'menu', page.locator('#search'));
     await open(page, 'staff', { width, signedIn: false });
@@ -380,6 +488,8 @@ test('FR-D2-01 SC-008 each shared part looks the same on every page it shows on'
     await page.locator('article.dish button.add').first().click();
     await take('badge', 'menu', page.locator('#cart-count'));
     await take('price-total', 'menu', page.locator('#cart-total'));
+    // A dish card's own price is the bigger price-dish (FR-D2-24); a cart line has the plain part.
+    await take('price', 'menu', page.locator('.cart-line .price'));
     for (const [part, looks] of Object.entries(seen)) {
       for (const [where, l] of looks.slice(1)) expect(l, `${part} on ${where} at ${width} is as on ${looks[0][0]}`).toEqual(looks[0][1]);
     }
@@ -624,13 +734,16 @@ test('FR-D2-15 a picked filter has aria-pressed, the check icon and the terracot
   for (const width of WIDTHS) {
     await open(page, 'menu', { width });
     const f = page.locator('#filters .filter').first();
-    expect(icon(await look(f)), 'no icon when not picked').toBe('none');
+    const unpicked = await look(f);
+    expect(icon(unpicked), 'no icon when not picked').toBe('none');
     await f.click();
     await page.mouse.move(0, 0);
     await expect(f).toHaveAttribute('aria-pressed', 'true');
     const l = await look(f);
     expect(icon(l), `picked filter icon at ${width}`).toMatch(/\/img\/icons\/check\.svg"\)$/);
     expect(l['background-color']).toBe(await tokenColor(page, '--color-highlight'));
+    expect(l.color, `picked filter text at ${width}`).toBe(await tokenColor(page, '--color-on-highlight'));
+    expect(unpicked['background-color'], `an unpicked filter's fill differs at ${width}`).not.toBe(l['background-color']);
   }
 });
 
@@ -675,6 +788,59 @@ test('FR-D2-19 every price is ₡ with thousands commas in .price, and a total i
   await prices('menu admin');
   await open(page, 'tracking');
   await prices('the tracking page');
+});
+
+// --- D2, iteration 2: the photo frame and the bigger dish name and price (FR-D2-23, -24) ---
+
+// The look of a photo frame that FR-D2-23 compares: the part's shape, fill and top corners (on a
+// menu card only the top corners are rounded, contracts/tokens-and-parts.md "Dish photo frame").
+const frameLook = (locator) => locator.first().evaluate((f) => {
+  const s = getComputedStyle(f);
+  const img = f.querySelector('img');
+  return {
+    aspect: s.aspectRatio, background: s.backgroundColor,
+    topLeft: s.borderTopLeftRadius, topRight: s.borderTopRightRadius,
+    fit: img && getComputedStyle(img).objectFit,
+  };
+});
+
+test('FR-D2-23 the dish photo frame is one part on the menu card and in the menu admin edit form', async ({ page }) => {
+  for (const width of WIDTHS) {
+    await open(page, 'menu', { width, set: 'photo' });
+    const m1 = page.locator('article.dish[data-code="M1"] .dish-photo');
+    await expect(m1.locator('img')).toHaveCount(1);
+    const radius = `${await tokenPx(page, '--radius-md')}px`;
+    const card = await frameLook(m1);
+    expect(card, `menu card at ${width}`).toEqual({ aspect: '4 / 3', background: await tokenColor(page, '--color-page'), topLeft: radius, topRight: radius, fit: 'cover' });
+    const d2 = page.locator('article.dish[data-code="D2"] .dish-photo');
+    await expect(d2.locator('.dish-photo-placeholder')).toHaveCount(1);
+    const [a, b] = [await size(d2), await size(m1)];
+    for (const side of ['width', 'height']) expect(Math.abs(a[side] - b[side]), `the placeholder's frame ${side} at ${width}`).toBeLessThanOrEqual(1);
+    await open(page, 'menu-admin', { width, set: 'photo' });
+    await ADMIN_EDIT(page, 'M1').click();
+    const form = page.locator('#editor .dish-photo');
+    await expect(form.locator('img')).toBeVisible();
+    expect(await frameLook(form), `edit form at ${width}`).toEqual(card);
+  }
+});
+
+test('FR-D2-24 a dish name is 24 px bold, its price 20 px bold terracotta, and a cart line price stays body size', async ({ page }) => {
+  for (const width of WIDTHS) {
+    await open(page, 'menu', { width });
+    const name = await look(page.locator('article.dish .dish-name'));
+    expect([name['font-size'], name['font-weight']], `dish name at ${width}`).toEqual(['24px', '700']);
+    const price = page.locator('article.dish .price');
+    await expect(price.first(), `dish price at ${width}`).toHaveClass(/\bprice-dish\b/);
+    const p = await look(price);
+    expect([p['font-size'], p['font-weight'], p.color], `dish price at ${width}`).toEqual(['20px', '700', await tokenColor(page, '--color-highlight')]);
+    await page.locator('article.dish button.add').first().click();
+    if (width < 960) await page.getByRole('button', { name: 'View cart' }).click();
+    const line = await look(page.locator('.cart-line .price'));
+    expect([line['font-size'], line['font-weight']], `cart line price at ${width}`).toEqual(['16px', '400']);
+    const total = await look(page.locator('#cart-total'));
+    expect(Number.parseFloat(total['font-size']), `total at ${width}`).toBeGreaterThan(Number.parseFloat(line['font-size']));
+    expect(Number(total['font-weight']), `total at ${width}`).toBeGreaterThan(Number(line['font-weight']));
+  }
 });
 
 test('FR-D2-21 the cart count and the problems badge are .badge with the number as their text', async ({ page }) => {
@@ -939,25 +1105,36 @@ test('FR-D2-18 a confirm dialog takes focus, keeps it, closes on Escape with not
   }
 });
 
-test('FR-D2-20 every focused control on every page has the same 3 px focus ring', async ({ page }) => {
+// Iteration 2: on the green header the ring is --color-on-primary; its width, style and offset stay.
+test('FR-D2-20 every focused control on every page has the same 3 px focus ring, light on the green header', async ({ page }) => {
   for (const name of PAGES) {
     await open(page, name, { role: 'ready' });
-    const want = { style: 'solid', width: '3px', color: await tokenColor(page, '--color-focus'), offset: '2px' };
-    const rings = new Set();
+    const want = { style: 'solid', width: '3px', offset: '2px' };
+    const color = { header: await tokenColor(page, '--color-on-primary'), main: await tokenColor(page, '--color-focus') };
+    const rings = { header: new Set(), main: new Set() };
     for (let i = 0; i < 15; i++) {
       await page.keyboard.press('Tab');
       const ring = await page.evaluate(() => {
         const e = document.activeElement;
         if (!e || e === document.body) return null;
         const s = getComputedStyle(e);
-        return { what: `${e.tagName} ${e.textContent.trim().slice(0, 20)}`, style: s.outlineStyle, width: s.outlineWidth, color: s.outlineColor, offset: s.outlineOffset };
+        return { what: `${e.tagName} ${e.textContent.trim().slice(0, 20)}`, where: e.closest('.site-header') ? 'header' : 'main', style: s.outlineStyle, width: s.outlineWidth, color: s.outlineColor, offset: s.outlineOffset };
       });
       if (!ring) continue;
-      const { what, ...got } = ring;
-      expect(got, `${name}: ${what}`).toEqual(want);
-      rings.add(what);
+      const { what, where, ...got } = ring;
+      expect(got, `${name}: ${what}`).toEqual({ ...want, color: color[where] });
+      rings[where].add(what);
     }
-    expect(rings.size, `${name}: controls reached`).toBeGreaterThan(1);
+    expect(rings.header.size, `${name}: header controls reached`).toBeGreaterThan(0);
+    expect(rings.main.size, `${name}: content controls reached`).toBeGreaterThan(0);
+    if (name === 'menu') {
+      expect([...rings.header], 'the brand').toContain('A Mesa Tica');
+      expect([...rings.main].some((w) => w.startsWith('INPUT')), 'a field').toBe(true);
+      expect([...rings.main].some((w) => w.startsWith('BUTTON Add')), 'Add').toBe(true);
+    }
+    if (name === 'staff') {
+      expect([...rings.header], 'a staff link and Sign out').toEqual(expect.arrayContaining(['A Board', 'BUTTON Sign out']));
+    }
   }
 });
 
@@ -1030,6 +1207,76 @@ test('FR-D3-07 at 1280 the dish grid has 2 or more columns, the cart is on its r
   expect(r.top, 'cart top in the window').toBeGreaterThanOrEqual(0);
   expect(r.bottom, 'cart bottom in the window').toBeLessThanOrEqual(h);
 });
+
+// --- D3, iteration 2: the photo frame across the top of every dish card (FR-D3-21, -22, SC-010) ---
+
+// Each card's frame and the card's inner border edge, its h2 top, and every text and control box
+// in it, in page coordinates.
+const dishCards = (page) => page.locator('article.dish').evaluateAll((cards) => cards.map((c) => {
+  const r = c.getBoundingClientRect();
+  const s = getComputedStyle(c);
+  const inner = {
+    left: r.left + Number.parseFloat(s.borderLeftWidth), right: r.right - Number.parseFloat(s.borderRightWidth),
+    top: r.top + Number.parseFloat(s.borderTopWidth),
+  };
+  const frame = c.firstElementChild;
+  const f = frame.getBoundingClientRect();
+  const boxes = [];
+  const walk = document.createTreeWalker(c, NodeFilter.SHOW_TEXT);
+  for (let t = walk.nextNode(); t; t = walk.nextNode()) {
+    if (!t.textContent.trim() || !t.parentElement.checkVisibility() || t.parentElement.closest('.vh')) continue;
+    const range = document.createRange();
+    range.selectNodeContents(t);
+    for (const b of range.getClientRects()) boxes.push({ what: t.textContent.trim().slice(0, 20), b: b.toJSON() });
+  }
+  for (const e of c.querySelectorAll('button, a, input, select, textarea')) if (e.checkVisibility()) boxes.push({ what: e.tagName, b: e.getBoundingClientRect().toJSON() });
+  return {
+    code: c.dataset.code, first: frame.className, inner,
+    frame: { left: f.left, right: f.right, top: f.top, width: f.width, height: f.height },
+    h2: c.querySelector('h2').getBoundingClientRect().top,
+    over: boxes.filter(({ b }) => b.left < f.right && f.left < b.right && b.top < f.bottom && f.top < b.bottom).map(({ what }) => what),
+  };
+}));
+
+async function expectFramedCards(page, what) {
+  const cards = await dishCards(page);
+  expect(cards.length, what).toBeGreaterThan(1);
+  const { width, height } = cards[0].frame;
+  expect(Math.abs(width / height - 4 / 3) * height, `${what}: the frame is 4:3`).toBeLessThanOrEqual(1);
+  const rows = new Map();
+  for (const c of cards) {
+    const at = `${what}, ${c.code}`;
+    expect(c.first, `${at}: the frame is the first child`).toBe('dish-photo');
+    for (const side of ['left', 'right', 'top']) expect(Math.abs(c.frame[side] - c.inner[side]), `${at}: the frame meets the card's ${side} edge`).toBeLessThanOrEqual(1);
+    expect(Math.abs(c.frame.width - width), `${at}: frame width`).toBeLessThanOrEqual(1);
+    expect(Math.abs(c.frame.height - height), `${at}: frame height`).toBeLessThanOrEqual(1);
+    expect(c.over, `${at}: nothing over the frame (FR-D3-22)`).toEqual([]);
+    const row = Math.round(c.frame.top);
+    rows.set(row, [...(rows.get(row) ?? []), c.h2]);
+  }
+  for (const tops of rows.values()) expect(Math.max(...tops) - Math.min(...tops), `${what}: the names of a row start at one height`).toBeLessThanOrEqual(1);
+}
+
+for (const set of ['photo', 'long']) {
+  test(`FR-D3-21 SC-010 FR-D3-22 FR-D3-07 on the ${set} set every dish card starts with a full-width 4:3 frame of one size, and nothing sits on it`, async ({ page }) => {
+    for (const width of WIDTHS) {
+      await open(page, 'menu', { width, set });
+      if (set === 'photo') await expect(page.locator('article.dish[data-code="M1"] .dish-photo img')).toHaveCount(1);
+      await expectFramedCards(page, `${set} at ${width}`);
+      if (width === 1280) {
+        const lefts = await page.locator('article.dish').evaluateAll((cards) => new Set(cards.map((c) => Math.round(c.getBoundingClientRect().left))).size);
+        expect(lefts, `${set}: three columns beside the cart at 1280`).toBe(3);
+      }
+      // A photo that can't load: the placeholder takes its place in a frame of the same size.
+      await page.route('**/photos/*', (route) => route.fulfill({ status: 404 }));
+      await page.reload();
+      await expect(page.locator('article.dish').first()).toBeVisible();
+      await expect(page.locator('article.dish .dish-photo img')).toHaveCount(0);
+      await expectFramedCards(page, `${set} at ${width}, photos answered 404`);
+      await page.unroute('**/photos/*');
+    }
+  });
+}
 
 test('FR-D3-08 with 20 cart lines the lines scroll inside the cart and the total and Place order stay in the window', async ({ page }) => {
   await open(page, 'menu', { width: 1280, set: 'long' });
@@ -1903,6 +2150,25 @@ test('FR-D6-01 FR-D6-02 the phone cart, the panels, a message and a press move o
   }
 });
 
+test('FR-D6-01 a dish photo that arrives late starts no animation', async ({ page }) => {
+  let release;
+  const held = new Promise((done) => { release = done; });
+  await page.route('**/photos/*', async (route) => {
+    await held;
+    await route.continue();
+  });
+  await open(page, 'menu', { set: 'photo' });
+  const img = page.locator('article.dish[data-code="M1"] .dish-photo img');
+  await expect(img).toHaveCount(1);
+  expect(await img.evaluate((i) => i.complete && i.naturalWidth), 'the photo is held').toBeFalsy();
+  await settle(page);
+  await startRecording(page);
+  release();
+  await expect.poll(() => img.evaluate((i) => i.complete && i.naturalWidth)).toBeGreaterThan(0);
+  expect(await recorded(page, 400), 'when the photo arrives').toEqual([]);
+  await page.unroute('**/photos/*');
+});
+
 test('FR-D6-01 a status label fades only when the status really changes, on the board and the tracking page', async ({ page }) => {
   const server = await freshServer();
   const { number, token } = await placeTracked(server);
@@ -2013,6 +2279,17 @@ test('FR-D6-06 in forced colors the labels, tags, warning, messages and focus ri
     expect(await css(l, 'background-color', '::before'), `${where} icon`).toBe(await systemColor(page, 'CanvasText'));
   };
   await open(page, 'staff');
+  // Iteration 2: the green fill goes, so the header is the system's own background, and the
+  // focused staff link's ring still shows.
+  expect(await css(page.locator('header.site-header'), 'background-image'), 'the header fill').toBe('none');
+  const board = nav(page).getByRole('link', { name: 'Board', exact: true });
+  await board.focus();
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Tab');
+  await expect(board).toBeFocused();
+  expect(await css(board, 'outline-style'), 'the staff link\'s focus ring').not.toBe('none');
+  expect(parseFloat(await css(board, 'outline-width')), 'the staff link\'s focus ring').toBeGreaterThanOrEqual(2);
+  expect(await css(board, 'outline-color'), 'the staff link\'s focus ring').toBe(await systemColor(page, 'Highlight'));
   await keepsBorder('status', page.locator('article.order-card .status'));
   await keepsBorder('problems badge', page.locator('#problems-badge'));
   await iconInText('status', page.locator('article.order-card .status'));

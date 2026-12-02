@@ -39,9 +39,9 @@
   --font-body: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --text-sm: 0.875rem;
   --text-md: 1rem;
-  --text-lg: 1.125rem;
-  --text-xl: 1.375rem;
-  --text-2xl: 1.75rem;
+  --text-lg: 1.25rem;
+  --text-xl: 1.5rem;
+  --text-2xl: 2rem;
   --text-3xl: 2.5rem;
   --leading-body: 1.5;
   --leading-tight: 1.2;
@@ -68,12 +68,12 @@
   /* Layout */
   --target-min: 2.75rem;
   --icon-size: 1.25em;
-  --band-height: 0.75rem;
+  --band-height: 1.5rem;
   --page-max: 80rem;
   --read-max: 40rem;
   --cart-width: 22rem;
   --panel-width: 36rem;
-  --card-min: 17rem;
+  --card-min: 16rem;
   --signin-width: 24rem;
   --bar-height: 4.5rem;
   --size-screen: 100dvh;
