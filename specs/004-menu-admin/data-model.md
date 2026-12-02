@@ -168,7 +168,8 @@ and that write isn't a staff change: no new `version` and no `DishChange` row.
 ## Seed data
 
 No new seed rows, and no seed photos: every dish starts with `photoId NULL`, so the demo set shows
-no photos and the approved reference images stay as they are (research R20). Existing dishes get
+no photos. The approved reference images stay as they are (research R20), except the menu Open images,
+which change for 001's placeholder (001 FR-A1-12, T312). Existing dishes get
 `version = 1` from the column default and have no `added` row, so their history ends with "Added at setup" (research R9). Tests that need other states write
 the temporary DB directly, as in 001. The load test (SC-001) adds dishes through
 `POST /api/staff/menu` until there are 100.

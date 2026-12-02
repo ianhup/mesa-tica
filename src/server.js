@@ -7,6 +7,7 @@ import { openDb } from './db.js';
 import { RestaurantStore } from './data/restaurant-store.js';
 import { OrderStore } from './data/order-store.js';
 import { OrderingController } from './ordering/ordering-controller.js';
+import { OrderLimit } from './ordering/order-limit.js';
 import { StaffStore } from './data/staff-store.js';
 import { StaffController, STATUSES } from './staff/staff-controller.js';
 import { TrackingController } from './tracking/tracking-controller.js';
@@ -65,7 +66,11 @@ const db = openDb();
 const restaurantStore = new RestaurantStore(db);
 const orderStore = new OrderStore(db);
 const staffStore = new StaffStore(db);
-const ordering = new OrderingController({ restaurantStore, orderStore, now });
+// 5 orders per address in 15 minutes (FR-A3-28). TEST_ORDER_LIMIT counts only beside TEST_NOW,
+// which Railway never has, so it can't lift the limit in production (research R22).
+const testLimit = Number(process.env.TEST_ORDER_LIMIT);
+const orderLimit = new OrderLimit({ max: testNow !== null && Number.isSafeInteger(testLimit) && testLimit >= 1 ? testLimit : 5 });
+const ordering = new OrderingController({ restaurantStore, orderStore, orderLimit, now });
 const staff = new StaffController({ orderStore, staffStore, now, timeZone: restaurantStore.readRestaurant().timeZone });
 const tracking = new TrackingController({ orderStore, restaurantStore, now });
 const menuAdmin = new MenuAdminController({ restaurantStore, orderStore, now, timeZone: restaurantStore.readRestaurant().timeZone });
@@ -74,14 +79,16 @@ const isObject = (v) => typeof v === 'object' && v !== null && !Array.isArray(v)
 
 const SUBMISSION_ID = /^[A-Za-z0-9_-]{16,64}$/;
 
-// POST /api/orders: 400 for a bad body, 200 with the order, 422 with the refusal.
-// Fields other than submissionId and items are ignored (no personal data is ever read).
-function postOrder({ body }) {
+// POST /api/orders: 400 for a bad body, 200 with the order, 429 at the order limit, 422 with any
+// other refusal. Fields other than submissionId and items are ignored (no personal data is ever
+// read). The address goes only to the order limit; it is never stored or logged (FR-A3-33).
+function postOrder({ body, req }) {
   if (!isObject(body) || typeof body.submissionId !== 'string' || !SUBMISSION_ID.test(body.submissionId)) {
     return { status: 400, json: { reason: 'bad_request' } };
   }
-  const { order, refusal } = ordering.placeOrder(body.submissionId, body.items);
-  return order ? { json: order } : { status: 422, json: refusal };
+  const { order, refusal } = ordering.placeOrder(body.submissionId, body.items, orderAddress(req));
+  if (order) return { json: order };
+  return { status: refusal.reason === 'too_many_orders' ? 429 : 422, json: refusal };
 }
 
 // --- Staff (002 contracts/staff-api.md) ---
@@ -107,6 +114,13 @@ function sameOrigin(req) {
 // research R3: on Railway the last X-Forwarded-For entry, the one its edge adds.
 function clientAddress(req) {
   const forwarded = ON_RAILWAY && req.headers['x-forwarded-for']?.split(',').at(-1).trim();
+  return forwarded || req.socket.remoteAddress;
+}
+
+// FR-A3-31, research R24: on Railway the first X-Forwarded-For entry, else the connection's address.
+// Not clientAddress above: the sign-in limit takes the last entry (002 research R3).
+function orderAddress(req) {
+  const forwarded = ON_RAILWAY && req.headers['x-forwarded-for']?.split(',')[0].trim();
   return forwarded || req.socket.remoteAddress;
 }
 

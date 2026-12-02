@@ -1259,7 +1259,7 @@ test('FR-M6-09 FR-M6-10 FR-M6-11 FR-M6-12 SC-012 a menu opened before the save s
     await openAdmin(page, s);
     await savePhoto(page, 'Gallo pinto');
     await menu.reload();
-    const img = card('Gallo pinto').locator('img.dish-photo');
+    const img = card('Gallo pinto').locator('.dish-photo img');
     await expect(img).toHaveAttribute('alt', 'Gallo pinto');
     await expect(img).toHaveAttribute('src', /^\/photos\/\d+$/);
     await expect.poll(() => img.evaluate((i) => i.complete && i.naturalWidth)).toBeGreaterThan(0);

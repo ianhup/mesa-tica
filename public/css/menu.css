@@ -62,14 +62,38 @@ main {
 }
 .dish > * { margin: 0; }
 .dish-name { font-size: var(--text-lg); }
-/* 004 M6: a photo of any shape fills the card width in a fixed 4:3 frame, so it never moves the
-   card while it loads. A card with no photo is drawn as before. */
+/* Every card starts with a 4:3 photo frame (001 research R20): a photo of any shape fills it, or
+   the placeholder draws the dish icon in it, so a row's cards line up and nothing moves when a
+   photo arrives. */
 .dish-photo {
+  aspect-ratio: 4 / 3;
+  border-radius: var(--radius-sm);
+  background: var(--color-page);
+  overflow: hidden;
+}
+.dish-photo img {
   display: block;
   width: 100%;
-  aspect-ratio: 4 / 3;
+  height: 100%;
   object-fit: cover;
-  border-radius: var(--radius-sm);
+}
+.dish-photo-placeholder {
+  display: grid;
+  place-items: center;
+  height: 100%;
+}
+.dish-photo-placeholder::before {
+  content: "";
+  width: var(--space-8);
+  height: var(--space-8);
+  mask: url(/img/icons/dish.svg) center / contain no-repeat;
+  background-color: var(--color-muted);
+}
+@media (forced-colors: active) {
+  .dish-photo-placeholder::before {
+    forced-color-adjust: none;
+    background-color: CanvasText;
+  }
 }
 
 .tags {

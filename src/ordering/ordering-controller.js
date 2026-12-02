@@ -22,9 +22,10 @@ function zonedToUtc(y, m, d, hhmm, timeZone) {
 }
 
 export class OrderingController {
-  constructor({ restaurantStore, orderStore, now }) {
+  constructor({ restaurantStore, orderStore, orderLimit, now }) {
     this.restaurantStore = restaurantStore;
     this.orderStore = orderStore;
+    this.orderLimit = orderLimit;
     this.now = now;
   }
 
@@ -70,17 +71,28 @@ export class OrderingController {
     return { restaurant: { name }, ...this.openStatus(now), dishes: this.dishes(now) };
   }
 
-  // One transaction: a known submission returns its order; else validate, then create
-  // (contracts/ordering-api.md, Order of checks). Returns { order } or { refusal }.
-  placeOrder(submissionId, items) {
-    return this.orderStore.transaction(() => {
-      const existing = this.orderStore.findBySubmission(submissionId);
-      if (existing) return { order: existing };
-      const now = this.now();
-      const refusal = this.validate(items, now);
-      if (refusal) return { refusal };
-      return { order: this.orderStore.createOrder(submissionId, items, now) };
-    });
+  // One transaction: a known submission returns its order, never counted; else the order limit
+  // for address, validate, create, and count it (contracts/ordering-api.md, Order of checks;
+  // plan "The order limit sits inside that transaction"). Returns { order } or { refusal }.
+  placeOrder(submissionId, items, address) {
+    let counted = null; // the time recorded, taken back out if the COMMIT fails
+    try {
+      return this.orderStore.transaction(() => {
+        const existing = this.orderStore.findBySubmission(submissionId);
+        if (existing) return { order: existing };
+        const now = this.now();
+        if (!this.orderLimit.allows(address, now.getTime())) return { refusal: { reason: 'too_many_orders' } };
+        const refusal = this.validate(items, now);
+        if (refusal) return { refusal };
+        const order = this.orderStore.createOrder(submissionId, items, now);
+        counted = now.getTime();
+        this.orderLimit.record(address, counted);
+        return { order };
+      });
+    } catch (err) {
+      if (counted !== null) this.orderLimit.forget(address, counted);
+      throw err;
+    }
   }
 
   // The first failing check, or null (FR-A3-07 to -11, -27, FR-A5-03, -08).

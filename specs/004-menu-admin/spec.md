@@ -162,7 +162,7 @@ Elena takes a photo of the new Gallo pinto with her phone. She opens the dish's 
 7. **Given** Elena changes the price and picks a new photo, **When** she saves once, **Then** the dish has one new version and the history has two entries, one for the price and "Photo added", with the same employee and time.
 8. **Given** Luis and Elena both opened the Gallo pinto at the same version, **When** Luis saves a new price and Elena then saves a new photo, **Then** only Luis's change is saved, Elena sees "Luis changed this dish at 10:04: price ₡2,500 → ₡2,700" and the current values, the photo she picked stays in the form, nothing is resent on its own, and saving again saves the photo if no one changed the dish in between.
 9. **Given** Maya loaded the customer menu before Elena added the photo, **When** Maya refreshes the menu, **Then** she sees the new photo on the Gallo pinto, loaded from Mesa Tica's own server, with "Gallo pinto" as its text for screen readers.
-10. **Given** the Chicken casado has no photo, **When** a customer loads the menu, **Then** its card shows no photo and no empty space for one.
+10. **Given** the Chicken casado has no photo, **When** a customer loads the menu, **Then** its card shows the designed placeholder from 001 FR-A1-12, in the same photo frame (changed on 2026-12-01 by 001 T298).
 11. **Given** Maya has the Gallo pinto in her cart, **When** Elena adds, replaces or removes its photo and Maya presses Place order, **Then** the order is accepted as usual.
 
 ---
@@ -187,7 +187,7 @@ Elena takes a photo of the new Gallo pinto with her phone. She opens the dish's 
 - **A photo taken sideways on a phone**: it shows the right way up in the form and on the customer menu.
 - **A photo narrower than 1200 px**: it is sent at its own width, never made bigger.
 - **A photo picked, then the form closed with Cancel**: nothing is sent and the old photo stays.
-- **A photo that can't load on the customer menu**: the card still shows the dish name, price and Add, and the photo's text is the dish name.
+- **A photo that can't load on the customer menu**: the placeholder from 001 FR-A1-12 takes its place, and the card still shows the dish name, price and Add (changed on 2026-12-01 by 001 T298).
 
 ## Requirements *(mandatory)*
 
@@ -278,7 +278,7 @@ Every requirement names its story. All of M1 to M5 are new stories from the appr
 - **FR-M6-07**: The system shall save a photo change like any other dish change: one history entry ("Photo added", "Photo replaced" or "Photo removed") with the employee and the time, and one new dish version for the save, whatever other fields the save changes.
 - **FR-M6-08**: The system shall refuse a photo change based on an old dish version with the same conflict as any other field (FR-M5-07 to FR-M5-10), save nothing, keep the picked photo in the form, and not resend it on its own.
 - **FR-M6-09**: The system shall show a dish's current photo on the customer menu from the next menu load after the change is saved.
-- **FR-M6-10**: The system shall show no photo, and no empty space for one, for a dish without a photo.
+- **FR-M6-10**: The system shall show the designed placeholder from 001 FR-A1-12, in the same photo frame, for a dish without a photo.
 - **FR-M6-11**: The system shall keep photos on its own server and shall not load a photo from another site.
 - **FR-M6-12**: The system shall give every photo the dish name as its text for screen readers, on the customer menu and in the edit form.
 - **FR-M6-13**: The system shall not refuse a customer submission because a dish's photo was added, replaced or removed.
@@ -326,7 +326,7 @@ The customer menu (`/`, from `specs/001-customer-ordering`) gets one state from 
 
 | State | What customers see |
 |---|---|
-| Dish with photo | The dish card with its photo above the name, the dish name as the photo's text for screen readers. A dish without a photo has no photo and no empty space. |
+| Dish with photo | The dish card with its photo above the name, the dish name as the photo's text for screen readers. A dish without a photo is 001's "Dish without photo" state. |
 
 All states are designed for desktop (1280 px) first and then phone (390 px), as the constitution requires.
 

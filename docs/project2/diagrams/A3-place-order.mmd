@@ -8,7 +8,7 @@ sequenceDiagram
 
     Maya->>MP: Place order
     MP->>Cart: getSubmission()
-    MP->>OC: placeOrder(submissionId, items)
+    MP->>OC: placeOrder(submissionId, items, address)
     critical One transaction
         OC->>OS: findBySubmission(submissionId)
         alt Found: a retry

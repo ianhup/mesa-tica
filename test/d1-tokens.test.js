@@ -92,7 +92,7 @@ test('FR-D1-02 no raw color, length or font outside tokens.css in public/ CSS, H
 
 // --- 005 Foundational and D1 file checks (specs/005-design-system/tasks.md T230, T234) ---
 
-const ICONS = ['received', 'preparing', 'ready', 'collected', 'cancelled', 'check', 'current', 'todo', 'info', 'warning', 'error'];
+const ICONS = ['received', 'preparing', 'ready', 'collected', 'cancelled', 'check', 'current', 'todo', 'info', 'warning', 'error', 'dish'];
 const SHAPES = /<(path|circle|ellipse|rect|polygon|polyline|line)\b/;
 
 // Shapes only (research R4): no paint, no class, and <svg> carries only xmlns and viewBox.
