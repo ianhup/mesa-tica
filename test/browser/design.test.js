@@ -821,6 +821,11 @@ test('FR-D2-23 the dish photo frame is one part on the menu card and in the menu
     const form = page.locator('#editor .dish-photo');
     await expect(form.locator('img')).toBeVisible();
     expect(await frameLook(form), `edit form at ${width}`).toEqual(card);
+    // A dish with no photo: "No photo" in the edit form, with no frame and no placeholder (analyze H4).
+    await open(page, 'menu-admin', { width, set: 'photo' });
+    await ADMIN_EDIT(page, 'D2').click();
+    await expect(page.locator('#editor .no-photo'), `edit form with no photo at ${width}`).toHaveText('No photo');
+    await expect(page.locator('#editor .dish-photo, #editor .dish-photo-placeholder')).toHaveCount(0);
   }
 });
 

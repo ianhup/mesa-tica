@@ -223,7 +223,7 @@ Every requirement names its story. D1 to D6 are new stories from constitution pr
 - **FR-D2-20**: The system shall use the same focus ring on every control on every page, at least 2 px thick, dark on the light colors and light on the deep green header, so it keeps its contrast against the color next to it.
 - **FR-D2-21**: The system shall show the cart count and the problems badge with the shared badge, showing the number in text.
 - **FR-D2-22**: The system shall show "Last update {time}" and "Last checked {time}" with the shared freshness line, in the same place on the board, the menu admin page and the tracking page.
-- **FR-D2-23**: The system shall show a dish photo, on the menu card and in the menu admin edit form, in the shared photo frame: 4:3, with the shared corner radius, the photo cropped to fill it, and the placeholder from `specs/001-customer-ordering` (FR-A1-12) in the same frame when there is no photo.
+- **FR-D2-23**: The system shall show a dish photo, on the menu card and in the menu admin edit form, in the shared photo frame: 4:3, with the shared corner radius, and the photo cropped to fill it. On the menu card, the placeholder from `specs/001-customer-ordering` (FR-A1-12) is in the same frame when there is no photo. In the edit form, a dish with no photo shows the text "No photo" and no frame (narrowed on 2026-12-01, analyze H4).
 - **FR-D2-24**: The system shall show each dish's name on its menu card bold at 24 px, and its price bold at 20 px in the terracotta price style, so the name and the price are the largest text on the card; line prices in the cart keep the shared price style of FR-D2-19.
 
 #### D3. Desktop first, then phone

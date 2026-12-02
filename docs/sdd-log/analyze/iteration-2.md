@@ -150,3 +150,12 @@ T302 (test helper), T305 (placeholder icon) and T298 (aligning 004's documents) 
 - The LOW items can wait.
 
 Would you like me to suggest concrete remediation edits for the top 8 issues (C1 to C3, H1 to H5)?
+
+## What happened to each finding
+
+- **C1, C2, C3, H1**: fixed by this run's earlier commits.
+- **H2**: mostly fixed by the build already. T298 had updated 004 `plan.md` (principle V) and `data-model.md` (Seed data), but only T299's note said so. T298's own list now names both files. One line still disagreed: 004 research R16's known limit said the `alt` text shows when a photo can't load. It now says 001's placeholder takes its place, as the code does.
+- **H3**: partly fixed by the build already. T282 and T299 were done as checks, with no rows added again. T294 still said 19 menu states and 166 screenshots. It now says 21 and 170, and it can pass with the rows 005 T329 adds.
+- **H4**: still open, so fixed by narrowing FR-D2-23 (005 spec and `contracts/tokens-and-parts.md`). The placeholder is on the menu card only. The edit form shows "No photo" with no frame, which is what 004 T289's code already does. New task 005 T335 adds that check to the `FR-D2-23` browser test. With no code to change, the check passed when first run.
+- **H5**: still open, so fixed in the text. T285 now cites `DishChange.field` (Migration step 4, `'photo'` added). The code and T279's test already had it.
+- **M1, M2, M3, M4, D1, L1, L2, L3, L4, L5**: left as they are.
