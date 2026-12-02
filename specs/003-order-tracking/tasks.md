@@ -26,6 +26,7 @@ description: "Task list for 003 Order Tracking, built after 002 Staff Order Mana
 **Purpose**: Make sure 001 and 002 are really finished before anything is added to them.
 
 - [ ] T125 Check the starting point in `test/`: on this branch, `npm run setup` then `npm test` and `npm run test:browser` pass with 001's and 002's suites, and `PRAGMA user_version` in `data/mesa.sqlite` is 2. If anything fails, fix it under 001 or 002 first.
+  Run 2026-12-02: `npm test` passed (151 tests). `npm run test:browser` failed 6 tests, all on check 12 in `test/browser/checks.js` (FR-D6-08, matches the reference image), because the reference images only came in `ae51988`. Not passed as written.
 
 ---
 

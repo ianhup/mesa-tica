@@ -90,3 +90,4 @@ differs beyond the tolerance. After Ian approves a changed screenshot, replace t
 2. Add a volume mounted at `/data`, and set `DATA_DIR=/data`. Don't set `TEST_NOW`.
 3. Deploy, then open the public HTTPS URL: the menu loads, and Copy link works (`navigator.clipboard` has HTTPS).
 4. Optional speed evidence: `BASE_URL=https://<app>.up.railway.app node --test test/sc-load.test.js`.
+5. Order limit (FR-A3-31, research R24): send 5 orders from one computer with a new `submissionId` each, each with a different fake `-H 'X-Real-IP: 192.0.2.{i}'` and a different fake `-H 'X-Forwarded-For: 198.51.100.{i}'`. All 5 get `200`. The 6th, with another fake of each, must give `429 {"reason":"too_many_orders"}`, and so must a 7th with no header of ours. If either gives `200`, Railway lets the customer's `X-Real-IP` through, and R24 has to change before the hand-in. Your own address can't order for 15 minutes afterwards.

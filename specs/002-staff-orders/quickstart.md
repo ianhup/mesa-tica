@@ -90,6 +90,6 @@ their reference images. With the demo set a screenshot of each state goes to
 
 1. In the service's variables, set `LUIS_PASSWORD` and `ELENA_PASSWORD`, then deploy. The deploy log shows "luis created." and "elena created." and no password.
 2. `curl -si -H 'Origin: https://<app>.up.railway.app' -H 'content-type: application/json' -d '{"username":"luis","password":"…"}' https://<app>.up.railway.app/api/staff/sign-in`: the cookie has `Secure`.
-3. Address check (research R3): send 10 wrong sign-ins with `-H 'X-Forwarded-For: 1.2.3.4'`, then one more with `-H 'X-Forwarded-For: 5.6.7.8'`. The 11th must give `429`. If it gives `401`, the address comes from the header the client wrote, and R3 has to change before the hand-in. Your own address stays blocked for 15 minutes afterwards.
+3. Address check (research R3): send 10 wrong sign-ins, each with a different fake `-H 'X-Real-IP: 192.0.2.{i}'` and a different fake `-H 'X-Forwarded-For: 198.51.100.{i}'`, then one more with another fake of each. The 11th must give `429`. If it gives `401`, Railway lets the client's `X-Real-IP` through, and R3 has to change before the hand-in. Your own address stays blocked for 15 minutes afterwards.
 4. Remove an employee: `railway ssh`, then `npm run remove-staff -- <username>` in the service.
 5. Optional speed evidence: `BASE_URL=https://<app>.up.railway.app LUIS_PASSWORD=… ELENA_PASSWORD=… node --test test/sc-staff-load.test.js`.

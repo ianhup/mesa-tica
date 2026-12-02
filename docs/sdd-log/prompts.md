@@ -1168,3 +1168,103 @@ What is left for me:
 | T125, T172, T229 | The starting-point checks |
 | 7.5 | Pick one place for a refused cancel reason: under the field or in the panel message |
 | M1 to M4, D1, L1 to L5 | The medium and low findings from analyze |
+
+### 8.7 The address on Railway
+
+On 2026-12-02 I ran the Railway checks for both limits, on deployment `9a38a8e5` (commit `42ed05d`). Both failed:
+
+| Check | What happened |
+|---|---|
+| T315, the order limit (`specs/001-customer-ordering/status.md`), 13:35 to 13:39 | From one computer, 7 orders with no header of mine were all accepted. An 8th with a fake `X-Forwarded-For: 192.0.2.1` got `200` too. Railway's HTTP log shows the same source address for every one of them. |
+| T123, the sign-in limit (`specs/002-staff-orders/status.md`), 13:34 to 13:39 | 10 wrong sign-ins each got `401`. The 11th got `401`, not `429`, and a correct sign-in right after got `200`. Nobody was blocked. |
+
+So on Railway the last X-Forwarded-For entry is not one fixed address per computer. It changes from one request to the next, and no count ever reaches the limit. The H1 fix in 8.5 read the wrong entry, for orders and for sign-in.
+
+What Railway says, as I read it on 2026-12-02 (research R24):
+
+| Source | What it says |
+|---|---|
+| The docs, [Specs and limits](https://docs.railway.com/networking/public-networking/specs-and-limits) | Under Request Headers: "X-Real-IP for identifying client's remote IP." Nothing about X-Forwarded-For, and nothing on whether a value the client sends is replaced. |
+| The docs, [Edge networking](https://docs.railway.com/networking/edge-networking) | The edge proxy "adds headers", then traffic goes over Railway's internal network to the app. So there are more hops after the edge. |
+| The forum, not the docs, [a question from 2026-09-14](https://station.railway.com/questions/supported-way-to-obtain-a-trusted-client-e09bae3b) | A user's test found a sent X-Real-IP replaced with the real client address, a sent X-Forwarded-For replaced with two entries, and the connection's own address changing within `100.64.0.0/10`. A moderator says X-Real-IP is overwritten at the edge. |
+
+I chose X-Real-IP. On Railway both limits read it. Without Railway, or when it is missing or empty, they use the connection's address. X-Forwarded-For isn't read at all. The docs don't promise that a client can't fake X-Real-IP, so the live check after the deploy is the proof.
+
+Branch: `14-iteration-2-fixes`, at `57a76e4`. One headless script, `run-railway-address.sh`, ran it from 15:02. It waits and tries again when the connection drops, like `run-fixes.sh`, but it makes no commits: I read the diff and commit myself. It is test first. After the tests step it runs the two test files and stops unless FR-A3-31 and FR-B1-19 fail. Then it saves a checksum of the test files and stops if the code step changes one. After the code it runs `npm test`, and only FR-D6-07 may fail. `$NOGIT` is the same text as in 8. `$RUNLOGS` is my run log folder, and `$LOGS` is `$RUNLOGS/2026-12-02/address-run`.
+
+Research R24 and 002's R3 (15:02 to 15:03):
+
+```text
+The live check on Railway today failed for both limits (specs/001-customer-ordering/status.md, T315, and specs/002-staff-orders/status.md, T123). From one computer, 8 orders in a row were accepted, the 8th with a fake X-Forwarded-For, and the 11th wrong sign-in got 401, not 429. Railway's HTTP log had the same source address for every request. So the last X-Forwarded-For entry isn't one Railway adds for the customer. It changes from one request to the next.
+This is what Railway says, as I read it on 2026-12-02:
+- Their docs, https://docs.railway.com/networking/public-networking/specs-and-limits, under Request Headers: "X-Real-IP for identifying client's remote IP." The page doesn't mention X-Forwarded-For, and doesn't say if a value the client sends is replaced.
+- Their docs, https://docs.railway.com/networking/edge-networking: "The edge proxy (tcp-proxy) terminates TLS, adds headers, and looks up routing information", then "Traffic is forwarded over Railway's internal network to your deployment." So there are more hops after the edge.
+- Their forum, not the docs, https://station.railway.com/questions/supported-way-to-obtain-a-trusted-client-e09bae3b (2026-09-14): a user's test found a sent X-Real-IP replaced with the real client address, a sent X-Forwarded-For replaced with two entries, the client and another proxy hop, and the connection's own address changing within 100.64.0.0/10. A moderator there says X-Real-IP is overwritten at the edge.
+I choose X-Real-IP. Rewrite research R24 in specs/001-customer-ordering/research.md and the address part of R3 in specs/002-staff-orders/research.md with this evidence and the links. The decision for both: on Railway the address is the X-Real-IP header, trimmed; without Railway, or when the header is missing or empty, the connection's address. X-Forwarded-For isn't read at all. One helper, clientAddress(req), for both limits. Say plainly that the docs don't promise a client can't fake X-Real-IP, so the live check after the deploy is the proof: every order and every wrong sign-in sends a different fake X-Real-IP and X-Forwarded-For, and the 6th order and the 11th sign-in still get 429. Under alternatives, add the last X-Forwarded-For entry (the decision from 2026-12-01 until this live check, and why it failed) and the connection's address on Railway (an internal address that changes), and keep the first entry. Nothing else changes: the order count stays in memory only, for 15 minutes, and the address is never stored or logged (R22, R23, constitution 1.6.0 Principle III), and R3's RefusedSignIn table stays as it is. Change only R24 and R3. $NOGIT
+```
+
+The specs and tasks (15:03 to 15:05):
+
+```text
+Research R24 and 002's R3 now say the address on Railway is X-Real-IP. Change the specs and tasks to match.
+In specs/001-customer-ordering:
+1. FR-A3-31 becomes: 'The system shall, behind Railway's proxy, take the network address from the X-Real-IP header, the one Railway's proxy sets, and otherwise from the connection.' Add a Session 2026-12-02 under Clarifications: the live check showed the last X-Forwarded-For entry changes on every request on Railway, so the limit uses X-Real-IP and doesn't read X-Forwarded-For. It replaces the 2026-12-01 answer.
+2. Make plan.md, data-model.md, contracts/ordering-api.md and quickstart.md say the same.
+3. In tasks.md, add a section 'X-Real-IP, the address Railway sets (live check 2026-12-02)' after the H1 section, with two tasks. T336, the test first: in test/helpers.js, placeOrder and signIn send address as X-Real-IP, and a new forwardedFor option sends a fake X-Forwarded-For. In test/a3-order-limit.test.js, FR-A3-31 behind Railway: 5 orders with the same X-Real-IP and a different fake X-Forwarded-For each time get 200, a 6th with another fake gets 429 too_many_orders, and another X-Real-IP gets 200. Without Railway, 5 orders each with a different fake X-Real-IP and X-Forwarded-For get 200 and the 6th gets 429, because only the connection counts. SC-010 sends its 3 addresses as X-Real-IP with a fake X-Forwarded-For. FR-A3-33 still finds neither address in the database files or the server output. Run it and see it fail. T338, the code: clientAddress(req) in src/server.js reads X-Real-IP on Railway, else the connection's address, for both limits. Nothing else changes.
+4. Rewrite T315's Railway check the same way: every order sends a different fake X-Real-IP and X-Forwarded-For, the 6th still gets 429, and so does a 7th with no header. Keep the rest of T315 and leave it unticked.
+In specs/002-staff-orders:
+5. In tasks.md, under the same heading, T337, the test first: in test/b1-sign-in.test.js, FR-B1-19 on the Railway server: 10 wrong sign-ins with the same X-Real-IP and a different fake X-Forwarded-For each time get 401, the 11th gets 429, and a correct sign-in from another X-Real-IP gets 200. Its code task is T338 in 001.
+6. Quickstart section 6 step 3 and T123's text: 10 wrong sign-ins, each with a different fake X-Real-IP and X-Forwarded-For, then the 11th gets 429. Leave T123 unticked. The 002 spec doesn't name a header, so leave it.
+T335 is the highest task ID now, so T336 to T338 are free. Don't change other requirements or other tasks. $NOGIT
+```
+
+The tests first, T336 and T337 (15:05 to 15:07):
+
+```text
+/speckit-implement Build only T336 in specs/001-customer-ordering/tasks.md and T337 in specs/002-staff-orders/tasks.md: the X-Real-IP tests, before the code. Don't touch anything in src/. Run test/a3-order-limit.test.js and test/b1-sign-in.test.js and see the new tests fail, because the code still reads the last X-Forwarded-For entry. Tick T336 and T337 when they're written and fail for that reason. Leave T338 for the next step. $NOGIT End with which tests fail and why.
+```
+
+The code, T338 (15:07 to 15:10):
+
+```text
+/speckit-implement Build only T338 in specs/001-customer-ordering/tasks.md: clientAddress(req) in src/server.js reads X-Real-IP on Railway, trimmed, else the connection's address, and doesn't read X-Forwarded-For. Fix its comment too. The order limit and staff sign-in both use it. Nothing else changes: the order limit keeps the address in memory only, and nothing new writes or logs it. Don't change any test: T336 and T337 were written first and are right. If one looks wrong, stop and say why. Run npm test, and tick T338 when it passes. $NOGIT End with what you changed, which tests pass and which fail.
+```
+
+This log (from 15:10):
+
+```text
+Add section 8.7 to docs/sdd-log/prompts.md, after 8.6: the address on Railway. Keep everything above it as it is, and use the same voice and shape: short plain sentences in first person (I), the exact prompts quoted in full in text blocks, a table of what each run did with test numbers, and what is left for me. Say why: the live checks on 2026-12-02 failed (specs/001-customer-ordering/status.md, T315, and specs/002-staff-orders/status.md, T123), what Railway's docs say (research R24), and that I chose X-Real-IP. Quote every prompt in $RUNLOGS/2026-12-02/run-railway-address.sh in order, the last one too, though it runs after you. Take times and test numbers from $LOGS/ only. Nothing is committed yet, I commit after the run, so give no commit hash for this part. What is left for me: commit and push, check that Railway deploys it, and run T315 and T123 again on Railway with fake X-Real-IP and X-Forwarded-For headers. Change no other file. Don't run any git command that writes.
+```
+
+The notes on the start checks, after this log:
+
+```text
+The start checks for T125 in specs/003-order-tracking/tasks.md, T172 in specs/004-menu-admin/tasks.md and T229 in specs/005-design-system/tasks.md ran on 2026-12-02. npm test passed every time: T125 151 tests, T172 199, T229 284. npm run test:browser failed every time: T125 6 tests, T172 12, T229 14, all on check 12 in test/browser/checks.js (FR-D6-08, matches the reference image), because the reference images only came in ae51988. So the three checks didn't pass as written. Add one short note under each of the three tasks with its own numbers and that reason. Don't tick them, and change nothing else. $NOGIT
+```
+
+| Run | What it did | Tests |
+|---|---|---|
+| Research | R24 is rewritten: the decision, the three sources with their links, why the last entry failed, that the docs don't promise X-Real-IP can't be faked, and the alternatives (the last entry, the connection's address on Railway, the first entry). It also says FR-A3-31 has to change before the code. 002's R3 has the same rule and points to R24. The `RefusedSignIn` table is the same. | — |
+| Specs and tasks | FR-A3-31 now names X-Real-IP. A Session 2026-12-02 clarification replaces the 2026-12-01 answer. `plan.md`, `data-model.md`, `ordering-api.md` and both quickstarts say the same. New T336 and T338 in 001, and T337 in 002, all unticked. T315 and T123 are rewritten with fake X-Real-IP and X-Forwarded-For headers, and stay unticked. | — |
+| Tests first | `placeOrder` and `signIn` in `test/helpers.js` send the address as X-Real-IP, and a new `forwardedFor` option sends a fake X-Forwarded-For. FR-A3-31, SC-010 and FR-B1-19 are rewritten. T336 and T337 ticked. | Red: 31 tests, 28 pass and 3 fail. FR-A3-31: the 6th order got `200`, not `429`. SC-010: the 3 addresses share one fake X-Forwarded-For, so the code counted them as one and got `429`, not `200`. FR-B1-19: the 11th wrong sign-in got `401`, not `429`. FR-A3-33 passes: no address in the database files or the server output. |
+| The code | `clientAddress(req)` in `src/server.js` reads X-Real-IP on Railway, trimmed, and otherwise the connection's address. It doesn't read X-Forwarded-For. Its comment is rewritten. No test changed. T338 ticked. | `npm test`: 332 of 333. FR-D6-07 fails: 14 screenshots wait for my review. |
+
+Where the runs went past the prompts:
+
+| Change | Why |
+|---|---|
+| 001's quickstart got a new step 5 in section 5 | Section 5 had no order limit check. |
+| T336 and T338 are also in 001's Dependencies order and the Iteration 2 file list | The run said these are order notes, not tasks. |
+| T337's heading in 002 comes after T090 | 002's tasks have no H1 section. |
+| T338 is ticked though its text says `npm test` still passes | FR-D6-07 still fails, but not because of this code. |
+
+The spec run ran one `git diff --stat` before it noticed "Don't run git". Nothing was written.
+
+What is left for me:
+
+| Task | What is left |
+|---|---|
+| Commit and push | Nothing is committed yet. I read the diff, then commit and push `14-iteration-2-fixes`. |
+| The deploy | Check that Railway deploys the new commit. |
+| T315 | Run it again on Railway: every order sends a different fake X-Real-IP and X-Forwarded-For, and the 6th and a 7th with no header must get `429`. |
+| T123 | Run step 3 again on Railway: 10 wrong sign-ins, each with a different fake X-Real-IP and X-Forwarded-For, and the 11th must get `429`. A `200` or `401` means X-Real-IP doesn't hold on Railway either. |

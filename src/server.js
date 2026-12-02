@@ -111,10 +111,11 @@ function sameOrigin(req) {
   }
 }
 
-// research R3: on Railway the last X-Forwarded-For entry, the one its edge adds.
+// research R3, 001 research R24: on Railway the X-Real-IP header its edge sets, trimmed; else, or
+// when it is missing or empty, the connection's address. X-Forwarded-For is never read.
 function clientAddress(req) {
-  const forwarded = ON_RAILWAY && req.headers['x-forwarded-for']?.split(',').at(-1).trim();
-  return forwarded || req.socket.remoteAddress;
+  const realIp = ON_RAILWAY && req.headers['x-real-ip']?.trim();
+  return realIp || req.socket.remoteAddress;
 }
 
 const isField = (v) => typeof v === 'string' && v.length >= 1 && v.length <= 200;

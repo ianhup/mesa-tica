@@ -43,6 +43,8 @@ description: "Task list for 005 Design, built last, after 004 Menu Admin"
 
   If anything fails, fix it under 001 to 004 first.
 
+  Run 2026-12-02: `npm test` passed (284 tests). `npm run test:browser` failed 14 tests, all on check 12 in `test/browser/checks.js` (FR-D6-08, matches the reference image), because the reference images only came in `ae51988`. Not passed as written.
+
 ---
 
 ## Phase 2: Foundational (blocking prerequisites)

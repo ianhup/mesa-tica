@@ -26,6 +26,7 @@ description: "Task list for 004 Menu Admin, built after 003 Order Tracking"
 **Purpose**: Make sure 001 to 003 are really finished before anything is added to them.
 
 - [ ] T172 Check the starting point in `test/`: on this branch, `npm run setup` then `npm test` and `npm run test:browser` pass with 001's, 002's and 003's suites, and `PRAGMA user_version` in `data/mesa.sqlite` is 2. If anything fails, fix it under 001, 002 or 003 first.
+  Run 2026-12-02: `npm test` passed (199 tests). `npm run test:browser` failed 12 tests, all on check 12 in `test/browser/checks.js` (FR-D6-08, matches the reference image), because the reference images only came in `ae51988`. Not passed as written.
 
 ---
 

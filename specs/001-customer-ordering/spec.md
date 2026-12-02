@@ -36,6 +36,10 @@
 
 - Q: Behind Railway's proxy, which X-Forwarded-For address is the customer's network address for the order limit? → A: The last one, the one Railway's proxy adds, the same as the staff sign-in limit (002 research R3). A customer can write the first addresses themselves, so a fake first address would get around the limit. This replaces "the first X-Forwarded-For address" in the iteration 2 input above. Locally it stays the connection's address.
 
+### Session 2026-12-02
+
+- Q: The live check on Railway (status.md, T315) accepted 8 orders from one computer. Which address does the order limit use behind Railway's proxy? → A: The X-Real-IP header, the one Railway's proxy sets. The live check showed the last X-Forwarded-For entry changes on every request on Railway, so no count ever reaches the limit. The limit doesn't read X-Forwarded-For at all. This replaces the 2026-12-01 answer above. Locally it stays the connection's address.
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Browse the menu and see if the restaurant is open (Story A1, Priority: P1)
@@ -228,7 +232,7 @@ Every requirement names its story. A4 and A5 are new stories from the approved P
 - **FR-A3-28**: The system shall accept at most 5 orders from one network address in any 15 minutes, and shall refuse the next new submission from that address with "Too many orders from this connection. Try again in a few minutes.", as a refusal under FR-A3-12 and FR-A3-24.
 - **FR-A3-29**: The system shall not count a retry of an accepted submission as a new order, and shall return that order's confirmation even when its network address is at the limit.
 - **FR-A3-30**: The system shall not count a refused submission toward the limit.
-- **FR-A3-31**: The system shall, behind Railway's proxy, take the network address from the last address in the X-Forwarded-For header, the one Railway's proxy adds, and otherwise from the connection.
+- **FR-A3-31**: The system shall, behind Railway's proxy, take the network address from the X-Real-IP header, the one Railway's proxy sets, and otherwise from the connection.
 - **FR-A3-32**: The system shall keep the order count for each network address in memory only.
 - **FR-A3-33**: The system shall not store the network address in the database, in the order or in any log.
 - **FR-A3-34**: The system shall not keep the order count across a restart.
