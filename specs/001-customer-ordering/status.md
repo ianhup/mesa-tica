@@ -65,3 +65,21 @@ Clean-up: orders #9 to #13 were cancelled on the board as luis at 15:26, with th
 
 1. The redeploy row, as in item 2 above. T315 stays open until it is done.
 2. The photo row: decide whether the pass on `9a38a8e5` counts for this deploy. If not, save a photo for one dish in menu admin, check it and the placeholders on `/`, then remove the photo.
+
+## Railway after a redeploy (T315)
+
+2026-12-02, 15:51 to 15:53 Costa Rica time, on https://mesa-tica-production.up.railway.app: deployment `d92d03db` (commit `1dd9d63`, branch `14-iteration-2-fixes`), started at 15:48. `railway deployment list` shows it as SUCCESS and the newest, and `5180544b` as REMOVED. The app code is the same as on `5180544b`: from `f7a0a97` to `1dd9d63` only two `status.md` files changed.
+
+| Step | Result |
+|---|---|
+| After a redeploy a new order is accepted | **Pass.** At 15:51:41 one Iced tea by curl, with the `Origin` header and no other header of ours, got `200` with order #14. The numbers went on from #13, so the orders from before the redeploy were kept. The deploy log of `d92d03db` has `POST /api/orders 200` and no address. |
+
+This order doesn't show that the redeploy emptied the order count (FR-A3-34). The count from 15:23 had already run out at 15:39, before the redeploy, so the order would have been accepted without it. `test/a3-order-limit.test.js` checks FR-A3-34 ("a restart forgets the count"). To see it on Railway too: 5 orders, a redeploy within 15 minutes, then a 6th. This closes item 1 of "Left for Ian" above.
+
+Clean-up: at 15:52 luis signed in with the staff API (the requests the board and menu admin send), and order #14 was cancelled with the reason "Test order from the live check, not a real order". Cancelling gave no stock back (FR-A5-09): Iced tea was at 49, and it was set back to 50 (price ₡1,000, no photo, on sale). Then luis signed out (`204`, and the board then answered `401`). The Active board is empty. The Cancelled and All filters show #1 to #14 until midnight Costa Rica time, and the next order will be #15.
+
+T315 stays open. Every row has now passed on a deploy of this code (`5180544b` or `d92d03db`) except the photo row. That one passed only on `9a38a8e5` (commit `42ed05d`), whose `src/server.js` reads a different address header. No dish has a photo now, and all 12 cards show the placeholder.
+
+**Left for Ian.**
+
+1. The photo row, as in item 2 above. T315 is ticked once it passes on this code, or once Ian decides the pass on `9a38a8e5` counts.
