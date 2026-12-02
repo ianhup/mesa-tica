@@ -81,6 +81,8 @@ function dishCard(d) {
   });
   return el('li', {},
     el('article', { class: 'card dish', 'data-code': d.code },
+      // The photo from this server only, with the dish name as its text; nothing when there is none (004 R19).
+      d.photo !== null && el('img', { class: 'dish-photo', src: d.photo, alt: d.name, loading: 'lazy' }),
       el('h2', { class: 'dish-name' }, d.name),
       el('p', {}, el('span', { class: 'price' }, formatColones(d.price))),
       el('p', {}, d.description),

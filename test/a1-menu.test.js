@@ -7,7 +7,7 @@ import { formatColones } from '../public/js/format.js';
 const CODES = ['M1', 'M2', 'M3', 'M4', 'S1', 'S2', 'S3', 'S4', 'T1', 'D1', 'D2', 'D3'];
 const DISH_KEYS = [
   'code', 'name', 'description', 'price', 'available', 'soldOut',
-  'ingredients', 'tags', 'containsNuts', 'stock', 'endDate',
+  'ingredients', 'tags', 'containsNuts', 'stock', 'endDate', 'photo',
 ].sort();
 
 // Costa Rica is UTC-6 all year.
@@ -56,7 +56,7 @@ test('FR-A1-01 GET /api/menu returns the 12 dishes in menu order in the contract
     price: 4500, available: true, soldOut: false,
     ingredients: ['rice', 'beans', 'chicken', 'salad', 'plantain'],
     tags: ['gluten free', 'nut free'], containsNuts: false,
-    stock: 40, endDate: null,
+    stock: 40, endDate: null, photo: null,
   });
 });
 

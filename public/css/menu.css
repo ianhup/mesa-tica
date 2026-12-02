@@ -62,6 +62,15 @@ main {
 }
 .dish > * { margin: 0; }
 .dish-name { font-size: var(--text-lg); }
+/* 004 M6: a photo of any shape fills the card width in a fixed 4:3 frame, so it never moves the
+   card while it loads. A card with no photo is drawn as before. */
+.dish-photo {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-radius: var(--radius-sm);
+}
 
 .tags {
   list-style: none;

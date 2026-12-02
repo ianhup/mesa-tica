@@ -24,6 +24,7 @@ classDiagram
             +openStatus(now)
             +placeOrder(submissionId, items)
             +validate(items, now)
+            +getPhoto(id)
         }
     }
 
@@ -78,6 +79,7 @@ classDiagram
         +addDish(values, employee, at)
         +updateDish(code, version, values, employee, at)
         +readChanges(code)
+        +readPhoto(id)
     }
     class OrderStore {
         <<handler>>
@@ -181,6 +183,13 @@ classDiagram
             +Integer stock
             +Date endDate
             +Integer version
+            +Integer photoId
+        }
+        class DishPhoto {
+            <<entity>>
+            +Integer id
+            +String type
+            +Blob bytes
         }
     }
 
@@ -204,3 +213,4 @@ classDiagram
     StaffStore ..> Session : saves
     Order "1" *-- "0..*" StatusChange
     RestaurantStore ..> Dish : saves
+    RestaurantStore ..> DishPhoto : saves

@@ -91,6 +91,7 @@ test('FR-M4-02 FR-M4-03 the Gallo pinto add answers 201 with every field, on sal
       available: true,
       stock: 20,
       endDate: null,
+      photo: null,
       version: 1,
       soldOut: false,
       soldOutWhy: null,

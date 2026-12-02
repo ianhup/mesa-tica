@@ -59,6 +59,11 @@ export class OrderingController {
       .map(({ version, ...d }) => ({ ...d, soldOut: !d.available || d.stock === 0 })); // no version for customers (004 R12)
   }
 
+  // { type, bytes } of one dish photo, or null (004 research R19).
+  getPhoto(id) {
+    return this.restaurantStore.readPhoto(id);
+  }
+
   getMenu() {
     const { name } = this.restaurantStore.readRestaurant();
     const now = this.now();

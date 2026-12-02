@@ -4,7 +4,7 @@ import { test, expect } from '@playwright/test';
 import { makeDataDir, runSetup, startServer, signIn, staffFetch, setDish, placeTracked, openDb, STAFF } from '../helpers.js';
 import { STATES, WIDTHS, MOMENT } from './states.js';
 import { checkState, guardRequests } from './checks.js';
-import { demoSet, longTextSet } from './data-sets.js';
+import { demoSet, longTextSet, photoFile } from './data-sets.js';
 
 const ADMIN_STATES = STATES.filter((s) => s.page === 'menu-admin');
 const SETS = { demo: demoSet, long: longTextSet };
@@ -115,7 +115,7 @@ function nextPolls(page, n = 1) {
 }
 
 // States that save for real get their own server with their data set, so the shared one never changes.
-const FRESH = new Set(['Saved', 'Stock changed by orders', 'Still marked sold out', 'History', 'Conflict']);
+const FRESH = new Set(['Saved', 'Stock changed by orders', 'Still marked sold out', 'History', 'Conflict', 'Photo', 'Photo refused']);
 const spare = [];
 async function freshServer(set) {
   const dataDir = makeDataDir();
@@ -165,6 +165,51 @@ async function apiSave(srv, user, code, changes) {
   if (res.status !== 200) throw new Error(`${code} save got ${res.status}: ${await res.text()}`);
 }
 const saveStock = (r) => r.locator('form.stock-form').getByRole('button', { name: 'Save' });
+
+// --- M6 helpers ---
+const PHOTO_MSG = 'Use a JPEG, PNG or WebP photo under 1 MB.';
+const NOT_SAVED_YET = 'Not saved yet. Press Save to keep this photo change.';
+const GIF = { name: 'photo.gif', mimeType: 'image/gif', buffer: Buffer.from('GIF89a\x01\x00\x01\x00\x00\x00\x00;', 'latin1') };
+const photoField = (page) => editor(page).locator('fieldset.photo-field');
+const photoNote = (page) => photoField(page).locator('.msg[data-kind="info"]');
+const pick = (page, label, file) => photoField(page).getByLabel(label, { exact: true }).setInputFiles(file);
+
+// Waits for the edit form's photo to be drawn, its address matching src.
+async function photoShown(page, src) {
+  const img = photoField(page).locator('img');
+  await expect(img).toHaveAttribute('src', src);
+  await expect.poll(() => img.evaluate((i) => i.complete && i.naturalWidth)).toBeGreaterThan(0);
+}
+
+// Adds a photo to the dish through its edit form and saves it.
+async function savePhoto(page, name, file) {
+  file ??= await photoFile(page);
+  const form = await openEdit(page, name);
+  await pick(page, /^(Add|Replace) photo$/, file);
+  await expect(photoNote(page)).toContainText(NOT_SAVED_YET);
+  await form.getByRole('button', { name: 'Save' }).click();
+  await expect(openPanel(page)).toHaveCount(0);
+}
+
+// Gallo pinto through the add route (no photo, ₡2,500); returns its code.
+async function addGallo(srv) {
+  const cookie = await signIn(srv, 'luis');
+  const res = await staffFetch(srv, '/api/staff/menu', {
+    method: 'POST', cookie,
+    body: { fields: {
+      name: 'Gallo pinto', description: 'Rice and black beans fried with onion and cilantro.', ingredients: 'rice, black beans, onion, cilantro',
+      price: '2500', tags: ['vegan', 'vegetarian', 'gluten free'], containsNuts: false, stock: '20', endDate: null,
+    } },
+  });
+  if (res.status !== 201) throw new Error(`add got ${res.status}: ${await res.text()}`);
+  return (await res.json()).code;
+}
+
+// The width and height of the photo the server sends for an address, decoded in the page.
+const servedSize = (page, src) => page.evaluate(async (u) => {
+  const b = await createImageBitmap(await (await fetch(u)).blob());
+  return [b.width, b.height];
+}, src);
 
 // State name → async (page, { server, roles }) that opens /staff/menu and brings it to that state.
 // Each story phase adds its states.
@@ -321,6 +366,38 @@ const reach = {
     await form.getByLabel('Price', { exact: true }).fill('4800');
     await form.getByRole('button', { name: 'Save' }).click();
     await expect(form.locator('.msg[data-kind="warning"]')).toContainText('Elena changed this dish at 11:30:');
+  },
+  // --- M6 ---
+  async Photo(page, { server, roles }) {
+    await openAdmin(page, server);
+    await savePhoto(page, roles.dishes.plain.name);
+    await openEdit(page, roles.dishes.plain.name);
+    await photoShown(page, /^\/photos\/\d+$/);
+  },
+  async 'Preparing photo'(page, { server, roles }) {
+    await openAdmin(page, server);
+    const file = await photoFile(page);
+    await openEdit(page, roles.dishes.plain.name);
+    await page.evaluate(() => { HTMLCanvasElement.prototype.toBlob = () => {}; }); // held: never called back
+    await pick(page, 'Add photo', file);
+    await expect(photoField(page)).toContainText('Preparing photo…');
+    await expect(editor(page).getByRole('button', { name: 'Save' })).toBeDisabled();
+  },
+  async 'Photo not saved yet'(page, { server, roles }) {
+    await openAdmin(page, server);
+    const file = await photoFile(page);
+    await openEdit(page, roles.dishes.plain.name);
+    await pick(page, 'Add photo', file);
+    await expect(photoNote(page)).toContainText(NOT_SAVED_YET);
+    await photoShown(page, /^blob:/);
+  },
+  async 'Photo refused'(page, { server, roles }) {
+    await openAdmin(page, server);
+    await savePhoto(page, roles.dishes.plain.name);
+    await openEdit(page, roles.dishes.plain.name);
+    await pick(page, 'Replace photo', GIF);
+    await expect(photoField(page).locator('.field-error')).toHaveText(PHOTO_MSG);
+    await photoShown(page, /^\/photos\/\d+$/);
   },
 };
 
@@ -1007,5 +1084,235 @@ test('FR-AX-01 edit and add a dish with the keyboard only, and focus goes back o
     await expect(openPanel(page)).toHaveCount(0);
     await expect(row(page, 'Olla de carne').locator('.tag')).toHaveText(['gluten free']);
     await expect(opener).toBeFocused();
+  });
+});
+
+// --- Story M6 ---
+
+test('FR-M6-01 FR-AX-03 Add photo, Replace photo and Remove photo each save one POST with only the photo; Undo and Cancel send nothing', async ({ page }) => {
+  await withServer(async (s) => {
+    await addGallo(s);
+    const posts = countPosts(page);
+    await openAdmin(page, s);
+    const jpeg = await photoFile(page);
+    const png = await photoFile(page, { type: 'image/png', name: 'photo.png' });
+    let form = await openEdit(page, 'Gallo pinto');
+    const field = photoField(page);
+    await expect(field.locator('legend')).toHaveText('Photo');
+    await expect(field).toContainText('No photo');
+    await expect(field.getByRole('button', { name: 'Remove photo' })).toHaveCount(0);
+    await pick(page, 'Add photo', jpeg);
+    await photoShown(page, /^blob:/);
+    await expect(photoNote(page)).toContainText(NOT_SAVED_YET);
+    await form.getByRole('button', { name: 'Save' }).click();
+    await expect(openPanel(page)).toHaveCount(0);
+    await expect(page.locator('#announce')).toHaveText('Saved');
+    expect(posts).toHaveLength(1);
+    expect(posts[0].version).toBe(1);
+    expect(Object.keys(posts[0].changes)).toEqual(['photo']);
+    expect(posts[0].changes.photo).toMatch(/^[A-Za-z0-9+/]+={0,2}$/);
+
+    form = await openEdit(page, 'Gallo pinto');
+    await photoShown(page, /^\/photos\/\d+$/);
+    await expect(field.getByRole('button', { name: 'Remove photo' })).toBeVisible();
+    await expect(photoNote(page)).toHaveCount(0);
+    await pick(page, 'Replace photo', png);
+    await photoShown(page, /^blob:/);
+    await form.getByRole('button', { name: 'Save' }).click();
+    await expect(openPanel(page)).toHaveCount(0);
+    expect(posts).toHaveLength(2);
+    expect(posts[1].version).toBe(2);
+    expect(Object.keys(posts[1].changes)).toEqual(['photo']);
+
+    form = await openEdit(page, 'Gallo pinto');
+    await field.getByRole('button', { name: 'Remove photo' }).click();
+    await expect(field).toContainText('No photo');
+    await expect(photoNote(page)).toContainText(NOT_SAVED_YET);
+    await form.getByRole('button', { name: 'Save' }).click();
+    await expect(openPanel(page)).toHaveCount(0);
+    expect(posts[2]).toEqual({ version: 3, changes: { photo: null } });
+
+    // Undo photo change puts the photo the form opened with back, and Save then sends nothing.
+    form = await openEdit(page, 'Gallo pinto');
+    await pick(page, 'Add photo', jpeg);
+    await field.getByRole('button', { name: 'Undo photo change' }).click();
+    await expect(field).toContainText('No photo');
+    await expect(photoNote(page)).toHaveCount(0);
+    await form.getByRole('button', { name: 'Save' }).click();
+    await expect(openPanel(page)).toHaveCount(0);
+    // Cancel after a pick sends nothing and keeps no photo.
+    form = await openEdit(page, 'Gallo pinto');
+    await pick(page, 'Add photo', jpeg);
+    await form.getByRole('button', { name: 'Cancel' }).click();
+    await expect(openPanel(page)).toHaveCount(0);
+    expect(posts).toHaveLength(3);
+    await openEdit(page, 'Gallo pinto');
+    await expect(field).toContainText('No photo');
+  });
+});
+
+test('FR-M6-04 FR-M6-05 SC-013 a 4000 × 3000 JPEG arrives 1200 × 900 and an 800 × 600 PNG arrives 800 × 600', async ({ page }) => {
+  await withServer(async (s) => {
+    await openAdmin(page, s);
+    await savePhoto(page, 'Chicken casado', await photoFile(page, { width: 4000, height: 3000 }));
+    const cookie = await signIn(s, 'luis');
+    const photoOf = async () => (await (await staffFetch(s, '/api/staff/menu', { cookie })).json()).dishes.find((d) => d.code === 'M1').photo;
+    let src = await photoOf();
+    expect(await servedSize(page, src)).toEqual([1200, 900]);
+    expect((await fetch(s.baseUrl + src)).headers.get('content-type')).toBe('image/jpeg');
+    await savePhoto(page, 'Chicken casado', await photoFile(page, { type: 'image/png', name: 'photo.png' }));
+    src = await photoOf();
+    expect(await servedSize(page, src)).toEqual([800, 600]);
+    expect((await fetch(s.baseUrl + src)).headers.get('content-type')).toBe('image/png');
+  });
+});
+
+test('FR-M6-06 SC-013 FR-AX-03 a GIF, a renamed text file, a PNG still over 1 MB and a 413 are refused with the message, keeping the old photo', async ({ page }) => {
+  await withServer(async (s) => {
+    const posts = countPosts(page);
+    await openAdmin(page, s);
+    await savePhoto(page, 'Chicken casado');
+    const noise = await photoFile(page, { width: 1200, height: 1200, type: 'image/png', noise: true, name: 'noise.png' });
+    const text = { name: 'photo.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('This is not a photo, only text with a .jpg name.') };
+    const form = await openEdit(page, 'Chicken casado');
+    const input = photoField(page).getByLabel('Replace photo', { exact: true });
+    for (const file of [GIF, text, noise]) {
+      await page.locator('#alert').evaluate((a) => (a.textContent = ''));
+      await pick(page, 'Replace photo', file);
+      await expect(photoField(page).locator('.field-error')).toHaveText(PHOTO_MSG);
+      await expect(input).toHaveAttribute('aria-invalid', 'true');
+      await expect(input).toHaveAttribute('aria-describedby', /photo-error/);
+      await expect(page.locator('#alert')).toHaveText(PHOTO_MSG);
+      await photoShown(page, /^\/photos\/\d+$/);
+      await expect(photoNote(page)).toHaveCount(0);
+    }
+    expect(posts).toHaveLength(1);
+    // A 413 from the server shows the same message, and the picked photo stays in the form.
+    await page.route(SAVE_ROUTE, (route) => route.fulfill({ status: 413, json: { reason: 'too_large' } }));
+    await pick(page, 'Replace photo', await photoFile(page));
+    await expect(photoField(page).locator('.field-error')).toHaveCount(0);
+    await form.getByRole('button', { name: 'Save' }).click();
+    await expect(photoField(page).locator('.field-error')).toHaveText(PHOTO_MSG);
+    await expect(page.locator('#alert')).toHaveText(PHOTO_MSG);
+    await photoShown(page, /^blob:/);
+    expect(posts).toHaveLength(2);
+  });
+});
+
+test('FR-M6-07 History shows Photo added, Photo replaced and Photo removed', async ({ page }) => {
+  await withServer(async (s) => {
+    const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4]).toString('base64');
+    await apiSave(s, 'luis', 'M1', { photo: jpeg });
+    await apiSave(s, 'luis', 'M1', { photo: jpeg });
+    await apiSave(s, 'luis', 'M1', { photo: null });
+    await openAdmin(page, s);
+    await row(page, 'Chicken casado').getByRole('button', { name: 'History' }).click();
+    await expect(openPanel(page).locator('li')).toHaveText([
+      'Photo removed, Luis, 11:30', 'Photo replaced, Luis, 11:30', 'Photo added, Luis, 11:30', 'Added at setup',
+    ]);
+  });
+});
+
+test('FR-M6-08 FR-AX-03 a photo save after elena saved the price shows the conflict, keeps the photo, and Save again saves it', async ({ page }) => {
+  await withServer(async (s) => {
+    const code = await addGallo(s);
+    const posts = countPosts(page);
+    await openAdmin(page, s);
+    const file = await photoFile(page);
+    const form = await openEdit(page, 'Gallo pinto');
+    await pick(page, 'Add photo', file);
+    await apiSave(s, 'elena', code, { price: '2700' });
+    await form.getByRole('button', { name: 'Save' }).click();
+    const conflict = form.locator('.msg[data-kind="warning"]');
+    await expect(conflict.locator('p')).toHaveText('Elena changed this dish at 11:30:');
+    await expect(conflict.locator('li')).toHaveText(['price ₡2,500 → ₡2,700']);
+    await expect(page.locator('#alert')).toHaveText('Elena changed this dish at 11:30: price ₡2,500 → ₡2,700');
+    await photoShown(page, /^blob:/);
+    await expect(photoNote(page)).toContainText(NOT_SAVED_YET);
+    await nextPolls(page, 2);
+    expect(posts).toHaveLength(1);
+    await form.getByRole('button', { name: 'Save' }).click();
+    await expect(openPanel(page)).toHaveCount(0);
+    expect(posts).toHaveLength(2);
+    expect(posts[1].version).toBe(2);
+    expect(Object.keys(posts[1].changes)).toEqual(['photo']);
+  });
+});
+
+test('FR-M6-09 FR-M6-10 FR-M6-11 FR-M6-12 SC-012 a menu opened before the save shows the photo after a reload, from this server, with the dish name', async ({ page }) => {
+  await withServer(async (s) => {
+    await addGallo(s);
+    const elsewhere = [];
+    const watch = (p) => p.on('request', (r) => {
+      const u = new URL(r.url());
+      if (u.origin !== s.baseUrl && u.protocol !== 'blob:' && u.protocol !== 'data:') elsewhere.push(r.url());
+    });
+    watch(page);
+    const menu = await page.context().newPage();
+    watch(menu);
+    await menu.goto(s.baseUrl + '/');
+    const card = (name) => menu.locator('article.dish', { has: menu.getByRole('heading', { name, exact: true }) });
+    await expect(card('Gallo pinto')).toBeVisible();
+    await expect(card('Gallo pinto').locator('img')).toHaveCount(0);
+    const height = await card('Chicken casado').evaluate((e) => e.getBoundingClientRect().height);
+
+    await openAdmin(page, s);
+    await savePhoto(page, 'Gallo pinto');
+    await menu.reload();
+    const img = card('Gallo pinto').locator('img.dish-photo');
+    await expect(img).toHaveAttribute('alt', 'Gallo pinto');
+    await expect(img).toHaveAttribute('src', /^\/photos\/\d+$/);
+    await expect.poll(() => img.evaluate((i) => i.complete && i.naturalWidth)).toBeGreaterThan(0);
+    await expect(card('Chicken casado').locator('img')).toHaveCount(0);
+    expect(await card('Chicken casado').evaluate((e) => e.getBoundingClientRect().height)).toBe(height);
+
+    await openEdit(page, 'Gallo pinto');
+    await expect(photoField(page).locator('img')).toHaveAttribute('alt', 'Gallo pinto');
+    expect(elsewhere).toEqual([]);
+  });
+});
+
+test('FR-AX-01 Add photo, Replace photo, Remove photo and Undo photo change with the keyboard only', async ({ page }) => {
+  await withServer(async (s) => {
+    const posts = countPosts(page);
+    await openAdmin(page, s);
+    const file = await photoFile(page);
+    // Playwright starts catching file choosers when the first listener is added; adding one now
+    // means the first Enter can't come before that.
+    page.on('filechooser', () => {});
+    const chooseWith = (label) => test.step(`choose with ${label}`, async () => {
+      await tabTo(page, photoField(page).getByLabel(label, { exact: true }));
+      const chooser = page.waitForEvent('filechooser');
+      await page.keyboard.press('Enter');
+      await (await chooser).setFiles(file);
+      await photoShown(page, /^blob:/);
+    });
+    const edit = row(page, 'Chicken casado').getByRole('button', { name: 'Edit' });
+    await tabTo(page, edit);
+    await page.keyboard.press('Enter');
+    await chooseWith('Add photo');
+    await tabTo(page, photoField(page).getByRole('button', { name: 'Undo photo change' }));
+    await page.keyboard.press('Enter');
+    await expect(photoField(page)).toContainText('No photo');
+    await chooseWith('Add photo');
+    await tabTo(page, editor(page).getByRole('button', { name: 'Save' }));
+    await page.keyboard.press('Enter');
+    await expect(openPanel(page)).toHaveCount(0);
+    expect(posts).toHaveLength(1);
+
+    await tabTo(page, edit);
+    await page.keyboard.press('Enter');
+    await chooseWith('Replace photo');
+    await tabTo(page, photoField(page).getByRole('button', { name: 'Undo photo change' }));
+    await page.keyboard.press('Enter');
+    await photoShown(page, /^\/photos\/\d+$/);
+    await tabTo(page, photoField(page).getByRole('button', { name: 'Remove photo' }));
+    await page.keyboard.press('Enter');
+    await expect(photoField(page)).toContainText('No photo');
+    await tabTo(page, editor(page).getByRole('button', { name: 'Save' }));
+    await page.keyboard.press('Enter');
+    await expect(openPanel(page)).toHaveCount(0);
+    expect(posts).toHaveLength(2);
+    expect(posts[1].changes).toEqual({ photo: null });
   });
 });

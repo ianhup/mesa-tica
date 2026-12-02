@@ -140,3 +140,45 @@ export async function longTextSet(server) {
     note,
   };
 }
+
+// A dish photo made in the page on a <canvas> (004 T283, T284), so no image file is committed:
+// a plate on a warm table, or, with noise, random pixels that stay over 1 MB even redrawn at
+// 1200 px. Call it before anything in the page replaces toBlob. Returns what setInputFiles takes.
+export async function photoFile(page, { width = 800, height = 600, type = 'image/jpeg', noise = false, name = 'photo.jpg' } = {}) {
+  const b64 = await page.evaluate(async ({ width, height, type, noise }) => {
+    const c = document.createElement('canvas');
+    c.width = width;
+    c.height = height;
+    const g = c.getContext('2d');
+    if (noise) {
+      const img = g.createImageData(width, height);
+      for (let i = 0; i < img.data.length; i += 65536) crypto.getRandomValues(img.data.subarray(i, i + 65536));
+      g.putImageData(img, 0, 0);
+    } else {
+      const table = g.createLinearGradient(0, 0, width, height);
+      table.addColorStop(0, '#f2c98a');
+      table.addColorStop(1, '#9c4a22');
+      g.fillStyle = table;
+      g.fillRect(0, 0, width, height);
+      const r = Math.min(width, height);
+      const dot = (x, y, size, color) => {
+        g.fillStyle = color;
+        g.beginPath();
+        g.arc(width * x, height * y, r * size, 0, Math.PI * 2);
+        g.fill();
+      };
+      dot(0.5, 0.5, 0.4, '#fbf7ef');
+      dot(0.4, 0.42, 0.14, '#f5f1e6');
+      dot(0.6, 0.45, 0.13, '#3b1f14');
+      dot(0.5, 0.65, 0.1, '#6f9a2e');
+    }
+    const blob = await new Promise((done) => c.toBlob(done, type, 0.9));
+    const url = await new Promise((done) => {
+      const reader = new FileReader();
+      reader.onload = () => done(reader.result);
+      reader.readAsDataURL(blob);
+    });
+    return url.slice(url.indexOf(',') + 1);
+  }, { width, height, type, noise });
+  return { name, mimeType: type, buffer: Buffer.from(b64, 'base64') };
+}

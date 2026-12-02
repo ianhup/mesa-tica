@@ -15,9 +15,12 @@ import { MenuAdminController } from './menu-admin/menu-admin-controller.js';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PUBLIC = path.join(ROOT, 'public');
 const MAX_BODY = 32 * 1024;
+// The dish save carries a photo as base64 (004 research R17): 1.5 MiB there, 32 KiB everywhere else.
+const PHOTO_BODY = 1.5 * 1024 * 1024;
+const SAVE_DISH = '/api/staff/menu/:code';
 
 const HEADERS = {
-  'Content-Security-Policy': "default-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
+  'Content-Security-Policy': "default-src 'self'; img-src 'self' blob:; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
   'X-Content-Type-Options': 'nosniff',
   'Referrer-Policy': 'no-referrer',
 };
@@ -214,6 +217,15 @@ function postAdd({ body, session }) {
   return out.dish ? { status: 201, json: out.dish } : { status: SAVE_STATUS[out.refusal.reason], json: out.refusal };
 }
 
+// The photo bytes with their stored type; no sign-in, kept for a year since an address is never
+// reused (004 research R19).
+function getPhoto({ params }) {
+  const id = orderNumber(params.id); // photo ids are whole numbers from 1 too
+  const photo = id && ordering.getPhoto(id);
+  if (!photo) return NOT_FOUND;
+  return { body: photo.bytes, type: photo.type, headers: { 'Cache-Control': 'public, max-age=31536000, immutable' } };
+}
+
 function getHistory({ params }) {
   const out = menuAdmin.getHistory(params.code);
   return out.reason ? NOT_FOUND : { json: out };
@@ -233,11 +245,12 @@ const routes = [
   { method: 'POST', pattern: '/api/staff/problems/:id/handled', handler: postHandled, signedIn: true },
   { method: 'GET', pattern: '/api/staff/menu', handler: () => ({ json: menuAdmin.listDishes() }), signedIn: true },
   { method: 'POST', pattern: '/api/staff/menu', handler: postAdd, signedIn: true },
-  { method: 'POST', pattern: '/api/staff/menu/:code', handler: postDish, signedIn: true },
+  { method: 'POST', pattern: SAVE_DISH, handler: postDish, signedIn: true },
   { method: 'GET', pattern: '/api/staff/menu/:code/history', handler: getHistory, signedIn: true },
   { method: 'GET', pattern: '/api/track/:token', handler: getTracking, raw: true },
   { method: 'POST', pattern: '/api/track/:token/got-it', handler: postGotIt, raw: true },
   { method: 'POST', pattern: '/api/track/:token/note', handler: postNote, raw: true },
+  { method: 'GET', pattern: '/photos/:id', handler: getPhoto },
 ];
 
 function match(pattern, urlPath, raw = false) {
@@ -262,15 +275,15 @@ function match(pattern, urlPath, raw = false) {
   return params;
 }
 
-function readBody(req) {
+function readBody(req, max) {
   return new Promise((resolve, reject) => {
     const chunks = [];
     let size = 0;
     req.on('data', (c) => {
       size += c.length;
-      if (size <= MAX_BODY) chunks.push(c);
+      if (size <= max) chunks.push(c);
     });
-    req.on('end', () => resolve(size > MAX_BODY ? null : Buffer.concat(chunks).toString('utf8')));
+    req.on('end', () => resolve(size > max ? null : Buffer.concat(chunks).toString('utf8')));
     req.on('error', reject);
   });
 }
@@ -299,7 +312,7 @@ async function handle(req, res) {
   const json = (status, value) => send(status, JSON.stringify(value));
 
   try {
-    const text = method === 'GET' ? '' : await readBody(req);
+    const text = method === 'GET' ? '' : await readBody(req, method === 'POST' && match(SAVE_DISH, urlPath) ? PHOTO_BODY : MAX_BODY);
     if (text === null) return json(413, { reason: 'too_large' });
     // Every staff change must come from this site, before anything runs (FR-B1-21).
     if (urlPath.startsWith('/api/staff/') && method !== 'GET' && !sameOrigin(req)) {
@@ -325,8 +338,9 @@ async function handle(req, res) {
       const session = route.signedIn ? liveSession(req) : null;
       if (route.signedIn && !session) return json(401, { reason: 'signed_out' });
       const out = await route.handler({ params, body: parseJson(text), now, req, session });
-      const body = out.json === undefined ? '' : JSON.stringify(out.json);
-      return send(out.status ?? 200, body, undefined, out.headers);
+      // A handler answers { json } or, for a photo, { body, type } sent as it is.
+      const body = out.json === undefined ? (out.body ?? '') : JSON.stringify(out.json);
+      return send(out.status ?? 200, body, out.type, out.headers);
     }
     if (pathMatched) return json(405, { reason: 'method_not_allowed' });
     return json(404, { reason: 'not_found' });

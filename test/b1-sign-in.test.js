@@ -286,7 +286,7 @@ test('FR-B1-07 GET /staff serves the page with 001\'s headers and no order data 
   const res = await fetch(`${main.baseUrl}/staff`);
   assert.equal(res.status, 200);
   assert.match(res.headers.get('content-type'), /^text\/html/);
-  assert.equal(res.headers.get('content-security-policy'), "default-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'");
+  assert.equal(res.headers.get('content-security-policy'), "default-src 'self'; img-src 'self' blob:; base-uri 'none'; form-action 'self'; frame-ancestors 'none'");
   assert.equal(res.headers.get('x-content-type-options'), 'nosniff');
   assert.equal(res.headers.get('referrer-policy'), 'no-referrer');
   const html = await res.text();

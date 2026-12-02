@@ -1,10 +1,10 @@
 // Every menu state at 1280 and 390 through checkState (005 contracts/browser-checks.md,
 // "How a page test uses them") with the demo set and the long-text set, then the story checks.
 import { test, expect } from '@playwright/test';
-import { makeDataDir, runSetup, startServer, openDb } from '../helpers.js';
+import { makeDataDir, runSetup, startServer, openDb, signIn, staffFetch } from '../helpers.js';
 import { STATES, WIDTHS, MOMENT, CLOSED_MOMENT } from './states.js';
 import { checkState, guardRequests } from './checks.js';
-import { demoSet, longTextSet } from './data-sets.js';
+import { demoSet, longTextSet, photoFile } from './data-sets.js';
 
 const MENU_STATES = STATES.filter((s) => s.page === 'menu');
 const CART_KEY = 'mesa-tica.cart';
@@ -130,6 +130,19 @@ async function menuSaysOpen(page) {
   });
 }
 
+// States that save a dish photo get their own server with their data set, so the Open state and
+// its reference image never see a photo (004 T284). Closed after each test.
+const spare = [];
+const OWN = new Set(['Dish with photo']);
+async function ownServers(set) {
+  const s = await serverAt(MOMENT);
+  spare.push(s);
+  return { open: s, closed: s, roles: await (set === 'demo' ? demoSet : longTextSet)(s) };
+}
+test.afterEach(async () => {
+  while (spare.length) await spare.pop().close();
+});
+
 // State name → async (page, { open, closed, roles }) that opens the menu page and brings it to
 // that state. Each story phase (A1 to A5) adds its states.
 const reach = {
@@ -223,6 +236,20 @@ const reach = {
     await gotoMenu(page, open);
     await dish(page, roles.dishes.nuts.name).locator('.nuts').scrollIntoViewIfNeeded();
   },
+  // 004 M6: a JPEG saved on the Chicken casado through the staff save route, then the menu loaded.
+  async 'Dish with photo'(page, { open }) {
+    await gotoMenu(page, open);
+    const photo = (await photoFile(page)).buffer.toString('base64');
+    const cookie = await signIn(open, 'luis');
+    const { dishes } = await (await staffFetch(open, '/api/staff/menu', { cookie })).json();
+    const { version } = dishes.find((d) => d.code === 'M1');
+    const res = await staffFetch(open, '/api/staff/menu/M1', { method: 'POST', cookie, body: { version, changes: { photo } } });
+    if (res.status !== 200) throw new Error(`photo save got ${res.status}: ${await res.text()}`);
+    await page.reload();
+    const img = page.locator('article.dish[data-code="M1"] img.dish-photo');
+    await expect.poll(() => img.evaluate((i) => i.complete && i.naturalWidth)).toBeGreaterThan(0);
+    await img.scrollIntoViewIfNeeded();
+  },
   async 'Low stock'(page, { open, roles }) {
     await gotoMenu(page, open);
     const label = dish(page, roles.dishes.lowStock.name).locator('.dish-label[data-kind="low"]');
@@ -235,7 +262,7 @@ for (const set of ['demo', 'long']) {
   for (const { state } of MENU_STATES) {
     for (const width of WIDTHS) {
       test(`${state} at ${width}${set === 'demo' ? '' : ' (long text)'}`, async ({ page }) => {
-        const servers = set === 'demo' ? { open, closed, roles } : long;
+        const servers = OWN.has(state) ? await ownServers(set) : set === 'demo' ? { open, closed, roles } : long;
         guardRequests(page, [servers.open.baseUrl, servers.closed.baseUrl]);
         await page.clock.setFixedTime(new Date(MOMENT));
         await page.setViewportSize({ width, height: 900 });
