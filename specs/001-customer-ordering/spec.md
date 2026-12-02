@@ -32,6 +32,10 @@
 - Q: Should the menu show customers how many of each dish are left? → A: Show "Only {n} left" on the dish card when 5 or fewer are left; show nothing above 5.
 - Q: Should each dish card list the dish's ingredients? → A: Yes. Every dish card shows an "Ingredients:" line under the description.
 
+### Session 2026-12-01
+
+- Q: Behind Railway's proxy, which X-Forwarded-For address is the customer's network address for the order limit? → A: The last one, the one Railway's proxy adds, the same as the staff sign-in limit (002 research R3). A customer can write the first addresses themselves, so a fake first address would get around the limit. This replaces "the first X-Forwarded-For address" in the iteration 2 input above. Locally it stays the connection's address.
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Browse the menu and see if the restaurant is open (Story A1, Priority: P1)
@@ -224,7 +228,7 @@ Every requirement names its story. A4 and A5 are new stories from the approved P
 - **FR-A3-28**: The system shall accept at most 5 orders from one network address in any 15 minutes, and shall refuse the next new submission from that address with "Too many orders from this connection. Try again in a few minutes.", as a refusal under FR-A3-12 and FR-A3-24.
 - **FR-A3-29**: The system shall not count a retry of an accepted submission as a new order, and shall return that order's confirmation even when its network address is at the limit.
 - **FR-A3-30**: The system shall not count a refused submission toward the limit.
-- **FR-A3-31**: The system shall, behind Railway's proxy, take the network address from the first address in the X-Forwarded-For header, and otherwise from the connection.
+- **FR-A3-31**: The system shall, behind Railway's proxy, take the network address from the last address in the X-Forwarded-For header, the one Railway's proxy adds, and otherwise from the connection.
 - **FR-A3-32**: The system shall keep the order count for each network address in memory only.
 - **FR-A3-33**: The system shall not store the network address in the database, in the order or in any log.
 - **FR-A3-34**: The system shall not keep the order count across a restart.
@@ -295,7 +299,7 @@ This feature keeps everything one-pager A and the A1 to A3 diagrams promise, and
 | Change | Approved | Reason |
 |---|---|---|
 | The "nuts" tag becomes a "nut free" filter tag, plus a "Contains nuts" warning on dishes that is not a filter. | Ian Hu Pacheco, 2026-11-28 (`/speckit-clarify`) | With the "every tag picked" rule, a "nuts" filter would show a nut-allergic customer only the dishes they must avoid. |
-| A new order is refused when 5 orders were already accepted from the same network address in the last 15 minutes (FR-A3-28 to FR-A3-34). One-pager A promises guest ordering with no limit. | Not recorded yet. Requested on 2026-12-01 from the peer review of 2026-11-30. | Another team showed that anyone can send many fake orders, and the restaurant cooks food nobody picks up. Guests still order with no account, retries still always return their order, and nothing about the customer is stored. |
+| A new order is refused when 5 orders were already accepted from the same network address in the last 15 minutes (FR-A3-28 to FR-A3-34). One-pager A promises guest ordering with no limit. | The spec's owner, 2026-12-01, after the peer review of 2026-11-30. | Another team showed that anyone can send many fake orders, and the restaurant cooks food nobody picks up. Guests still order with no account, retries still always return their order, and nothing about the customer is stored. |
 
 ### Key Entities
 
