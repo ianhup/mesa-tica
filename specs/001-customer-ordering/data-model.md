@@ -43,6 +43,7 @@ Derived in `OrderingController`, never stored:
 
 - `soldOut = !available || stock === 0` (FR-A1-05)
 - `inSeason = endDate === null || endDate >= todayInRestaurantZone` (FR-A5-07)
+- `photo = photoId === null ? null : '/photos/' + photoId` (iteration 2). The `photoId` column and the `DishPhoto` table come from 004's migration step 4 ([../004-menu-admin/data-model.md](../004-menu-admin/data-model.md)); this feature adds no column. The menu page draws the photo when `photo` is a string, and the placeholder when it is `null` or the photo fails to load (FR-A1-11, -12).
 
 ### "Order"
 
@@ -59,6 +60,7 @@ Derived in `OrderingController`, never stored:
 | `customerConfirmedAt` | TEXT | `NULL` until 003's "I got it" |
 
 There are no columns for a name, phone, email or address, and there never will be (FR-A3-02).
+There is no column for a network address either (FR-A3-33): the order limit below lives in memory.
 
 ### OrderLine
 
@@ -82,6 +84,31 @@ Received --resend same submissionId--> same row returned, nothing written
 
 The moves after Received belong to 002. Stock is never given back (FR-A5-09).
 
+## Order count (server memory only, iteration 2)
+
+`OrderLimit` in `src/ordering/order-limit.js` (research R22). Never written to SQLite, an order, a
+file or the log (FR-A3-32, -33), and empty after every restart (FR-A3-34).
+
+```text
+Map<address: string, acceptedAt: number[]>   // ms since epoch, oldest first, at most 5 per address
+```
+
+| Rule | |
+|---|---|
+| Key | `orderAddress(req)`: the first `X-Forwarded-For` entry on Railway, else the connection's address (FR-A3-31, research R24) |
+| A time counts | while `now - t < 15 × 60 × 1000` |
+| Allowed | fewer than 5 times count for the address (FR-A3-28) |
+| Written | one time per accepted order, in the order transaction after `createOrder`; never for a retry (found by `submissionId`) or a refusal (FR-A3-29, -30); taken back out if the `COMMIT` fails |
+| Removed | an address's old times on each check of it, the key when it has none left, and every stale key once per 15 minutes |
+
+Order lifecycle with the limit:
+
+```text
+(no row) --placeOrder, address under the limit, valid--> Received      [+1 time for the address]
+(no row) --placeOrder, address at the limit------------> (no row)      [429 too_many_orders, nothing written, no time added]
+Received --resend same submissionId, at the limit or not--> same row   [no time added]
+```
+
 ## Browser storage (owned by `Cart` and `MenuPage`)
 
 ### `localStorage["mesa-tica.cart"]` (Cart)
@@ -97,6 +124,7 @@ The moves after Received belong to 002. Stock is never given back (FR-A5-09).
 }
 ```
 
+- A line keeps no photo: a photo change never changes the cart or refuses an order (004 FR-M6-13).
 - `price`, `name`, `containsNuts` and `tags` are what the customer saw. They are sent with Place order so the server can compare (FR-A3-10).
 - `stock` is the stock when the line was added or last refreshed by `updatePrices(menu)`. It is used only as the browser-side limit; the server re-checks it (FR-A5-03).
 - `submissionId` is set by `getSubmission()` and cleared only by `clear()`. `locked` is described in [contracts/cart-module.md](contracts/cart-module.md).

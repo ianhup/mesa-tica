@@ -8,6 +8,8 @@
 
 **Input**: User description: "Customer ordering for Mesa Tica. This is one-pager A (docs/project2/context/one-pagers/A.md) and stories A1 to A5. A customer opens the menu, finds what they want, builds a cart and places a pickup order without an account. What I want: The menu shows each dish's name, description, price in colones and tags. Customers can search by dish name or by ingredient. Searching "chicken" finds the cordon bleu. Customers can filter by tags. A dish shows only if it has every tag picked. Sold-out dishes stay on the menu, marked, and cannot be added. Seasonal dishes disappear after their end date. The page says if the restaurant is open. When it is closed, it says the next opening day and time, and ordering is off. Customers pick 1 to 99 of each dish, and never more than are left. The cart shows each line's subtotal and the total, with no extra fees. An order is accepted only when the restaurant is open and the cart matches the current menu and prices. If something changed, the customer sees what changed before ordering. Each order gets a unique number and a private tracking link. The customer pays at pickup. Pressing the button twice or retrying never makes two orders. We never ask for the customer's name, phone or email, and an order cannot be changed or cancelled by the customer after it is placed. Write every requirement as "The system shall" or "The system shall not"."
 
+**Iteration 2 (2026-12-01)**: "Two changes. 1. Photos. Each dish card shows the dish photo when it has one, with the dish name as its screen reader text, and a designed placeholder when it has none. Photos load lazily and the menu still meets SC-001. 2. Order limit. This came from the peer review on 2026-11-30: another team showed that anyone can send many fake orders and the restaurant cooks food nobody picks up. The system shall accept at most 5 orders from one network address in 15 minutes, and refuse the next with 'Too many orders from this connection. Try again in a few minutes.' A retry of the same submission is not a new order and does not count. The count is kept in memory only. The system shall not store the address in the database, in the order or in any log, and the count is gone after a restart. Behind Railway's proxy the address is the first X-Forwarded-For address; locally it is the connection's address."
+
 **Baseline**: One-pager A (`docs/project2/context/one-pagers/A.md`), the diagrams `A1-browse-menu`, `A2-edit-cart` and `A3-place-order` with their **Not drawn** lists in `docs/project2/diagrams/README.md`, and the Project 3 additions approved in the constitution on 2026-11-28.
 
 ## Stories in this feature
@@ -38,7 +40,7 @@ Maya has 30 minutes between classes. She opens the menu and sees every dish on s
 
 **Why this priority**: Nothing else works without the menu. On its own it already replaces the outdated printed menu.
 
-**Independent Test**: Open the menu at different times of day and check that every dish shows all its fields, sold-out dishes are marked, and the open or closed message matches the restaurant's weekly hours.
+**Independent Test**: Open the menu at different times of day and check that every dish shows all its fields, sold-out dishes are marked, and the open or closed message matches the restaurant's weekly hours. Give some dishes photos and check that those cards show them with the dish name as their text, the others show the placeholder, and the menu text shows before any photo arrives.
 
 **Acceptance Scenarios**:
 
@@ -47,6 +49,10 @@ Maya has 30 minutes between classes. She opens the menu and sees every dish on s
 3. **Given** it is 09:59 Costa Rica time and the restaurant opens at 10:00, **When** Maya opens the menu, **Then** the page says it is closed and opens today at 10:00, she can still browse and fill her cart, and Place order is off.
 4. **Given** it is exactly 21:00 and the restaurant closes at 21:00, **When** Maya opens the menu, **Then** the page says it is closed and names the next opening day and time.
 5. **Given** it is exactly 10:00, **When** Maya opens the menu, **Then** the page says it is open.
+6. **Given** staff added a photo to the Chicken casado, **When** Maya opens the menu, **Then** its card shows the photo above the dish name, loaded from Mesa Tica's own server, and a screen reader reads the photo as "Chicken casado".
+7. **Given** the Iced tea has no photo, **When** Maya opens the menu, **Then** its card shows the designed placeholder in the same frame a photo would fill, and a screen reader skips the placeholder.
+8. **Given** every dish has a photo and Maya is on a phone, **When** the menu opens, **Then** each card's name, price and Add show before its photo arrives, the photos of cards far below the screen are not loaded until she scrolls near them, and no card moves when its photo arrives.
+9. **Given** a dish's photo cannot load (it was replaced after Maya opened the menu, or the connection dropped), **When** its card shows, **Then** the placeholder takes the photo's place, and the dish name, price and Add are still there.
 
 ---
 
@@ -74,7 +80,7 @@ Maya places her pickup order without an account. She gets an order number and a 
 
 **Why this priority**: This is the reason the page exists: the restaurant receives the order.
 
-**Independent Test**: Place valid and invalid orders, resend the same order, press Place order twice, and simulate a lost answer. Check that each accepted order exists exactly once and each refused one creates nothing.
+**Independent Test**: Place valid and invalid orders, resend the same order, press Place order twice, and simulate a lost answer. Check that each accepted order exists exactly once and each refused one creates nothing. Place 6 new orders from one connection, then retry one of the first 5, wait out the 15 minutes, and restart the server, and check that only the 6th new order is refused and that the address is stored and logged nowhere.
 
 **Acceptance Scenarios**:
 
@@ -86,6 +92,11 @@ Maya places her pickup order without an account. She gets an order number and a 
 6. **Given** the restaurant closed while Maya was filling her cart, **When** she presses Place order for a new order, **Then** no order is created, her cart is kept, and she sees the next opening day and time.
 7. **Given** an order was accepted, **When** Maya looks at the confirmation or the tracking page, **Then** she finds no way to change or cancel the order.
 8. **Given** Maya has the Tres leches in her cart, **When** staff add "Contains nuts" to it, rename it "Tres leches de coco", or remove its "gluten free" tag, and Maya presses Place order, **Then** no order is created, she sees each change listed ("Tres leches now contains nuts", "now called Tres leches de coco", "no longer gluten free"), and she must press Place order again. **When** staff only change its description or ingredients, add a tag, or add or remove "spicy", **Then** the order is accepted as usual.
+9. **Given** 5 orders were accepted from Maya's connection in the last 15 minutes, **When** she presses Place order for a new order, **Then** no order is created, her cart and its submission are kept and unlocked, and she sees "Too many orders from this connection. Try again in a few minutes."
+10. **Given** 5 orders were accepted from Maya's connection and the answer to the fifth was lost, **When** she presses Place order again for that fifth order, **Then** she gets its confirmation, because a retry of the same submission is not a new order and is not counted.
+11. **Given** Maya was refused for too many orders, **When** 15 minutes have passed since the oldest of those 5 orders and she presses Place order again, **Then** the order is accepted with the same submission.
+12. **Given** 5 orders were accepted from Maya's connection, **When** the server restarts and she places a new order, **Then** it is accepted, because the count is kept in memory only and starts again at zero.
+13. **Given** orders were accepted from Maya's connection, **When** anyone reads the database, the orders or the server's log, **Then** Maya's network address appears nowhere.
 
 ---
 
@@ -140,6 +151,12 @@ Staff keep a count of how many of each dish are left and set an end date for sea
 - **Every dish is out of season or the menu is empty**: Maya sees "No dishes available right now", not a blank page.
 - **Empty cart**: Place order is off, and the cart says it is empty.
 - **No answer from the server**: the page says "Not confirmed yet", keeps the cart and its submission, and Place order sends the same submission again. The cart stays locked until an answer arrives, so a confirmation always matches the cart on screen.
+- **A photo of any shape**: a tall, wide or square photo fills the same frame on the card, cropped to it, so every card in a row lines up.
+- **A photo that cannot load**: the placeholder takes its place; the card never shows a broken image.
+- **Order limit and a lost answer**: an order whose answer was lost was already counted when it was accepted. Its retry returns the confirmation even when the connection is at the limit, and is not counted again.
+- **Order limit and other refusals**: a submission refused because the restaurant is closed, the cart is empty, a quantity is wrong or the menu changed is not an order, so it is not counted.
+- **Order limit and a stale cart**: at the limit, the new submission is refused with the order limit message before any menu check, so Maya does not review changes for an order that cannot be placed yet.
+- **Several customers behind one connection** (a school or office network): they share one count, so together they can place 5 orders in 15 minutes. That is accepted for a single small restaurant.
 
 ## Requirements *(mandatory)*
 
@@ -159,6 +176,10 @@ Every requirement names its story. A4 and A5 are new stories from the approved P
 - **FR-A1-08**: The system shall treat the restaurant as open from the opening time, inclusive, to the closing time, exclusive, of the configured weekly schedule.
 - **FR-A1-09**: The system shall, when the restaurant is closed, show the next opening day and time in restaurant time.
 - **FR-A1-10**: The system shall, when the restaurant is closed, let the customer browse the menu and fill the cart, and shall turn Place order off for a new order.
+- **FR-A1-11**: The system shall show a dish's photo on its card when the dish has one, loaded from Mesa Tica's own server, with the dish name as its text for screen readers.
+- **FR-A1-12**: The system shall show a designed placeholder, in the same frame a photo fills, on the card of a dish that has no photo or whose photo cannot load, and shall not announce the placeholder to screen readers.
+- **FR-A1-13**: The system shall load dish photos lazily, only when their card comes near the screen, and shall show each dish's name, price and Add before its photo arrives, without the card moving when the photo arrives.
+- **FR-A1-14**: The system shall not let dish photos delay the menu load measured by SC-001.
 
 #### A2. Review and edit the cart
 
@@ -200,6 +221,13 @@ Every requirement names its story. A4 and A5 are new stories from the approved P
 - **FR-A3-25**: The system shall keep the last confirmation (order number, tracking link and status at acceptance) on the customer's device and show it on the menu page after a reload, until the customer presses Dismiss or a new order is confirmed.
 - **FR-A3-26**: The system shall not send the kept confirmation to the server or to any other site.
 - **FR-A3-27**: The system shall not refuse a submission because a dish's description or ingredients changed, a tag was added, or the "spicy" tag was added or removed.
+- **FR-A3-28**: The system shall accept at most 5 orders from one network address in any 15 minutes, and shall refuse the next new submission from that address with "Too many orders from this connection. Try again in a few minutes.", as a refusal under FR-A3-12 and FR-A3-24.
+- **FR-A3-29**: The system shall not count a retry of an accepted submission as a new order, and shall return that order's confirmation even when its network address is at the limit.
+- **FR-A3-30**: The system shall not count a refused submission toward the limit.
+- **FR-A3-31**: The system shall, behind Railway's proxy, take the network address from the first address in the X-Forwarded-For header, and otherwise from the connection.
+- **FR-A3-32**: The system shall keep the order count for each network address in memory only.
+- **FR-A3-33**: The system shall not store the network address in the database, in the order or in any log.
+- **FR-A3-34**: The system shall not keep the order count across a restart.
 
 #### A4. Find a dish (new)
 
@@ -245,12 +273,15 @@ Every requirement names its story. A4 and A5 are new stories from the approved P
 | Sold out dish | The dish card with "Sold out" in text and Add off. |
 | Low stock | The dish card with "Only {n} left" in text when 1 to 5 are left. |
 | Contains nuts | The dish card with a "Contains nuts" warning in text. |
+| Dish with photo | The dish card with its photo above the name, in the photo frame, the dish name as the photo's text for screen readers. |
+| Dish without photo | The dish card with the designed placeholder in the same photo frame: the dish icon on a calm background, hidden from screen readers. The name, price and Add sit where they sit on a card with a photo. |
 | Empty cart | "Your cart is empty". Place order is off. |
 | Quantity refused | The previous quantity and a message next to the field: "Enter a whole number from 1 to 99" or "Only {n} left". |
 | Submitting | Place order off, the cart locked, and "Placing your order…". |
 | Not confirmed yet | "Not confirmed yet. Press Place order to try again." The cart is kept and locked. |
 | Menu changed (conflict) | A list of each change (new price, fewer left, sold out, no longer on the menu, now contains nuts, new name, lost diet tag), the updated cart and total, and Place order on again. |
 | Refused: closed | "We are closed. Opens {day} at {time}". The cart is kept. |
+| Refused: too many orders | "Too many orders from this connection. Try again in a few minutes." The cart and its submission are kept and unlocked, and Place order is on. |
 | Confirmed | Order number, status Received, tracking link, Copy link, the tip to save the link, "Pay at pickup". |
 | Last order kept | After a reload: the last order number and tracking link with Copy link and a Dismiss control, above the menu. |
 | Copy failed | The link selected in a read-only field with "Copy the link by hand". |
@@ -264,21 +295,23 @@ This feature keeps everything one-pager A and the A1 to A3 diagrams promise, and
 | Change | Approved | Reason |
 |---|---|---|
 | The "nuts" tag becomes a "nut free" filter tag, plus a "Contains nuts" warning on dishes that is not a filter. | Ian Hu Pacheco, 2026-11-28 (`/speckit-clarify`) | With the "every tag picked" rule, a "nuts" filter would show a nut-allergic customer only the dishes they must avoid. |
+| A new order is refused when 5 orders were already accepted from the same network address in the last 15 minutes (FR-A3-28 to FR-A3-34). One-pager A promises guest ordering with no limit. | Not recorded yet. Requested on 2026-12-01 from the peer review of 2026-11-30. | Another team showed that anyone can send many fake orders, and the restaurant cooks food nobody picks up. Guests still order with no account, retries still always return their order, and nothing about the customer is stored. |
 
 ### Key Entities
 
-- **Dish**: something on the menu. Code, name, description, price in whole colones, sold-out mark, ingredients, filter tags, a contains-nuts mark, stock left, optional end date.
+- **Dish**: something on the menu. Code, name, description, price in whole colones, sold-out mark, ingredients, filter tags, a contains-nuts mark, stock left, optional end date, optional photo (added by staff in menu admin, `specs/004-menu-admin`).
 - **Restaurant**: the one restaurant. Time zone, weekly opening hours, collection instructions, contact.
 - **Cart**: kept on the customer's device. Lines (dish, quantity, and the price, name, "Contains nuts" warning and diet tags the customer saw) and one submission identifier while an order attempt is open.
 - **Last confirmation**: kept on the customer's device only. Order number, tracking link and status at acceptance. Replaced by the next confirmation, removed by Dismiss.
 - **Order**: an accepted pickup order. Unique number, submission identifier (one order per identifier), private tracking token, time submitted, status (starts at Received), total. No customer personal data.
 - **Order line**: one dish in an order, with the dish name, price and quantity saved at acceptance.
+- **Order count**: kept in the server's memory only, never stored. For each network address, the times of the orders accepted from it in the last 15 minutes. Gone after a restart.
 
 ## Success Criteria *(mandatory)*
 
 ### Measurable Outcomes
 
-- **SC-001**: With 100 customers using the menu at once on connections of at least 10 Mbps, 95% of menu loads finish within 2 seconds. (One-pager A, NFR 1)
+- **SC-001**: With 100 customers using the menu at once on connections of at least 10 Mbps, 95% of menu loads finish within 2 seconds. (One-pager A, NFR 1) A menu load is the page, its styles and scripts, and the menu data, which together show every dish's name, price and Add. This holds with a photo on every dish and the photos loading at the same time; the photos load lazily after it.
 - **SC-002**: At least 9 of 10 first-time test users place a three-item order without help within 3 minutes. (One-pager A, NFR 2)
 - **SC-003**: Across 100 tests of valid submissions, repeated presses, lost answers and refused submissions, each accepted submission makes exactly one order, its resends return the same confirmation, and refused submissions make no order. (One-pager A, NFR 3)
 - **SC-004**: A search for "chicken" shows the cordon bleu and every other dish with chicken in its name or ingredients, and no dish without it.
@@ -287,6 +320,7 @@ This feature keeps everything one-pager A and the A1 to A3 diagrams promise, and
 - **SC-007**: No screen and no request in the ordering flow asks for a name, phone number, email or address.
 - **SC-008**: A customer whose cart went stale sees every change listed before any order is created, in 100% of stale-cart tests.
 - **SC-009**: In 100% of stale-cart tests, no order is accepted for a dish that got "Contains nuts", was renamed, or lost a diet tag after the customer added it, until the customer has seen the change listed.
+- **SC-010**: In 100% of order limit tests, the 6th new order from one network address within 15 minutes is refused, no retry of an accepted submission is refused or counted, and the address appears nowhere in the database file or the server's output.
 
 ## Assumptions
 
@@ -298,3 +332,7 @@ This feature keeps everything one-pager A and the A1 to A3 diagrams promise, and
 - Staff finish accepted orders after closing. Staff screens to set stock, sold out and end dates belong to the menu admin feature, not this one.
 - The tracking page itself (following the status) is one-pager C, a separate feature. This feature only creates the link.
 - Customers have an internet connection. Payment happens at pickup.
+- Photos are added, replaced and removed by staff in menu admin (`specs/004-menu-admin`, story M6), which also serves them from Mesa Tica's own server. This feature only shows them. The placeholder in FR-A1-12 replaces "no photo and no empty space" in 004's FR-M6-10, M6 scenario 10 and its "Dish with photo" state; 004's documents are brought in line by a task in this feature.
+- The placeholder is decorative. The dish name in the card's heading already names the dish, so a screen reader reading the placeholder too would only repeat it.
+- "One network address" is what FR-A3-31 gives. Customers who share a connection share a count. The limit counts accepted orders only.
+- The order count lives in the one server process. A second instance would have its own count; Mesa Tica runs one.
