@@ -6,22 +6,25 @@ Parts are in [tokens-and-parts.md](tokens-and-parts.md).
 
 ## Every page
 
-- The shared header across the full window width, with the band along its bottom edge. Under it, the content in a `--page-max` column, centred, with `--space-5` side gutters (`--space-4` under 60em). Above 1280 px only the margins grow.
+- The shared header across the full window width, filled with deep green above the band, with the band (24 px) on the cream along its bottom edge. Under it, the content in a `--page-max` column, centred, with `--space-5` side gutters (`--space-4` under 60em). Above 1280 px only the margins grow.
 - A message that appears without a page load goes at the top of the area of its action (the cart, the order panel, the form, the status area), never at the top of the page, unless the spec says top of the content (closed, stale). It pushes the area's content down by its own height only.
 - Loading, empty and error blocks take the place of the content that is coming, at the same width.
+- Space (FR-D1-17): `--space-5` between cards or rows next to each other, `--space-6` between sections (the open or closed message, the tools, the dish grid and the cart column; the board's filter row and its columns; the menu admin heading row and the list; the tracking page's cards), at both widths.
 - A stale warning goes at the top of the content, above the freshness line, and the data under it keeps full contrast.
 
 ## Menu page `/`
 
 **1280.** Header with Mesa Tica. The open or closed message across the top of the content. Then
 two columns: the main column (search field, tag filters in a wrapping row, the "Last order kept"
-card when there is one, the dish grid `repeat(auto-fill, minmax(var(--card-min), 1fr))`, three
-cards across at 1280), and the cart column `--cart-width` on the right. The cart is `position:
+card when there is one, the dish grid `repeat(auto-fill, minmax(var(--card-min), 1fr))` with a `--space-5` gap, three
+cards across at 1280), and the cart column `--cart-width` on the right, `--space-6` from the main column. The cart is `position:
 sticky` at the top of the window, at most `--size-screen` tall minus the header and a spacing step;
 its heading is at the top, its lines scroll inside it, and the total, the off reason and Place
-order stay at its bottom (FR-D3-08). The dish card: name (`--text-lg`, bold), price, description,
-tags, then the warning and dish labels, then Add at the bottom of the card, so the Add buttons of a
-row line up. A dish card has no quantity field; only the cart lines have one.
+order stay at its bottom (FR-D3-08). The dish card: the photo frame across the top at the card's full width (the photo, or the
+placeholder), then in `.dish-body`: name (`--text-xl`, bold), price (`price-dish`, `--text-lg`,
+bold), description, tags, then the warning and dish labels, then Add at the bottom of the card. All
+cards in a row are as tall as the tallest and their frames are the same size, so the names start
+at the same height and the Add buttons of a row line up (FR-D3-21). A dish card has no quantity field; only the cart lines have one.
 
 **Under 60em.** One column: the message, search, filters, dish cards one per row (two at tablet
 width through the same grid). The cart bar is fixed to the bottom: "{n} items · {total}" (the count
@@ -33,9 +36,10 @@ control are never under the bar (FR-D3-11). View cart opens the cart as a modal 
 and Place order fixed at the bottom. After a confirmation, the confirmation shows in the cart and
 the bar says "Your cart is empty".
 
-**State notes.** Closed: info message at the top and the same text as Place order's off reason.
+**State notes.** Dish with photo and Dish without photo: as Open, with the photo or the
+placeholder in the frame. Closed: info message at the top and the same text as Place order's off reason.
 Sold out: the dish label, Add off with its reason under it. Submitting, Not confirmed yet, Menu
-changed, Refused: closed and Confirmed: inside the cart, above the lines. Confirmed: success
+changed, Refused: closed, Refused: too many orders and Confirmed: inside the cart, above the lines. Confirmed: success
 message with the order number in `--text-xl`, the "Received" status label, the link in a field
 with Copy link beside it (stacked under 60em), the tip and "Pay at pickup". Copy failed: the link in
 a read-only field, selected, with "Copy the link by hand" under it.
@@ -101,3 +105,9 @@ Saving: Save busy with "Saving…". Saved: success message at the top of the row
 row updated. Refused: every problem under its field. Remove nuts warning and Remove vegan too: the
 confirm dialog over the form. Conflict: warning at the top of the form with each change on its own
 line. History: a list of changes, newest first, in the panel.
+
+**Photo field** (edit form only, 004 R20). A `<fieldset>` with the legend "Photo": the photo
+frame at the field's full width (at most `--read-max`), or "No photo"; under it Add photo, or
+Replace photo and Remove photo (secondary, in a wrapping row). Preparing photo: "Preparing photo…"
+in the field, Save off with it as its reason. Photo not saved yet: the info message and Undo photo
+change under the frame. Photo refused: the field error under the field, the old photo kept.

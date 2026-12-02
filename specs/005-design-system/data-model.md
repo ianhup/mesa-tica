@@ -9,16 +9,19 @@ Token names and values are in [contracts/tokens-and-parts.md](contracts/tokens-a
 | Group | Count | Rule |
 |---|---|---|
 | Colors by role | 23 + 5 status pairs | Page, surface, text, muted, border, primary (+ hover, pressed, on-primary), highlight (+ on-highlight), danger (+ hover), info, success, warning, error, each kind with a pale background, focus, backdrop. Status tokens point at role tokens. |
-| Text sizes | 6 | 0.875, 1, 1.125, 1.375, 1.75 and 2.5rem. Body is 1rem. Nothing under 0.875rem. |
+| Text sizes | 6 | 0.875, 1, 1.25, 1.5, 2 and 2.5rem (14, 16, 20, 24, 32 and 40 px; iteration 2 raised the middle three). Body is 1rem. Nothing under 0.875rem. |
 | Line heights | 2 | 1.5 for body, 1.2 for headings. |
 | Spacing steps | 8 | 0.25, 0.5, 0.75, 1, 1.5, 2, 3 and 4rem. Every margin, padding, gap and inset uses one, or 0. |
 | Radii | 3 | small, medium, pill. |
 | Borders and focus | 4 | thin and thick border widths, focus width and focus offset. |
-| Layout | 9 | page max, reading max, cart width, panel width, card min, sign-in width, target min, cart bar height, band height; plus `--size-screen: 100dvh` and `--icon-size: 1.25em`. |
+| Layout | 9 | page max, reading max, cart width, panel width, card min (16rem since iteration 2), sign-in width, target min, cart bar height, band height (1.5rem since iteration 2); plus `--size-screen: 100dvh` and `--icon-size: 1.25em`. |
 | Motion | 2 | duration 150 ms, easing. |
 | Font | 1 | the system font stack. |
 
 The only raw value allowed outside this file is the breakpoint `60em` in `@media` (research R3).
+
+Iteration 2 (2026-12-01) changes values only. No token is added, renamed or removed, so every
+count above stays (research R14).
 
 ## Contrast pairs
 
@@ -37,6 +40,7 @@ right column were computed on 2026-11-29; the test checks the minimum, not the e
 | info, success, warning, error | page, surface | 4.5 | 6.3 or more |
 | border (control borders) | page, surface | 3 | 3.7, 4.0 |
 | focus | page, surface, each pale background | 3 | 12.9 or more |
+| on-primary (the Mesa Tica name, the staff links and the focus ring on the green header) | primary | 4.5 | 7.8 |
 | each icon color (= its kind color) | the background it sits on | 3 | as the kind color rows |
 
 ## Demo set
@@ -57,6 +61,9 @@ Used for every screenshot and every check (research R8). Server clock `2026-11-3
 | #5 | 1 × M1 | Cancelled, reason "We ran out of rice today. Sorry!" | `cancelled` |
 
 - **Cart** (localStorage, when a state needs one): 1 × M1, 1 × S2, 2 × D2, total ₡7,900.
+- **Photos**: none, so every menu card shows the placeholder. The states that need a photo (menu
+  Dish with photo, menu admin Photo and the photo states after it) save one on a server of their
+  own (001 T300, 004 T283 and T284), and so does `design.test.js` for FR-D2-23 and FR-D3-21.
 
 ## Long-text set
 
@@ -89,8 +96,10 @@ A plain ES module that `node --test` and Playwright both import.
 { page: 'menu' | 'tracking' | 'staff' | 'menu-admin', state: '<name from the spec table>', key: boolean }
 ```
 
-78 entries in the order of the spec's Screen States tables: menu 18, tracking 16, staff 21, menu
-admin 23. `key` is true for the 8 states with reference images: menu Open; tracking Received,
+85 entries in the order of the spec's Screen States tables: menu 21, tracking 16, staff 21, menu
+admin 27. Iteration 2 added menu Dish with photo and Dish without photo (after Contains nuts) and
+Refused: too many orders (after Refused: closed), and menu admin Photo, Preparing photo, Photo not
+saved yet and Photo refused (after History), in the order of the 001 and 004 tables. `key` is true for the 8 states with reference images: menu Open; tracking Received,
 Ready and Cancelled; staff Board, Ready and Cancelled; menu admin List.
 
 ## Screenshot
@@ -102,8 +111,9 @@ also have a committed reference image next to their test file, named
 
 ## Review record (`specs/005-design-system/screenshot-review.md`)
 
-A Markdown table Ian fills in during implementation, one row per state and width (156 rows), plus
-one row for each approved reference image change:
+A Markdown table the reviewer fills in during implementation, one row per state and width (170
+rows), plus one row for each approved reference image change. A row whose Result is `approved` is
+never changed: a new approval is a new row.
 
 | Column | Values |
 |---|---|

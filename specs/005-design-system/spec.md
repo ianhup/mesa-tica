@@ -8,6 +8,8 @@
 
 **Input**: User description: "Design for Mesa Tica. This is its own feature in Project 3, from constitution principle V. It sets one look for every page: the menu (/), the tracking page (/track/{token}), the staff board (/staff) and menu admin (/staff/menu). What I want: The look of a Costa Rican soda, warm and friendly: a cream background, deep green for the main buttons, terracotta for highlights. One shared set of colors, text sizes and spacing that every page uses. System fonts only. The same buttons, fields, cards, messages and status labels on every page. Each order status has its own label with text, never color alone. Tags and the "Contains nuts" warning look the same wherever they show. Each page is designed for desktop first (1280 px), then for a phone (390 px), with no sideways scrolling and no cut-off text. On desktop the cart sits beside the menu. On a phone it is a bar at the bottom that opens the cart. The tracking page shows the status big at the top, with the steps Received, Preparing, Ready and Collected. Every screen state in the other specs is designed too: empty, loading, error, closed, stale, conflict, Ready and Cancelled. Motion is small, and there is none when the device asks for reduced motion. Every page passes the contrast rules and is checked in screenshots at both widths. Write every requirement as "The system shall" or "The system shall not"."
 
+**Iteration 2 (2026-12-01)**: "All 156 screenshots pass, but the look is too plain. A warmer look, like a real soda menu: 1. Dish cards have the photo on top, or the placeholder from customer ordering, the same size, so the grid stays even. 2. Dish names and prices are bigger and bolder. 3. Deep green and terracotta are used as fills (the header, primary buttons, picked filters), not only as borders. 4. The header is stronger, with the oxcart band bigger. 5. More space between cards and sections. Keep WCAG 2.2 AA contrast, system fonts, the same design tokens (change values, not names, where you can) and calm motion. Add the new screens from customer ordering and menu admin (photos, refused photo, too many orders) to the screen states tables."
+
 **Baseline**: The one-pagers and diagrams in `docs/project2/` say nothing about the look of the pages. This feature comes from constitution principle V ("A Good Look, Desktop First") and the accessibility rules in principle II. It sets the look of the four pages specified in `specs/001-customer-ordering`, `specs/002-staff-orders`, `specs/003-order-tracking` and `specs/004-menu-admin`, and of every screen state listed in their Screen States tables. It does not change what those pages do or say.
 
 ## Stories in this feature
@@ -35,7 +37,7 @@
 
 ### User Story 1 - One warm look on every page (Story D1, Priority: P1)
 
-Maya opens the menu on her phone and it feels like the soda near campus: a cream page, deep green buttons, terracotta touches on the name and the prices. Later she opens her tracking link and it is plainly the same restaurant. Luis signs in at the counter and the staff board uses the same colors, text and spacing, only busier.
+Maya opens the menu on her phone and it feels like the soda near campus: a deep green header with the painted band under it, a cream page, a photo on top of every dish card, the dish names and prices big and bold, deep green buttons, and terracotta on the prices and the filters she picks. Later she opens her tracking link and it is plainly the same restaurant. Luis signs in at the counter and the staff board uses the same colors, text and spacing, only busier.
 
 **Why this priority**: The constitution says a feature that works but looks unfinished is not done. One shared look is what every other story builds on.
 
@@ -44,10 +46,13 @@ Maya opens the menu on her phone and it feels like the soda near campus: a cream
 **Acceptance Scenarios**:
 
 1. **Given** any of the four pages, **When** it loads, **Then** the page background is the shared cream, body text is the shared text color, and the main action on the screen is a deep green button.
-2. **Given** the menu page, **When** Maya looks at a dish card, **Then** the price is in the shared terracotta highlight and the card uses the shared card look.
+2. **Given** the menu page, **When** Maya looks at a dish card, **Then** the dish photo or the placeholder is at the top of the card, the dish name and the price are bold and larger than the rest of the card's text, the price is in the shared terracotta highlight, and the card uses the shared card look.
 3. **Given** the styles of all four pages, **When** they are checked, **Then** no color, text size or spacing value appears that is not in the shared set.
 4. **Given** any page, **When** it loads, **Then** it uses the device's own fonts, downloads no font file, and loads nothing from another site.
 5. **Given** any page at 1280 px or 390 px, **When** it loads, **Then** the painted-pattern band runs along the bottom of the Mesa Tica header, across the full width, with no text on top of it, and a screen reader skips it.
+6. **Given** any of the four pages at 1280 px or 390 px, **When** it loads, **Then** the Mesa Tica header is filled with deep green, the name and the staff links on it are in light text, and the band, at least 24 px tall, runs on the cream right under the green.
+7. **Given** the menu at 1280 px with the Chicken casado's photo and no photo on the Iced tea, **When** Maya looks at a row of dish cards, **Then** every card's photo or placeholder fills the same frame at the top of the card, and the dish names in the row start at the same height.
+8. **Given** any page at 1280 px or 390 px, **When** it loads, **Then** there are at least 24 px between two cards and at least 32 px between two sections.
 
 ---
 
@@ -112,7 +117,7 @@ Helen glances at her phone between errands. The top of the tracking page says "P
 
 ### User Story 5 - Every screen state designed (Story D5, Priority: P2)
 
-The other four specs list 78 screen states, from "Loading" to "Note already handled". Each one has a design at both widths, built from the shared parts, so that a closed restaurant, a stale board, a conflict or a cancelled order looks as cared for as the happy path.
+The other four specs list 85 screen states, from "Loading" to "Note already handled". Each one has a design at both widths, built from the shared parts, so that a closed restaurant, a stale board, a conflict or a cancelled order looks as cared for as the happy path.
 
 **Why this priority**: The happy path is a small part of what people see. A blank page or a raw error makes the restaurant look careless at the worst moment.
 
@@ -163,6 +168,10 @@ When the cart opens or a status changes, it moves a little and quickly, then sto
 - **Forced colors or high contrast mode on the device**: status labels, tags, the "Contains nuts" warning, messages and the focus ring still show, because each has text, an icon or a border and not only a fill color.
 - **A status changes while the tracking page is stale**: the stale look stays until the next check works, as the tracking spec requires; then the new status shows with the usual small motion.
 - **A font missing on the device**: the text falls back to the next system font and still fits, because layouts do not depend on one font's widths.
+- **A photo of any shape, or none**: a tall, wide or square photo is cropped to the same frame, and a dish with no photo, or whose photo can't load, shows the placeholder in that frame, so the cards in a row line up either way (`specs/001-customer-ordering` FR-A1-12).
+- **A photo arriving late**: it appears in its frame at once, with no fade, and nothing on the card moves (FR-D6-01; `specs/001-customer-ordering` FR-A1-13).
+- **A dish name of 60 characters at the larger size**: it wraps onto more lines under the photo and pushes the card taller; the next row starts below the tallest card, and nothing is cut off.
+- **Forced colors and the green header**: the fill may disappear, and the name, links and focus ring stay readable in the system colors.
 
 ## Requirements *(mandatory)*
 
@@ -176,20 +185,23 @@ Every requirement names its story. D1 to D6 are new stories from constitution pr
 - **FR-D1-02**: The system shall not use, on any page, a color, text size or spacing value that is not from the shared set.
 - **FR-D1-03**: The system shall use the shared cream as the page background on every page.
 - **FR-D1-04**: The system shall use deep green, with light text, for primary buttons, the main action of each screen area (for example Add, Place order, Sign in, Save, Start preparing, I got it).
-- **FR-D1-05**: The system shall use terracotta for highlights: the Mesa Tica name, prices, the cart count, the problems badge, the picked tag filters and the current step on the tracking page.
+- **FR-D1-05**: The system shall use terracotta for highlights: prices, the cart count, the problems badge, the current step on the tracking page, and the fill of a picked tag filter, with light text on it.
 - **FR-D1-06**: The system shall not use terracotta for errors, so a highlight is never taken for a problem; errors use the shared error color with an icon and text.
 - **FR-D1-07**: The system shall use the device's own system fonts only, and shall not download any font file.
 - **FR-D1-08**: The system shall not load fonts, images, icons or styles from other sites on any page.
 - **FR-D1-09**: The system shall use at most 6 named text sizes, with body text of at least 16 px and no text smaller than 14 px.
 - **FR-D1-10**: The system shall use at most 8 named spacing steps for every margin, padding and gap.
 - **FR-D1-11**: The system shall show the same Mesa Tica header, with the name in the same place and look, at the top of every page.
-- **FR-D1-13**: The system shall show, along the bottom of the Mesa Tica header on every page, a thin painted-pattern band of simple shapes in the shared green and terracotta, in the style of the painted oxcarts of Sarchí, drawn in the app's own files.
+- **FR-D1-13**: The system shall show, along the bottom of the Mesa Tica header on every page, a painted-pattern band at least 24 px tall, of simple shapes in the shared green and terracotta, in the style of the painted oxcarts of Sarchí, drawn in the app's own files.
 - **FR-D1-14**: The system shall not place the band behind any text or control, shall hide it from screen readers as decoration, shall not animate it, and shall fill the header's full width at every window width without sideways scrolling.
+- **FR-D1-15**: The system shall fill the Mesa Tica header on every page with deep green across the full window width, above the band, and shall show the band on the cream page color right under the green, so its green shapes stay visible.
+- **FR-D1-16**: The system shall show the Mesa Tica name in the header bold, at 32 px, in light text on the deep green, and the staff links on the header in light text.
+- **FR-D1-17**: The system shall leave at least 24 px between two cards next to each other (dish cards, order cards, the menu admin rows and cards, the cards on the tracking page) and at least 32 px between two sections of a page (for example the open message, the search and filters, the dishes and the cart column; the board's filters and its columns).
 - **FR-D1-12**: The system shall show on the staff pages, in the same place on both, the links Board and Menu, the problems badge and Sign out.
 
 #### D2. The same parts everywhere
 
-- **FR-D2-01**: The system shall have one design for each shared part (button, text field, number field, text area with a count, checkbox, Yes or No choice, date field, card, message, order status label, dish label, tag, "Contains nuts" warning, confirm dialog, loading block, empty block, error block, freshness line and badge) and use it on every page where that part shows.
+- **FR-D2-01**: The system shall have one design for each shared part (button, text field, number field, text area with a count, checkbox, Yes or No choice, date field, card, message, order status label, dish label, tag, "Contains nuts" warning, confirm dialog, loading block, empty block, error block, freshness line, badge and dish photo frame) and use it on every page where that part shows.
 - **FR-D2-02**: The system shall offer three button kinds: primary (deep green fill), secondary (outlined) and danger (for Cancel order, Remove, Remove both and Confirm cancel).
 - **FR-D2-03**: The system shall show at most one primary button in each screen area (a card, the cart, a form, a dialog, the tracking status area).
 - **FR-D2-04**: The system shall give every button a distinct look when focused, hovered, pressed, off and busy, and a busy button shall show its text ("Saving…", "Placing your order…") and keep its size.
@@ -203,14 +215,16 @@ Every requirement names its story. D1 to D6 are new stories from constitution pr
 - **FR-D2-12**: The system shall not show an order status by color alone, and each status label shall be told apart from the others in grayscale by its word and its icon.
 - **FR-D2-13**: The system shall show the dish labels "Sold out", "Only {n} left", "On sale", "Sold out · marked by staff" and "Ended {date} · hidden from customers" with the shared dish label, the same on the menu and the menu admin page.
 - **FR-D2-14**: The system shall show each tag (vegan, vegetarian, gluten free, spicy, nut free) with the same shape, colors and text on the menu cards, the menu admin rows and the menu admin forms.
-- **FR-D2-15**: The system shall show the tag filters on the menu with the same names as the tags, and mark a picked filter with a check icon and the terracotta highlight, not by color alone.
+- **FR-D2-15**: The system shall show the tag filters on the menu with the same names as the tags, and mark a picked filter with a check icon and a terracotta fill with light text, not by color alone.
 - **FR-D2-16**: The system shall show the "Contains nuts" warning with the same warning icon, colors and text everywhere it shows (menu cards, menu admin rows and forms), and the warning shall not look like a tag or a filter.
 - **FR-D2-17**: The system shall use one confirm dialog for "Mark #{number} collected?", "Remove Contains nuts from {dish}?" and "Remove vegan as well?", with the question as its heading and the safe choice (Go back, Keep warning, Keep both) shown first.
 - **FR-D2-18**: The system shall, when a confirm dialog opens, move focus into it, keep focus inside it, choose the safe choice when the Escape key is pressed, and return focus to the control that opened it.
 - **FR-D2-19**: The system shall show every price and total in the form ₡4,500 with the shared price style, and totals in a larger, bold size than line prices.
-- **FR-D2-20**: The system shall use the same focus ring on every control on every page, at least 2 px thick.
+- **FR-D2-20**: The system shall use the same focus ring on every control on every page, at least 2 px thick, dark on the light colors and light on the deep green header, so it keeps its contrast against the color next to it.
 - **FR-D2-21**: The system shall show the cart count and the problems badge with the shared badge, showing the number in text.
 - **FR-D2-22**: The system shall show "Last update {time}" and "Last checked {time}" with the shared freshness line, in the same place on the board, the menu admin page and the tracking page.
+- **FR-D2-23**: The system shall show a dish photo, on the menu card and in the menu admin edit form, in the shared photo frame: 4:3, with the shared corner radius, the photo cropped to fill it, and the placeholder from `specs/001-customer-ordering` (FR-A1-12) in the same frame when there is no photo.
+- **FR-D2-24**: The system shall show each dish's name on its menu card bold at 24 px, and its price bold at 20 px in the terracotta price style, so the name and the price are the largest text on the card; line prices in the cart keep the shared price style of FR-D2-19.
 
 #### D3. Desktop first, then phone
 
@@ -234,7 +248,8 @@ Every requirement names its story. D1 to D6 are new stories from constitution pr
 - **FR-D3-17**: The system shall, on the menu admin page, show the dishes as a list of rows at 1280 px and as one card per dish at 390 px, never as a table that scrolls sideways.
 - **FR-D3-18**: The system shall open the menu admin edit form, add form and history as a panel over the list at 1280 px and as a full screen at 390 px.
 - **FR-D3-19**: The system shall show the staff sign-in screen as a centred card at both widths.
-
+- **FR-D3-21**: The system shall show, at the top of every dish card on the menu page, the dish photo or the placeholder filling the card's full width, in a frame of the same size on every card in the grid, so the names, prices and Add buttons of the cards in a row line up, at 1280 px and at 390 px.
+- **FR-D3-22**: The system shall not place any text or control on top of a dish photo or the placeholder.
 #### D4. The order status at a glance
 
 - **FR-D4-01**: The system shall show the order status at the top of the tracking page, above the order details, as the status label in the largest text size on the page, with its explanation and its status time under it.
@@ -277,7 +292,7 @@ Every requirement names its story. D1 to D6 are new stories from constitution pr
 
 ### Screen States (all four pages)
 
-This is every state from the Screen States tables in `specs/001` to `specs/004`, with the shared parts each one uses. Every row is designed and screenshotted at 1280 px and 390 px (78 states, 156 screenshots).
+This is every state from the Screen States tables in `specs/001` to `specs/004`, with the shared parts each one uses. Every row is designed and screenshotted at 1280 px and 390 px (85 states, 170 screenshots).
 
 **Menu page `/`** (`specs/001-customer-ordering`)
 
@@ -286,18 +301,21 @@ This is every state from the Screen States tables in `specs/001` to `specs/004`,
 | Loading | Loading block in place of the dishes; cart (desktop column or phone bar). |
 | Menu error | Error block with Try again; cart kept. |
 | No dishes | Empty block. |
-| Open | Dish cards, cart, info message "Open now" with the closing time. |
+| Open | Dish cards with the photo frame on top, cart, info message "Open now" with the closing time. |
 | Closed | Info message at the top; Place order off with its reason. |
 | No matches | Empty block with Clear search and tags. |
 | Sold out dish | Card with the "Sold out" dish label; Add off with its reason. |
 | Low stock | Card with the "Only {n} left" dish label. |
 | Contains nuts | Card with the "Contains nuts" warning. |
+| Dish with photo | Card with the photo in the photo frame at the top, the dish name as its screen reader text. |
+| Dish without photo | Card with the placeholder in the same photo frame, hidden from screen readers; name, price and Add where they sit on a card with a photo. |
 | Empty cart | Empty block in the cart; phone bar says "Your cart is empty"; Place order off. |
 | Quantity refused | Number field with its problem under it. |
 | Submitting | Busy primary button "Placing your order…"; cart lines locked. |
 | Not confirmed yet | Warning message in the cart; cart locked. |
 | Menu changed (conflict) | Warning message in the cart with each change on its own line; updated cart. |
 | Refused: closed | Error message in the cart with the opening time; cart kept. |
+| Refused: too many orders | Error message in the cart; cart kept and unlocked; Place order on. |
 | Confirmed | Success message with the order number, "Received" status label, link, Copy link, tip and "Pay at pickup". |
 | Last order kept | Card above the menu with the order number, link, Copy link and Dismiss. |
 | Copy failed | Read-only text field with the link selected and "Copy the link by hand". |
@@ -364,7 +382,7 @@ This is every state from the Screen States tables in `specs/001` to `specs/004`,
 | Sold out, 0 left | "Sold out · 0 left" dish label and a number field. |
 | Ended | "Ended {date} · hidden from customers" dish label with Change end date and Remove end date. |
 | Stale | Warning message at the top; last list kept. |
-| Edit form | Panel or full screen with labelled fields, counts, Save and Cancel. |
+| Edit form | Panel or full screen with labelled fields, counts, the photo field ("No photo" and Add photo), Save and Cancel. |
 | Add form | The same form, empty, with Yes or No for "Contains nuts". |
 | Back in stock, 0 left | Number field with Save and Cancel. |
 | Saving | Busy primary button "Saving…". |
@@ -376,6 +394,10 @@ This is every state from the Screen States tables in `specs/001` to `specs/004`,
 | Still marked sold out | Info message by the stock field. |
 | Conflict | Warning message in the form; typed values kept. |
 | History | Panel or full screen with a list of changes, newest first. |
+| Photo | Photo field in the edit form: the photo frame with the dish name as its screen reader text; secondary buttons Replace photo and Remove photo. |
+| Preparing photo | "Preparing photo…" in the photo field; Save off with it as its reason. |
+| Photo not saved yet | The picked photo in the photo frame, or "No photo"; info message "Not saved yet. Press Save to keep this photo change." with secondary Undo photo change. |
+| Photo refused | The photo field with its problem under it; the old photo kept in the frame. |
 
 ### Baseline Changes
 
@@ -384,7 +406,7 @@ None. The baseline says nothing about the look of the pages, and this feature ch
 ### Key Entities
 
 - **Design values**: the one shared set. Colors by role (page background, card surface, text, muted text, border, primary green, terracotta highlight, info, success, warning, error, one color per order status, focus ring), up to 6 text sizes with their line heights, up to 8 spacing steps, corner radii and border widths. Each has a name, and pages use the names, not raw values.
-- **Shared part**: one designed piece used on several pages (button, field, card, message, status label, dish label, tag, "Contains nuts" warning, confirm dialog, loading, empty and error blocks, freshness line, badge). It has its looks for each state (focus, hover, pressed, off, busy, refused).
+- **Shared part**: one designed piece used on several pages (button, field, card, message, status label, dish label, tag, "Contains nuts" warning, confirm dialog, loading, empty and error blocks, freshness line, badge, dish photo frame). It has its looks for each state (focus, hover, pressed, off, busy, refused).
 - **Screen state**: one row of the Screen States table. Page, state name, the shared parts it uses, and the spec it comes from.
 - **Screenshot**: one picture of one screen state at one width (1280 or 390 px), with the date, who reviewed it, and the result of each item on the visual checklist. The 16 screenshots of the key states are also kept as reference images (FR-D6-08). Always taken with the demo data and a fixed clock.
 - **Check data set**: the data a state is shown with during checks. The demo set (the seed menu and orders from setup) and the long-text set (the longest text, prices and order numbers the specs allow).
@@ -394,14 +416,15 @@ None. The baseline says nothing about the look of the pages, and this feature ch
 ### Measurable Outcomes
 
 - **SC-001**: In an automated check of every page's styles, 100% of colors, text sizes and spacing values come from the shared set.
-- **SC-002**: In automated checks of all 78 states at 320, 390, 768, 1280 and 1920 px, with the demo data and with the long-text set, no page scrolls sideways and no text is cut off, in 100% of checks.
-- **SC-003**: An automated accessibility check of all 78 states at 1280 and 390 px, with both data sets, finds 0 contrast failures and 0 failures of any other WCAG 2.2 A or AA rule it checks.
+- **SC-002**: In automated checks of all 85 states at 320, 390, 768, 1280 and 1920 px, with the demo data and with the long-text set, no page scrolls sideways and no text is cut off, in 100% of checks.
+- **SC-003**: An automated accessibility check of all 85 states at 1280 and 390 px, with both data sets, finds 0 contrast failures and 0 failures of any other WCAG 2.2 A or AA rule it checks.
 - **SC-004**: At 390 px, 100% of controls in every state (except links inside sentences) are at least 44 × 44 px.
 - **SC-005**: With reduced motion on, 0 animations or transitions run in any state; with it off, none lasts longer than 200 ms.
 - **SC-006**: On every page, 0 files are loaded from other sites and 0 font files are downloaded.
-- **SC-007**: All 156 screenshots (78 states × 2 widths) exist and pass every item of the visual checklist before the feature is called done.
-- **SC-008**: In the screenshot review, each order status label, tag, the "Contains nuts" warning, each button kind and each message kind looks the same on every page it shows, in 100% of places.
+- **SC-007**: All 170 screenshots (85 states × 2 widths) exist and pass every item of the visual checklist before the feature is called done.
+- **SC-008**: In the screenshot review, each order status label, tag, the "Contains nuts" warning, each button kind, each message kind and the dish photo frame looks the same on every page it shows, in 100% of places.
 - **SC-009**: In 100% of test runs, all 16 reference images are taken again and compared, and a run fails when any one differs beyond the tolerance.
+- **SC-010**: In automated checks of the menu at 1280 and 390 px, with the demo set and the long-text set, 100% of dish cards have their photo or placeholder at the top, in a frame of the same width and height as every other card's, and the dish names of the cards in a row start at the same height.
 
 ## Assumptions
 
@@ -412,7 +435,8 @@ None. The baseline says nothing about the look of the pages, and this feature ch
 - 390 px is the phone width and 1280 px the desktop width. Tablets are covered by FR-D3-02 and FR-D3-03 and not designed on their own. 320 px is checked because text enlarged to 400% on a 1280 px screen needs it (WCAG 2.2 reflow).
 - 390 × 700 px stands for a phone screen with the browser's own bars showing.
 - The staff board is read on a desktop at the counter, so the order number, status labels and dish lines on cards use the larger text sizes.
-- There are no dish photos, as menu admin leaves them out.
+- Dish photos are added by staff in menu admin (`specs/004-menu-admin`, story M6) and shown on the menu cards by customer ordering (`specs/001-customer-ordering`, FR-A1-11 to FR-A1-14), which also gives the placeholder and its dish icon. This feature sets only the photo frame, its place at the top of the card and the size of the card around it. The demo set has no photos, so the screenshots of the menu states show the placeholder; the states Dish with photo and Photo put a photo on a dish on their own server.
+- Iteration 2 (2026-12-01) changes token values, not names: the text sizes become 14, 16, 20, 24, 32 and 40 px, the band 24 px, and the dish card's narrowest width 256 px so three cards still fit beside the cart at 1280 px. The deep green header uses the existing deep green and light text tokens (7.8:1). The changed look changes every screenshot and the 16 reference images, so all 170 screenshots are reviewed again (FR-D6-07) and the 16 reference images are replaced only under FR-D6-09.
 - The screenshots and the automated checks (SC-002 to SC-006) run in a real browser through Playwright, and the accessibility and contrast checks (FR-D6-10, SC-003) through axe-core. Both are development-only tools approved by Ian Hu Pacheco on 2026-11-29 under principle IV. Neither is ever shipped with the app, so the app keeps zero runtime dependencies, and the plan lists both under Complexity Tracking. Ian reviews every screenshot against the visual checklist.
 - This feature has no usability tests with test users, because Ian works alone and has none. The look is checked by the screenshot review (FR-D6-07, SC-007, SC-008) and the automated checks.
 - All text stays in English, and every word on screen comes from the other specs; this feature adds only "May be out of date", "View cart", "Close", "Back to board" and the screen reader step texts.

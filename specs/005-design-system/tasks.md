@@ -36,7 +36,7 @@ description: "Task list for 005 Design, built last, after 004 Menu Admin"
 **Purpose**: Make sure 001 to 004 are really finished before the design is finished on top of them.
 
 - [ ] T229 Check the starting point. On this branch, `npm run setup`, `npm test` and `npm run test:browser` must pass with 001's to 004's suites. Also check:
-  - `STATES` in `test/browser/states.js` has 78 entries (menu 18, tracking 16, staff 21, menu admin 23) and 8 with `key: true` (`data-model.md` `States registry.page`, `States registry.key`).
+  - `STATES` in `test/browser/states.js` has 78 entries (menu 18, tracking 16, staff 21, menu admin 23; 85 since iteration 2, with menu 21 and menu admin 27) and 8 with `key: true` (`data-model.md` `States registry.page`, `States registry.key`).
   - `longTextSet` returns the same role names as `demoSet` (`dishes`, `orders`, `tracking`, `cart`, `staff`).
   - The four `*-page.test.js-snapshots/` folders hold the 16 reference images.
   - `specs/005-design-system/screenshot-review.md` has the 156 review rows and the 16 approved rows.
@@ -452,6 +452,79 @@ description: "Task list for 005 Design, built last, after 004 Menu Admin"
 
 ---
 
+## Phase 10: Iteration 2 - a warmer look (2026-12-01)
+
+**Purpose**: The spec's iteration 2: the green header with a bigger band, the photo frame on top of every dish card, bigger and bolder dish names and prices, the terracotta fill on picked filters in the spec's words, and more space between cards and sections (FR-D1-05, -13, -15 to -17, FR-D2-15, -20, -23, -24, FR-D3-21, -22, FR-D6-06, SC-010; research R14). Token values change and no token is added or renamed. The task IDs go on from the highest ID in any `specs/*/tasks.md` (001's T315), so this phase starts at T316. Every existing task ID above is kept.
+
+The registry and the counts were brought in line with the spec when it changed, on 2026-12-01: the 7 new states are in `test/browser/states.js` in the order of the spec's tables, and `test/d6-screenshots.test.js` expects 85 states and 170 screenshots. That is the registry part of 004 T282 and 001 T299. Since then `FR-D5-01` passes, `FR-D6-07` fails on the 14 review rows not written yet, and the menu and menu admin browser loops fail on the 7 states until 001 T300, T304 and 004 T283, T284 give them their `reach` entries.
+
+**Independent Test**: `npm test` passes `d1-tokens`. `npx playwright test design.test.js -g "FR-D1-1[3-7]|FR-D1-05|FR-D2-(15|20|23|24)|FR-D3-2[12]|FR-D6-06|SC-010"` passes. At 1280 and 390, the four pages side by side show the green header with the band on the cream under it, and the menu cards in a row have their photos or placeholders in frames of one size.
+
+### Before any code
+
+- [ ] T316 Check the starting point: 001 T306 (the photo or placeholder in `dishCard`) and T309, and 004 T289 to T291 (the photo field) are done, and `npm test` fails only on `FR-D6-07`'s missing review rows. This phase restyles what those tasks build, so it starts after them.
+
+### Tests for iteration 2 (write first, see them fail)
+
+- [ ] T317 [P] [D1] In `test/d1-tokens.test.js`: `FR-D1-13` `--band-height` is at least `1.5rem`; `FR-D6-04` and `FR-D6-05` add to `PAIRS` the new `data-model.md` "Contrast pairs" row, `--color-on-primary` on `--color-primary` at 4.5 (text) and at 3 (the focus ring on the header). See the band check fail (`0.75rem` today).
+- [ ] T318 [D1] In `test/browser/design.test.js`, add a third server to `beforeAll`: at `MOMENT` with `demoSet`, then a JPEG made with `page.evaluate` on a `<canvas>` saved on M1 through `POST /api/staff/menu/M1` with luis's cookie (`staffFetch`), as 004 T284 does. No other server gets a photo, so the other design checks and every screenshot stay as they were (`contracts/browser-checks.md` "design.test.js").
+- [ ] T319 [D1] Add the D1 checks to `test/browser/design.test.js`, on all four pages at 1280 and 390 with the demo set (`contracts/tokens-and-parts.md` "Header and band", `contracts/layouts.md` "Every page"):
+  - `FR-D1-05`: change the existing check. `.brand` is not `--color-highlight`, and a pressed `.filter` has the `--color-highlight` background and `--color-on-highlight` text.
+  - `FR-D1-13`: the band's `::before` and `::after` are 24 px tall at 320, 390, 768, 1280 and 1920.
+  - `FR-D1-15`: `.site-header`'s computed `background-image` is a gradient in `--color-primary` and its `background-size` leaves the bottom `--band-height` uncovered, so the band sits on the cream.
+  - `FR-D1-16`: `.brand` is 32 px, `font-weight` 700 or more, `--color-on-primary`; on `/staff` and `/staff/menu`, `.staff-nav a` is `--color-on-primary`.
+  - `FR-D1-17`: from the boxes, at both widths: two `.dish` cards next to each other (across or down) are at least 24 px apart, and so are two board order cards, two menu admin rows or cards, and two cards on the tracking page; at least 32 px lie between the open message and the tools, the tools and the dish grid, the grid and the cart column (1280), the board's filter row and its columns, the menu admin heading row and the list.
+
+  See them fail.
+- [ ] T320 [D2] Add the part checks to `test/browser/design.test.js` at 1280 and 390:
+  - `FR-D2-15`: the pressed filter's fill, text and `check` icon are as in T319, and the `look()` of an unpressed filter differs in background.
+  - `FR-D2-20`: a focused `.brand`, staff link and Sign out have `outline-color` `--color-on-primary`; a focused Add and a field have `--color-focus`; the `outline-width`, `outline-style` and `outline-offset` are the same on all of them.
+  - `FR-D2-23` (third server): M1's menu card `.dish-photo` and the M1 edit form's `.dish-photo` have the same `aspect-ratio` (4 / 3), background, `border-radius` and `img` `object-fit: cover`; D2's placeholder frame on `/` is the same width and height as M1's.
+  - `FR-D2-24`: `.dish-name` is 24 px and 700; `.price-dish` is 20 px, 700 and `--color-highlight`; a cart line `.price` stays 16 px and 400, and `.price-total` is still larger and bolder than it.
+
+  See them fail.
+- [ ] T321 [D3] Add the card layout checks to `test/browser/design.test.js`, on the third server and on the long-text server, at 1280 and 390:
+  - `FR-D3-21` and `SC-010`: every `.dish` has `.dish-photo` as its first child; the frame's top and sides meet the card's inner border edge (within 1 px); every frame on the page has the same width and height, 4:3 within 1 px; the `h2` tops of the cards in one row are equal; the same with `/photos/*` answered `404` by `page.route` (the placeholder takes M1's photo's place).
+  - `FR-D3-07`: at 1280 the grid has exactly three columns beside the cart.
+  - `FR-D3-22`: no text or control box intersects a `.dish-photo` box.
+
+  See them fail.
+- [ ] T322 [D6] Add to the forced-colors and motion checks in `test/browser/design.test.js`:
+  - `FR-D6-06`: with `forcedColors: 'active'`, `.site-header`'s `background-image` is `none`, and the focused staff link's outline still shows.
+  - `FR-D6-01` (third server): with `/photos/*` held by `page.route`, releasing M1's photo starts no animation (`document.getAnimations()` stays empty).
+
+  See the first fail.
+
+### Implementation for iteration 2
+
+- [ ] T323 [D1] In `public/css/tokens.css`, change the values only (`contracts/tokens-and-parts.md` "Tokens", research R14): `--text-lg` `1.25rem`, `--text-xl` `1.5rem`, `--text-2xl` `2rem`, `--band-height` `1.5rem`, `--card-min` `16rem`. Add, rename and remove nothing. Makes T317 and T319's FR-D1-13 pass.
+- [ ] T324 [D1] In `public/css/parts.css`, per `contracts/tokens-and-parts.md` "Header and band" and "Forced colors and reduced motion", using only tokens:
+  - `.site-header` gets the one-gradient green fill that leaves the bottom `--band-height` to the cream, and the padding `--space-5` on top and `--band-height` plus `--space-4` at the bottom. The band's `::before` and `::after` stay as they are.
+  - `.brand` is `--color-on-primary` (still `--text-2xl` and bold), and `.staff-nav a:not(.btn)` is `--color-on-primary`.
+  - `.site-header :focus-visible` sets `outline-color: var(--color-on-primary)` and nothing else.
+  - In `@media (forced-colors: active)`, `.site-header` has `background-image: none`.
+
+  Makes T319's FR-D1-15 and -16, T320's FR-D2-20 and T322's FR-D6-06 pass.
+- [ ] T325 [D2] In `public/css/parts.css`, add the "Dish photo frame" part and `.price-dish` per `contracts/tokens-and-parts.md` "Parts": move the `.dish-photo`, its `img` and `.dish-photo-placeholder` rules from `public/css/menu.css` (001 T306) and the frame rules of the photo field from `public/css/menu-admin.css` (004 T290) into the one part, so both pages use the same rules. If 004 T289's photo in the edit form is not inside a `<div class="dish-photo">`, wrap it in one in `public/js/menu-admin-page.js`. Add `.price-dish { font-size: var(--text-lg); font-weight: 700; }`. Makes T320's FR-D2-23 pass.
+- [ ] T326 [D3] In `public/js/menu-page.js` and `public/css/menu.css`, per `contracts/layouts.md` "Menu page `/`", using only tokens: in `dishCard`, put everything after the `.dish-photo` frame in `<div class="dish-body">` and give the price `class="price price-dish"`; `article.card.dish` has no padding, `.dish-body` has `--space-4` and the flex column (so Add stays at the bottom), and the frame has only its top corners rounded; `.dish-name` is `--text-xl`; the grid's gap is `--space-5`, the gap between the menu and the cart column `--space-6`, and `#open-status` and `.menu-tools` have `--space-6` under them. Change nothing the page does or says. Makes T320's FR-D2-24, T321 and the menu part of T319's FR-D1-17 pass.
+- [ ] T327 [P] [D1] In `public/css/staff.css`, `public/css/menu-admin.css` and `public/css/tracking.css`, per `contracts/layouts.md` "Every page", using only tokens: `--space-5` between order cards, menu admin rows and cards, and the tracking page's cards; `--space-6` under the board's filter row and the menu admin heading row. Makes the rest of T319's FR-D1-17 pass.
+
+### Done gate for iteration 2
+
+- [ ] T328 Run `npm test` and `npm run test:browser`. Every suite passes, and every page test's `afterAll` finds all its states checked at 1280 and 390 with both sets (340 runs). The only expected failures are the 16 key states' `toHaveScreenshot`, since the header changed them all, and `d6-screenshots`' review rows. `FR-D4-07` must still pass at 390 × 700 with the taller header; if it doesn't, fix the top of the tracking page in `public/css/tracking.css`, not the band's height or the name's size.
+- [ ] T329 Review all 170 screenshots in `test/browser/screenshots/<page>/` and `status-labels-grayscale.png` against the visual checklist (no sideways scrolling, no cut-off or overlapping text, shared parts used, contrast passed, and the five labels told apart in grayscale), and fix what fails. The reviewer then updates `Review record.Date` on every review row whose Result is `pass`, and adds the review rows of the 7 new states at both widths that 001 T312 and 004 T294 haven't added yet, with the reviewer's own name in `Review record.Reviewer`. No row whose Result is `approved` is changed. When 001 T312 and 004 T294 are not done yet, this one review covers their screenshots too, and they are ticked with it. Run `npm test` and see `d6-screenshots`' `FR-D6-07` pass with 170 rows.
+- [ ] T330 Replace the 16 reference images only under FR-D6-09, in this order:
+  1. The reviewer approves the 16 new key screenshots.
+  2. Append 16 new `approved` rows to `screenshot-review.md` with the reviewer's own name and each new image's SHA-256 in `Review record.Image`. No existing `approved` row is changed.
+  3. Only then run `npx playwright test --update-snapshots` once. When 001 T312 is not done yet, this one run also replaces its menu Open images.
+  4. Run `npm run test:browser` and `npm test` again and see `toHaveScreenshot` and `d6-screenshots` pass.
+- [ ] T331 [P] Do the keyboard-only pass of quickstart section 5 on the header of all four pages at 1280 and 390 (the light focus ring on the green, never under the cart bar), and on the dish cards (Tab skips photos and placeholders). Write the date and result as one more line in `specs/005-design-system/status.md`, for D1. If T275 is not done yet, do this as part of it.
+- [ ] T332 Check that FR-D1-15 to FR-D1-17, FR-D2-23, FR-D2-24, FR-D3-21, FR-D3-22 and SC-010 each appear in at least one test name in this feature's own test files (T277's rule), list any gap with `grep`, and add the missing test.
+
+**Checkpoint**: `npm test` passes `d1-tokens` and `d6-screenshots`. `npm run test:browser` passes all 85 states with both sets, and the 16 reference images match their new approved rows. No token was added or renamed, and no class was added (`03-class.mmd` unchanged, research R12).
+
+---
+
 ## Dependencies and execution order
 
 ### Phases
@@ -465,11 +538,12 @@ description: "Task list for 005 Design, built last, after 004 Menu Admin"
 - **D5 (Phase 7)**: after Foundational.
 - **D6 (Phase 8)**: after Foundational. T267 needs T259 (D5 creates `d6-screenshots.test.js`).
 - **Polish (Phase 9)**: after every story, because each story changes what the screenshots show.
+- **Iteration 2 (Phase 10)**: after Phase 9 and after 001 T306, T309 and 004 T289 to T291 (T316). T317 to T322 first and seen failing (T318 before T319 to T322, all in `design.test.js`, in order). Then T323 → T324 → T325 → T326, with T327 beside T326. T328 to T332 last; T330 only after the reviewer's approval.
 
 ### Story order
 
 ```text
-Setup → Foundational → D1 → D2 → D3 → D4 → D5 → D6 → Polish
+Setup → Foundational → D1 → D2 → D3 → D4 → D5 → D6 → Polish → Iteration 2
 ```
 
 The stories don't need each other's code, apart from D6's T267 needing D5's T259. But they share `parts.css`, `design.test.js` and the page files, so one person builds them one after another, in priority order. Each one ends at its own checkpoint and is checked on its own with `-g "FR-D<n>-"`.
@@ -536,6 +610,13 @@ T269 tokens.css   T270 parts.css   T271 menu.css
 T275 status.md (keyboard pass)   T275a the four status.md files (VoiceOver pass)   T276 quickstart.md (by hand)
 ```
 
+### Iteration 2
+
+```text
+T317 d1-tokens.test.js   beside   T318 → T319 → T320 → T321 → T322 design.test.js
+T323 tokens.css → T324 → T325 parts.css → T326 menu-page.js + menu.css   beside   T327 staff.css, menu-admin.css, tracking.css
+```
+
 ## Implementation strategy
 
 ### MVP first (D1)
@@ -554,6 +635,10 @@ T275 status.md (keyboard pass)   T275a the four status.md files (VoiceOver pass)
 6. D5 (every state designed), checked with the registry test and `-g "FR-D5-"`.
 7. D6 (motion, contrast, forced colors, the review record), checked with `d1-tokens`, `d6-screenshots` and `-g "FR-D6-|SC-005"`.
 8. Polish: the new screenshot review, the 16 reference images approved again, and the done gate.
+
+### Then iteration 2
+
+9. The warmer look (Phase 10), after 001's and 004's photo code: tests first, then the token values, the header, the photo frame, the cards and the spaces. One screenshot review and one new approval of the 16 reference images can cover 001 T312 and 004 T294 as well.
 
 ## Notes
 
