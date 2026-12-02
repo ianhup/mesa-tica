@@ -439,8 +439,8 @@ description: "Task list for 005 Design, built last, after 004 Menu Admin"
 **Purpose**: The band and the icons changed every picture, so the whole screenshot set is reviewed again and the 16 reference images are approved again. Then the constitution's done gate for this feature, and for 001 to 004 with it.
 
 - [X] T272 Run `npm test` and `npm run test:browser`. Every suite passes, and every page test's `afterAll` finds all its states checked at 1280 and 390 with both sets (312 runs). The only expected failures are the 16 key states' `toHaveScreenshot`, since the band and the icons changed them; T274 handles those.
-- [ ] T273 Review the 156 new screenshots in `test/browser/screenshots/<page>/` and `status-labels-grayscale.png` against the visual checklist. The checklist items are no sideways scrolling, no cut-off or overlapping text, shared parts used and contrast passed, plus the five labels told apart in grayscale. Fix what fails. Then update each of the 156 rows in `specs/005-design-system/screenshot-review.md` with `data-model.md` `Review record.Date`, `Review record.Reviewer`, the four items and `Review record.Result`.
-- [ ] T274 After Ian approves the 16 key screenshots, do these in order:
+- [X] T273 Review the 156 new screenshots in `test/browser/screenshots/<page>/` and `status-labels-grayscale.png` against the visual checklist. The checklist items are no sideways scrolling, no cut-off or overlapping text, shared parts used and contrast passed, plus the five labels told apart in grayscale. Fix what fails. Then update each of the 156 rows in `specs/005-design-system/screenshot-review.md` with `data-model.md` `Review record.Date`, `Review record.Reviewer`, the four items and `Review record.Result`.
+- [X] T274 After Ian approves the 16 key screenshots, do these in order:
   1. Run `npx playwright test --update-snapshots` once.
   2. Add their 16 `approved` rows to `screenshot-review.md` (`data-model.md` `Review record.Result`), each with the SHA-256 of its new image in `Review record.Image`.
   3. Commit the images together with the rows.
