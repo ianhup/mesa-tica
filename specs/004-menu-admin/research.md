@@ -162,3 +162,5 @@ The spec needs these, and `docs/project2/diagrams/03-class.mmd` didn't have them
 - `RestaurantStore`: `+readPhoto(id)`. `OrderingController`: `+getPhoto(id)`. `updateDish` keeps its signature; `photo` is one more key of `values`.
 
 The diagram is rendered with `npx @mermaid-js/mermaid-cli@12.2.0` and checked for crossing lines with the same segment-pair script as R15.
+
+Rendered on 2026-12-02, with 001's R25 changes: 23 classes, 22 lines, no two lines cross, and no line goes through a box or a label. The script now also checks the group names. With `DishPhoto` in the saved data row, the row is the same width on both sides of `Order`, so the SavedData name sat on the `OrderStore` → `Order` line in every ordering of the classes and lines tried (441 single-line moves and 240 shuffles). The `themeCSS` rule on the first line of `03-class.mmd` moves that one name 136 px to the left, between the `Employee` and `Order` lines. If the layout changes, render it again and check that number.
