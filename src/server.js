@@ -86,7 +86,7 @@ function postOrder({ body, req }) {
   if (!isObject(body) || typeof body.submissionId !== 'string' || !SUBMISSION_ID.test(body.submissionId)) {
     return { status: 400, json: { reason: 'bad_request' } };
   }
-  const { order, refusal } = ordering.placeOrder(body.submissionId, body.items, orderAddress(req));
+  const { order, refusal } = ordering.placeOrder(body.submissionId, body.items, clientAddress(req));
   if (order) return { json: order };
   return { status: refusal.reason === 'too_many_orders' ? 429 : 422, json: refusal };
 }
@@ -114,13 +114,6 @@ function sameOrigin(req) {
 // research R3: on Railway the last X-Forwarded-For entry, the one its edge adds.
 function clientAddress(req) {
   const forwarded = ON_RAILWAY && req.headers['x-forwarded-for']?.split(',').at(-1).trim();
-  return forwarded || req.socket.remoteAddress;
-}
-
-// FR-A3-31, research R24: on Railway the first X-Forwarded-For entry, else the connection's address.
-// Not clientAddress above: the sign-in limit takes the last entry (002 research R3).
-function orderAddress(req) {
-  const forwarded = ON_RAILWAY && req.headers['x-forwarded-for']?.split(',')[0].trim();
   return forwarded || req.socket.remoteAddress;
 }
 

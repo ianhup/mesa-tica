@@ -163,11 +163,14 @@ let railway; // the FR-A3-31 server, searched by FR-A3-33
 const A = '203.0.113.7';
 const B = '198.51.100.9';
 
-test('FR-A3-31 behind Railway the first X-Forwarded-For entry is the address; without Railway it is the connection', async () => {
+test('FR-A3-31 behind Railway the last X-Forwarded-For entry is the address', async () => {
   railway = await limitServer({ env: RAILWAY });
-  for (let i = 0; i < 5; i++) assert.equal((await order(railway, { address: `${A}, 10.0.0.1` })).status, 200);
-  assert.equal((await order(railway, { address: `${A}, 10.0.0.2` })).status, 429);
-  assert.equal((await order(railway, { address: `${B}, 10.0.0.1` })).status, 200);
+  // a different fake first entry each time: only the last one, Railway's, counts
+  for (let i = 1; i <= 5; i++) assert.equal((await order(railway, { address: `192.0.2.${i}, ${A}` })).status, 200);
+  const sixth = await order(railway, { address: `192.0.2.99, ${A}` });
+  assert.equal(sixth.status, 429);
+  assert.deepStrictEqual(sixth.body, TOO_MANY);
+  assert.equal((await order(railway, { address: `192.0.2.1, ${B}` })).status, 200);
 
   const local = await limitServer();
   for (let i = 0; i < 5; i++) assert.equal((await order(local, { address: `192.0.2.${i + 1}` })).status, 200);
@@ -212,14 +215,14 @@ test('SC-010 100 mixed new submissions and retries from 3 addresses behind Railw
     const mine = accepted[address];
     if (i % 4 === 3 && mine.length) {
       const [submissionId, number] = mine[i % mine.length];
-      const r = await order(s, { address: `${address}, 10.0.0.1`, submissionId });
+      const r = await order(s, { address: `10.0.0.1, ${address}`, submissionId });
       assert.equal(r.status, 200, `retry ${i}`);
       assert.equal(r.body.number, number);
       continue;
     }
     newOnes++;
     const submissionId = randomUUID();
-    const r = await order(s, { address: `${address}, 10.0.0.1`, submissionId });
+    const r = await order(s, { address: `10.0.0.1, ${address}`, submissionId });
     if (mine.length < 5) {
       assert.equal(r.status, 200, `new submission ${i}`);
       mine.push([submissionId, r.body.number]);
