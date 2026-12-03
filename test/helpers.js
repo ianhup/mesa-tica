@@ -39,10 +39,13 @@ export function runSetup(dataDir, env = {}) {
 }
 
 // env adds variables (RAILWAY_ENVIRONMENT_NAME, TZ). clock.advance(ms) moves the server's
-// TEST_NOW clock forward over the IPC channel.
-export function startServer({ dataDir, now, env: extra = {} } = {}) {
+// TEST_NOW clock forward over the IPC channel. orderLimit is TEST_ORDER_LIMIT (001 research R22):
+// high by default, so tests can place many orders from 127.0.0.1; null leaves the real 5.
+export function startServer({ dataDir, now, env: extra = {}, orderLimit = 100000 } = {}) {
   const env = { ...process.env, DATA_DIR: dataDir, PORT: '0' };
   delete env.RAILWAY_ENVIRONMENT_NAME;
+  if (orderLimit === null) delete env.TEST_ORDER_LIMIT;
+  else env.TEST_ORDER_LIMIT = String(orderLimit);
   Object.assign(env, extra);
   if (now) env.TEST_NOW = now;
   else delete env.TEST_NOW;
@@ -117,17 +120,22 @@ export function openDb(dataDir) {
 
 // Places an order through POST /api/orders as the menu page would, with the seen fields from
 // GET /api/menu. lines is [{ dishCode, quantity }]. Returns the confirmation; throws unless 200.
-export async function placeOrder(server, lines) {
+// address is sent as X-Forwarded-For; submissionId defaults to a new one. raw: returns
+// { status, body } for any answer instead.
+export async function placeOrder(server, lines, { address, submissionId = randomUUID(), raw = false } = {}) {
   const { dishes } = await (await fetch(`${server.baseUrl}/api/menu`)).json();
   const items = lines.map(({ dishCode, quantity }) => {
     const d = dishes.find((x) => x.code === dishCode);
     return { dishCode, quantity, price: d.price, name: d.name, containsNuts: d.containsNuts, tags: d.tags };
   });
+  const headers = { 'Content-Type': 'application/json' };
+  if (address) headers['X-Forwarded-For'] = address;
   const res = await fetch(`${server.baseUrl}/api/orders`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ submissionId: randomUUID(), items }),
+    headers,
+    body: JSON.stringify({ submissionId, items }),
   });
+  if (raw) return { status: res.status, body: await res.json() };
   if (res.status !== 200) throw new Error(`order got ${res.status}: ${await res.text()}`);
   return res.json();
 }

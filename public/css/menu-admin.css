@@ -15,7 +15,7 @@ main {
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-3) var(--space-5);
-  margin-bottom: var(--space-4);
+  margin-bottom: var(--space-6);
 }
 .admin-head h1 { margin: 0; }
 .admin-head .fresh { margin-left: auto; }
@@ -27,7 +27,7 @@ main {
   margin: 0;
   padding: 0;
   display: grid;
-  gap: var(--space-3);
+  gap: var(--space-5);
 }
 .dish-admin {
   display: grid;
@@ -135,6 +135,26 @@ body:has(> dialog.panel[open]) > :not(dialog, #announce, #alert) { visibility: h
 body:has(> dialog.confirm[open]) > dialog.panel { visibility: hidden; }
 .dish-form .field { min-width: 0; }
 .dish-form .field input, .dish-form .field textarea { width: 100%; min-width: 0; }
+
+/* M6: the photo field in the edit form only (layouts.md "Menu admin", Photo field): the photo in
+   a 4:3 frame at the field's width (at most --read-max), or "No photo"; Add or Replace photo and
+   Remove photo in a wrapping row; the note with Undo photo change, and a refusal, under them. */
+.photo-field { margin: 0; padding: 0; border: 0; min-width: 0; display: grid; gap: var(--space-2); }
+.photo-field > legend { padding: 0; margin-bottom: var(--space-1); font-weight: 700; }
+.photo-field > * { margin: 0; }
+/* The frame is the shared Dish photo frame part (parts.css). */
+.photo-field > .dish-photo { max-width: var(--read-max); }
+.no-photo, .photo-status { color: var(--color-muted); }
+.photo-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.photo-note > p { margin-bottom: var(--space-2); }
+.photo-note > .btn { justify-self: start; }
+/* The file input is hidden in its label, which looks like the button; its focus shows on the label. */
+.photo-pick { cursor: pointer; }
+.photo-pick:has(input:focus-visible) {
+  outline: var(--focus-width) solid var(--color-focus);
+  outline-offset: var(--focus-offset);
+}
+.photo-pick:has(input[aria-invalid="true"]) { border: var(--border-thick) solid var(--color-error); }
 
 /* Phone: one card per dish, the values stacked, the actions in a wrapping row (.row-actions);
    the panels are full screen (parts.css). */

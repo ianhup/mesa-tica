@@ -123,11 +123,41 @@ const MIGRATIONS = [
     UNIQUE (dishCode, version, field)
   );
   `,
+  // 004 step 4: dish photos, and 'photo' in the DishChange CHECK (004 data-model.md "Migration
+  // step 4"). SQLite can't change a CHECK in place, so DishChange is rebuilt with every id kept.
+  `
+  CREATE TABLE DishPhoto (
+    id    INTEGER PRIMARY KEY AUTOINCREMENT,
+    type  TEXT NOT NULL CHECK (type IN ('image/jpeg', 'image/png', 'image/webp')),
+    bytes BLOB NOT NULL CHECK (length(bytes) BETWEEN 1 AND 1048576)
+  );
+
+  ALTER TABLE Dish ADD COLUMN photoId INTEGER REFERENCES DishPhoto(id);
+
+  CREATE TABLE DishChange_new (
+    id         INTEGER PRIMARY KEY,
+    dishCode   TEXT NOT NULL REFERENCES Dish(code),
+    field      TEXT NOT NULL CHECK (field IN ('added', 'name', 'description', 'ingredients', 'price',
+                                              'tags', 'containsNuts', 'available', 'stock', 'endDate',
+                                              'photo')),
+    oldValue   TEXT,
+    newValue   TEXT,
+    employeeId TEXT NOT NULL REFERENCES Employee(username),
+    changedAt  TEXT NOT NULL,
+    version    INTEGER NOT NULL,
+    UNIQUE (dishCode, version, field)
+  );
+  INSERT INTO DishChange_new (id, dishCode, field, oldValue, newValue, employeeId, changedAt, version)
+    SELECT id, dishCode, field, oldValue, newValue, employeeId, changedAt, version FROM DishChange;
+  DROP TABLE DishChange;
+  ALTER TABLE DishChange_new RENAME TO DishChange;
+  `,
 ];
 
-export function migrate(db) {
+// to: the last step to run (all of them unless a test builds an older file).
+export function migrate(db, to = MIGRATIONS.length) {
   const from = db.prepare('PRAGMA user_version').get().user_version;
-  for (let step = from; step < MIGRATIONS.length; step++) {
+  for (let step = from; step < to; step++) {
     db.exec('BEGIN IMMEDIATE');
     try {
       db.exec(MIGRATIONS[step]);

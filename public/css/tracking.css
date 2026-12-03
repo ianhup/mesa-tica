@@ -20,6 +20,8 @@ main.track,
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-4);
 }
+/* The cards are --space-5 apart (FR-D1-17). */
+#view { gap: var(--space-5); }
 #stale { margin: 0; }
 
 /* The status area: the status label in the largest text, at the top. At 200% text on a phone

@@ -190,7 +190,7 @@ test('FR-B5-01 remove-staff migrates a DB that still needs migration step 2', ()
   const dataDir = makeDataDir();
   runSetup(dataDir);
   const db = openDb(dataDir);
-  db.exec(`DROP TABLE DishChange; ALTER TABLE Dish DROP COLUMN version;
+  db.exec(`DROP TABLE DishChange; ALTER TABLE Dish DROP COLUMN photoId; DROP TABLE DishPhoto; ALTER TABLE Dish DROP COLUMN version;
            DROP TABLE ProblemNote; DROP TABLE StatusChange; DROP TABLE Session; DROP TABLE RefusedSignIn; DROP TABLE Employee;
            PRAGMA user_version = 1;`);
   db.close();
@@ -198,7 +198,7 @@ test('FR-B5-01 remove-staff migrates a DB that still needs migration step 2', ()
   assert.equal(run.code, 1);
   assert.match(run.output, /^No staff member elena\.$/m);
   const after = openDb(dataDir);
-  assert.equal(after.prepare('PRAGMA user_version').get().user_version, 3);
+  assert.equal(after.prepare('PRAGMA user_version').get().user_version, 4);
   assert.equal(after.prepare('SELECT count(*) AS n FROM Employee').get().n, 0);
   after.close();
 });

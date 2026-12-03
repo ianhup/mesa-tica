@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { makeDataDir, runSetup, startServer, openDb, signIn, staffFetch, assertStaffOnly, setDish, readDish } from './helpers.js';
 
 const MOMENT = '2026-11-29T17:00:00Z'; // Sunday 11:00 in Costa Rica
-const DISH_KEYS = ['code', 'name', 'description', 'ingredients', 'price', 'tags', 'containsNuts', 'available', 'stock', 'endDate', 'version', 'soldOut', 'soldOutWhy', 'ended'];
+const DISH_KEYS = ['code', 'name', 'description', 'ingredients', 'price', 'tags', 'containsNuts', 'available', 'stock', 'endDate', 'photo', 'version', 'soldOut', 'soldOutWhy', 'ended'];
 
 // A fresh server at MOMENT and luis's cookie for one test.
 async function admin(fn) {
@@ -117,6 +117,7 @@ test('FR-M1-06 each dish has the contract\'s keys, the stored values and why it 
         { code: row.code, name: row.name, description: row.description, ingredients: JSON.parse(row.ingredients), price: row.price, tags: JSON.parse(row.tags), containsNuts: row.containsNuts === 1, available: row.available === 1, stock: row.stock, endDate: row.endDate, version: row.version },
       );
       assert.equal(d.soldOut, !d.available || d.stock === 0, d.code);
+      assert.equal(d.photo, null, d.code);
     }
     assert.equal(byCode(body, 'M3').soldOutWhy, 'staff');
     assert.equal(byCode(body, 'S1').soldOutWhy, 'empty');
@@ -160,6 +161,23 @@ test('FR-M1-01 FR-M1-03 luis and elena can both save a dish', async () => {
 test('FR-M1-02 FR-M1-10 SC-002 POST /api/staff/menu/D2 saves nothing without a live sign-in or from another site', async () => {
   await admin(async ({ server }) => {
     await assertStaffOnly(server, { method: 'POST', path: '/api/staff/menu/D2', body: SOLD_OUT });
+  });
+});
+
+// A small signed JPEG (004 M6): no DishPhoto row may be written without a live sign-in.
+const PHOTO_SAVE = { version: 1, changes: { photo: Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4]).toString('base64') } };
+
+test('FR-M1-02 FR-M1-10 SC-002 a photo save on D2 saves nothing without a live sign-in or from another site', async () => {
+  await admin(async ({ server, cookie }) => {
+    await assertStaffOnly(server, { method: 'POST', path: '/api/staff/menu/D2', body: PHOTO_SAVE });
+    const db = openDb(server.dataDir);
+    try {
+      assert.equal(db.prepare('SELECT count(*) AS n FROM DishPhoto').get().n, 0);
+    } finally {
+      db.close();
+    }
+    const res = await staffFetch(server, '/api/staff/menu/D2', { method: 'POST', cookie, body: PHOTO_SAVE });
+    assert.equal(res.status, 200);
   });
 });
 

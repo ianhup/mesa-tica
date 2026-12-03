@@ -27,7 +27,7 @@ main {
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
-  margin-bottom: var(--space-4);
+  margin-bottom: var(--space-6);
 }
 .filter-list {
   display: flex;
@@ -58,7 +58,7 @@ main {
   margin: 0;
   padding: 0;
   display: grid;
-  gap: var(--space-3);
+  gap: var(--space-5);
 }
 /* The other filters: one list in the same card style. min() keeps a card inside a narrow window. */
 .order-grid { grid-template-columns: repeat(auto-fill, minmax(min(var(--card-min), 100%), 1fr)); }

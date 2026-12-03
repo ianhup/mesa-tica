@@ -6,7 +6,7 @@ import http from 'node:http';
 import path from 'node:path';
 import { ROOT, makeDataDir, runSetup, startServer, openDb } from './helpers.js';
 
-const CSP = "default-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
+const CSP = "default-src 'self'; img-src 'self' blob:; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
 
 function filesIn(dir) {
   const abs = path.join(ROOT, dir);

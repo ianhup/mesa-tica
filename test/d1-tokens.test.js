@@ -92,7 +92,7 @@ test('FR-D1-02 no raw color, length or font outside tokens.css in public/ CSS, H
 
 // --- 005 Foundational and D1 file checks (specs/005-design-system/tasks.md T230, T234) ---
 
-const ICONS = ['received', 'preparing', 'ready', 'collected', 'cancelled', 'check', 'current', 'todo', 'info', 'warning', 'error'];
+const ICONS = ['received', 'preparing', 'ready', 'collected', 'cancelled', 'check', 'current', 'todo', 'info', 'warning', 'error', 'dish'];
 const SHAPES = /<(path|circle|ellipse|rect|polygon|polyline|line)\b/;
 
 // Shapes only (research R4): no paint, no class, and <svg> carries only xmlns and viewBox.
@@ -300,6 +300,11 @@ test('FR-D1-13 the oxcart band has shapes in the top half and the bottom half of
   assert.equal(top.length + bottom.length, boxes.length, 'no shape crosses the middle or leaves the viewBox');
 });
 
+test('FR-D1-13 --band-height is at least 1.5rem, so the band shows under the green header (iteration 2)', () => {
+  const v = tokens()['--band-height'];
+  assert.ok(rem(v) >= 1.5, `--band-height: ${v} is at least 1.5rem`);
+});
+
 test('SC-001 100% of colors, text sizes and spacing values in public/ come from tokens.css', () => {
   let checked = 0;
   const failed = [];
@@ -368,6 +373,10 @@ const PAIRS = [
   ...KINDS.map((k) => [`--color-${k}`, ['--color-page', '--color-surface'], 4.5]),
   ['--color-border', ['--color-page', '--color-surface'], 3],
   ['--color-focus', ['--color-page', '--color-surface', ...PALE], 3],
+  // Iteration 2: the Mesa Tica name and the staff links on the green header (text), and the
+  // focus ring there (a non-text part).
+  ['--color-on-primary', ['--color-primary'], 4.5],
+  ['--color-on-primary', ['--color-primary'], 3],
   ...STATUS.map((s) => [`--status-${s}`, [`--status-${s}-bg`], 4.5]),
 ];
 

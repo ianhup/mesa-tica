@@ -47,6 +47,9 @@ Sign in as Luis with `-c jar` as in 002's quickstart. With `O='Origin: http://lo
 | Add Gallo pinto | the request in the contract | `201`, `code: "N13"`, `available: true`, `version: 1`; its history is one `added` entry |
 | The customer menu | `curl -s localhost:3000/api/menu` | D2 sold out at ₡1,200, Gallo pinto on sale, no `version` field |
 | Placed orders | `curl -s -b jar localhost:3000/api/staff/orders/1` | the order from the stock check still shows its own names, prices and total |
+| Add a photo | `P=$(printf '\xff\xd8\xff\xe0 a tiny signed JPEG' \| base64)`, then `-d "{\"version\":1,\"changes\":{\"photo\":\"$P\"}}"` to `/api/staff/menu/M1` | `200`, `photo: "/photos/1"`, `version: 2`; the history has one `photo` entry from `null` to `"/photos/1"` |
+| Photo too big | `(printf '{"version":2,"changes":{"photo":"'; (printf '\xff\xd8\xff'; head -c 1048574 /dev/zero) \| base64 \| tr -d '\n'; printf '"}}') > big.json`, then `--data-binary @big.json` to `/api/staff/menu/M1` (1,048,577 bytes) | `422`, `errors.photo: "photo_invalid"`; `version` stays 2 and `/photos/1` still answers |
+| The photo on the menu | `curl -s localhost:3000/api/menu`, then `curl -si localhost:3000/photos/1` with no cookie | M1 has `photo: "/photos/1"`, every other dish `photo: null`; the photo answers `200`, `Content-Type: image/jpeg`, `Cache-Control: public, max-age=31536000, immutable` and `X-Content-Type-Options: nosniff`, with the bytes sent |
 
 ## 3. Two people on one dish (the browser)
 
@@ -63,6 +66,7 @@ Elena in the other.
 - Edit the Garden salad and clear "vegetarian" ("Remove vegan as well?"). Clear "Contains nuts" on the Horchata ("Remove Contains nuts from Horchata?", then Keep warning sends nothing), and press Save with nothing changed: nothing is sent and the history doesn't grow.
 - Type `<b>Hot</b>` in a description and save: the menu at `/` shows the characters, not bold text.
 - Stop the server: "Updates stopped. Last update {time}" within 5 s, the list kept. Start it again: the warning clears on the next poll.
+- Luis opens the Chicken casado edit form and picks a phone photo (Add photo): "Preparing photo…" with Save off, then the photo and "Not saved yet. Press Save to keep this photo change.". He saves, then refreshes `/` in Elena's profile: the card shows the photo, upright, and the other cards look as before. Replace photo and Remove photo each save once; Undo photo change and Cancel send nothing. A GIF or a file over 1 MB shows "Use a JPEG, PNG or WebP photo under 1 MB." and keeps the old photo. The history shows "Photo added", "Photo replaced" and "Photo removed".
 - Run `npm run remove-staff -- elena` (002): Elena's next poll goes to the sign-in screen with "Your sign-in ended. Sign in again.", and the Fish casado history still says "Elena".
 
 **Keyboard pass (recorded for the done gate):** do all of the above with Tab, Shift+Tab, Enter,

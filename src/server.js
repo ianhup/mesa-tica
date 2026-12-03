@@ -7,6 +7,7 @@ import { openDb } from './db.js';
 import { RestaurantStore } from './data/restaurant-store.js';
 import { OrderStore } from './data/order-store.js';
 import { OrderingController } from './ordering/ordering-controller.js';
+import { OrderLimit } from './ordering/order-limit.js';
 import { StaffStore } from './data/staff-store.js';
 import { StaffController, STATUSES } from './staff/staff-controller.js';
 import { TrackingController } from './tracking/tracking-controller.js';
@@ -15,9 +16,12 @@ import { MenuAdminController } from './menu-admin/menu-admin-controller.js';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PUBLIC = path.join(ROOT, 'public');
 const MAX_BODY = 32 * 1024;
+// The dish save carries a photo as base64 (004 research R17): 1.5 MiB there, 32 KiB everywhere else.
+const PHOTO_BODY = 1.5 * 1024 * 1024;
+const SAVE_DISH = '/api/staff/menu/:code';
 
 const HEADERS = {
-  'Content-Security-Policy': "default-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
+  'Content-Security-Policy': "default-src 'self'; img-src 'self' blob:; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
   'X-Content-Type-Options': 'nosniff',
   'Referrer-Policy': 'no-referrer',
 };
@@ -62,7 +66,11 @@ const db = openDb();
 const restaurantStore = new RestaurantStore(db);
 const orderStore = new OrderStore(db);
 const staffStore = new StaffStore(db);
-const ordering = new OrderingController({ restaurantStore, orderStore, now });
+// 5 orders per address in 15 minutes (FR-A3-28). TEST_ORDER_LIMIT counts only beside TEST_NOW,
+// which Railway never has, so it can't lift the limit in production (research R22).
+const testLimit = Number(process.env.TEST_ORDER_LIMIT);
+const orderLimit = new OrderLimit({ max: testNow !== null && Number.isSafeInteger(testLimit) && testLimit >= 1 ? testLimit : 5 });
+const ordering = new OrderingController({ restaurantStore, orderStore, orderLimit, now });
 const staff = new StaffController({ orderStore, staffStore, now, timeZone: restaurantStore.readRestaurant().timeZone });
 const tracking = new TrackingController({ orderStore, restaurantStore, now });
 const menuAdmin = new MenuAdminController({ restaurantStore, orderStore, now, timeZone: restaurantStore.readRestaurant().timeZone });
@@ -71,14 +79,16 @@ const isObject = (v) => typeof v === 'object' && v !== null && !Array.isArray(v)
 
 const SUBMISSION_ID = /^[A-Za-z0-9_-]{16,64}$/;
 
-// POST /api/orders: 400 for a bad body, 200 with the order, 422 with the refusal.
-// Fields other than submissionId and items are ignored (no personal data is ever read).
-function postOrder({ body }) {
+// POST /api/orders: 400 for a bad body, 200 with the order, 429 at the order limit, 422 with any
+// other refusal. Fields other than submissionId and items are ignored (no personal data is ever
+// read). The address goes only to the order limit; it is never stored or logged (FR-A3-33).
+function postOrder({ body, req }) {
   if (!isObject(body) || typeof body.submissionId !== 'string' || !SUBMISSION_ID.test(body.submissionId)) {
     return { status: 400, json: { reason: 'bad_request' } };
   }
-  const { order, refusal } = ordering.placeOrder(body.submissionId, body.items);
-  return order ? { json: order } : { status: 422, json: refusal };
+  const { order, refusal } = ordering.placeOrder(body.submissionId, body.items, orderAddress(req));
+  if (order) return { json: order };
+  return { status: refusal.reason === 'too_many_orders' ? 429 : 422, json: refusal };
 }
 
 // --- Staff (002 contracts/staff-api.md) ---
@@ -104,6 +114,13 @@ function sameOrigin(req) {
 // research R3: on Railway the last X-Forwarded-For entry, the one its edge adds.
 function clientAddress(req) {
   const forwarded = ON_RAILWAY && req.headers['x-forwarded-for']?.split(',').at(-1).trim();
+  return forwarded || req.socket.remoteAddress;
+}
+
+// FR-A3-31, research R24: on Railway the first X-Forwarded-For entry, else the connection's address.
+// Not clientAddress above: the sign-in limit takes the last entry (002 research R3).
+function orderAddress(req) {
+  const forwarded = ON_RAILWAY && req.headers['x-forwarded-for']?.split(',')[0].trim();
   return forwarded || req.socket.remoteAddress;
 }
 
@@ -214,6 +231,15 @@ function postAdd({ body, session }) {
   return out.dish ? { status: 201, json: out.dish } : { status: SAVE_STATUS[out.refusal.reason], json: out.refusal };
 }
 
+// The photo bytes with their stored type; no sign-in, kept for a year since an address is never
+// reused (004 research R19).
+function getPhoto({ params }) {
+  const id = orderNumber(params.id); // photo ids are whole numbers from 1 too
+  const photo = id && ordering.getPhoto(id);
+  if (!photo) return NOT_FOUND;
+  return { body: photo.bytes, type: photo.type, headers: { 'Cache-Control': 'public, max-age=31536000, immutable' } };
+}
+
 function getHistory({ params }) {
   const out = menuAdmin.getHistory(params.code);
   return out.reason ? NOT_FOUND : { json: out };
@@ -233,11 +259,12 @@ const routes = [
   { method: 'POST', pattern: '/api/staff/problems/:id/handled', handler: postHandled, signedIn: true },
   { method: 'GET', pattern: '/api/staff/menu', handler: () => ({ json: menuAdmin.listDishes() }), signedIn: true },
   { method: 'POST', pattern: '/api/staff/menu', handler: postAdd, signedIn: true },
-  { method: 'POST', pattern: '/api/staff/menu/:code', handler: postDish, signedIn: true },
+  { method: 'POST', pattern: SAVE_DISH, handler: postDish, signedIn: true },
   { method: 'GET', pattern: '/api/staff/menu/:code/history', handler: getHistory, signedIn: true },
   { method: 'GET', pattern: '/api/track/:token', handler: getTracking, raw: true },
   { method: 'POST', pattern: '/api/track/:token/got-it', handler: postGotIt, raw: true },
   { method: 'POST', pattern: '/api/track/:token/note', handler: postNote, raw: true },
+  { method: 'GET', pattern: '/photos/:id', handler: getPhoto },
 ];
 
 function match(pattern, urlPath, raw = false) {
@@ -262,15 +289,15 @@ function match(pattern, urlPath, raw = false) {
   return params;
 }
 
-function readBody(req) {
+function readBody(req, max) {
   return new Promise((resolve, reject) => {
     const chunks = [];
     let size = 0;
     req.on('data', (c) => {
       size += c.length;
-      if (size <= MAX_BODY) chunks.push(c);
+      if (size <= max) chunks.push(c);
     });
-    req.on('end', () => resolve(size > MAX_BODY ? null : Buffer.concat(chunks).toString('utf8')));
+    req.on('end', () => resolve(size > max ? null : Buffer.concat(chunks).toString('utf8')));
     req.on('error', reject);
   });
 }
@@ -299,7 +326,7 @@ async function handle(req, res) {
   const json = (status, value) => send(status, JSON.stringify(value));
 
   try {
-    const text = method === 'GET' ? '' : await readBody(req);
+    const text = method === 'GET' ? '' : await readBody(req, method === 'POST' && match(SAVE_DISH, urlPath) ? PHOTO_BODY : MAX_BODY);
     if (text === null) return json(413, { reason: 'too_large' });
     // Every staff change must come from this site, before anything runs (FR-B1-21).
     if (urlPath.startsWith('/api/staff/') && method !== 'GET' && !sameOrigin(req)) {
@@ -325,8 +352,9 @@ async function handle(req, res) {
       const session = route.signedIn ? liveSession(req) : null;
       if (route.signedIn && !session) return json(401, { reason: 'signed_out' });
       const out = await route.handler({ params, body: parseJson(text), now, req, session });
-      const body = out.json === undefined ? '' : JSON.stringify(out.json);
-      return send(out.status ?? 200, body, undefined, out.headers);
+      // A handler answers { json } or, for a photo, { body, type } sent as it is.
+      const body = out.json === undefined ? (out.body ?? '') : JSON.stringify(out.json);
+      return send(out.status ?? 200, body, out.type, out.headers);
     }
     if (pathMatched) return json(405, { reason: 'method_not_allowed' });
     return json(404, { reason: 'not_found' });

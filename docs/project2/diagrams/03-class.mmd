@@ -22,8 +22,15 @@ classDiagram
             <<controller>>
             +getMenu()
             +openStatus(now)
-            +placeOrder(submissionId, items)
+            +placeOrder(submissionId, items, address)
             +validate(items, now)
+            +getPhoto(id)
+        }
+        class OrderLimit {
+            <<in memory>>
+            +allows(address, now)
+            +record(address, now)
+            +forget(address, now)
         }
     }
 
@@ -78,6 +85,7 @@ classDiagram
         +addDish(values, employee, at)
         +updateDish(code, version, values, employee, at)
         +readChanges(code)
+        +readPhoto(id)
     }
     class OrderStore {
         <<handler>>
@@ -181,6 +189,13 @@ classDiagram
             +Integer stock
             +Date endDate
             +Integer version
+            +Integer photoId
+        }
+        class DishPhoto {
+            <<entity>>
+            +Integer id
+            +String type
+            +Blob bytes
         }
     }
 
@@ -190,6 +205,7 @@ classDiagram
     TrackingPage ..> TrackingController : JSON
     MenuAdminPage ..> MenuAdminController : JSON
     OrderingController --> OrderStore
+    OrderingController --> OrderLimit
     OrderingController --> RestaurantStore
     StaffController --> OrderStore
     StaffController --> StaffStore
@@ -204,3 +220,4 @@ classDiagram
     StaffStore ..> Session : saves
     Order "1" *-- "0..*" StatusChange
     RestaurantStore ..> Dish : saves
+    RestaurantStore ..> DishPhoto : saves

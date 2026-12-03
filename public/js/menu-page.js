@@ -25,6 +25,7 @@ const WHOLE_NUMBER = 'Enter a whole number from 1 to 99';
 const PLACING = 'Placing your order…';
 const NOT_CONFIRMED = 'Not confirmed yet. Press Place order to try again.';
 const WENT_WRONG = 'Something went wrong. Try again.';
+const TOO_MANY = 'Too many orders from this connection. Try again in a few minutes.';
 
 const cart = new Cart(localStorage);
 let menu = null; // the last GET /api/menu answer
@@ -65,6 +66,17 @@ function renderStatus() {
   line.hidden = false;
 }
 
+// The 4:3 photo frame every card starts with (research R20): the photo from this server with the
+// dish name as its text (FR-A1-11), or the placeholder, hidden from screen readers, when there is
+// none or it can't load (FR-A1-12). width and height keep the space before it arrives (FR-A1-13).
+const placeholder = () => el('span', { class: 'dish-photo-placeholder', 'aria-hidden': 'true' });
+function photoFrame(d) {
+  if (typeof d.photo !== 'string') return el('div', { class: 'dish-photo' }, placeholder());
+  const img = el('img', { src: d.photo, alt: d.name, width: 1200, height: 900, loading: 'lazy', decoding: 'async' });
+  img.addEventListener('error', () => img.replaceWith(placeholder()), { once: true });
+  return el('div', { class: 'dish-photo' }, img);
+}
+
 function dishCard(d) {
   const low = !d.soldOut && stockLabel(d.stock);
   const add = el('button', { class: 'btn btn-primary add', type: 'button', 'data-code': d.code }, 'Add', vh(` ${d.name}`));
@@ -81,16 +93,19 @@ function dishCard(d) {
   });
   return el('li', {},
     el('article', { class: 'card dish', 'data-code': d.code },
-      el('h2', { class: 'dish-name' }, d.name),
-      el('p', {}, el('span', { class: 'price' }, formatColones(d.price))),
-      el('p', {}, d.description),
-      el('p', {}, `Ingredients: ${d.ingredients.join(', ')}`),
-      d.tags.length > 0 && el('ul', { class: 'tags' }, ...d.tags.map((t) => el('li', {}, el('span', { class: 'tag' }, t)))),
-      (d.containsNuts || d.soldOut || low) && el('p', { class: 'labels' },
-        d.containsNuts && el('span', { class: 'nuts' }, 'Contains nuts'),
-        d.soldOut && el('span', { class: 'dish-label', 'data-kind': 'sold-out', id: `sold-${d.code}` }, 'Sold out'),
-        low && el('span', { class: 'dish-label', 'data-kind': 'low' }, low)),
-      el('div', { class: 'add-row' }, add, refused),
+      photoFrame(d),
+      // The frame across the top at the card's full width, the rest under it (FR-D3-21).
+      el('div', { class: 'dish-body' },
+        el('h2', { class: 'dish-name' }, d.name),
+        el('p', {}, el('span', { class: 'price price-dish' }, formatColones(d.price))),
+        el('p', {}, d.description),
+        el('p', {}, `Ingredients: ${d.ingredients.join(', ')}`),
+        d.tags.length > 0 && el('ul', { class: 'tags' }, ...d.tags.map((t) => el('li', {}, el('span', { class: 'tag' }, t)))),
+        (d.containsNuts || d.soldOut || low) && el('p', { class: 'labels' },
+          d.containsNuts && el('span', { class: 'nuts' }, 'Contains nuts'),
+          d.soldOut && el('span', { class: 'dish-label', 'data-kind': 'sold-out', id: `sold-${d.code}` }, 'Sold out'),
+          low && el('span', { class: 'dish-label', 'data-kind': 'low' }, low)),
+        el('div', { class: 'add-row' }, add, refused)),
     ));
 }
 
@@ -318,6 +333,8 @@ async function placeOrder() {
       text = n ? `We are closed. Opens ${n.day} at ${n.time}` : 'We are closed';
       menu = { ...menu, open: false, closesAt: null, nextOpening: n };
       renderStatus();
+    } else if (res.status === 429 && body?.reason === 'too_many_orders') {
+      text = TOO_MANY; // the order limit (FR-A3-28): lines and submissionId kept for later
     }
     renderControls();
     setCartMessage(message('error', el('p', {}, text)));

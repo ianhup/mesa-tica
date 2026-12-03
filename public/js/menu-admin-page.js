@@ -247,6 +247,7 @@ const ERRORS = {
   vegan_needs_vegetarian: 'A vegan dish is also vegetarian',
   nut_free_and_nuts: 'A dish with Contains nuts can\'t be nut free',
   nuts_required: 'Choose Yes or No for Contains nuts',
+  photo_invalid: 'Use a JPEG, PNG or WebP photo under 1 MB.',
 };
 const STILL = 'Still marked sold out. Press Back in stock to sell it.';
 
@@ -398,8 +399,11 @@ async function save(code, changes, action) {
 
 const FIELD = {
   name: 'Name', description: 'Description', ingredients: 'Ingredients', price: 'Price', tags: 'Tags',
-  containsNuts: 'Nuts warning', available: 'Status', stock: 'Stock', endDate: 'End date',
+  containsNuts: 'Nuts warning', available: 'Status', stock: 'Stock', endDate: 'End date', photo: 'Photo',
 };
+
+// A photo change is written without its addresses (contract "History"): added, replaced or removed.
+const photoWord = (c) => (c.from === null ? 'added' : c.to === null ? 'removed' : 'replaced');
 
 function valueText(field, v) {
   if (field === 'price') return formatColones(v);
@@ -431,7 +435,7 @@ function conflictText(out, changes) {
   }
   return {
     head: `${lc.employee} changed this dish at ${lc.time.label}:`,
-    lines: lc.changes.map((c) => `${FIELD[c.field].toLowerCase()} ${changeText(c)}`),
+    lines: lc.changes.map((c) => (c.field === 'photo' ? `photo ${photoWord(c)}` : `${FIELD[c.field].toLowerCase()} ${changeText(c)}`)),
   };
 }
 
@@ -461,7 +465,9 @@ async function openHistory(d) {
   const items = out.entries.map((e) =>
     el('li', {}, e.field === 'added'
       ? `Added, ${e.employee}, ${e.time.label}`
-      : `${FIELD[e.field]} ${changeText(e)}, ${e.employee}, ${e.time.label}`));
+      : e.field === 'photo'
+        ? `Photo ${photoWord(e)}, ${e.employee}, ${e.time.label}`
+        : `${FIELD[e.field]} ${changeText(e)}, ${e.employee}, ${e.time.label}`));
   if (!out.entries.some((e) => e.field === 'added')) items.push(el('li', {}, 'Added at setup'));
   $('history-list').replaceChildren(el('ul', { class: 'history-list' }, ...items));
 }
@@ -484,8 +490,10 @@ const formOf = (d) => ({
 const EMPTY = { name: '', description: '', ingredients: '', price: '', tags: [], containsNuts: undefined, stock: '', endDate: '' };
 const COUNTED = { name: 60, description: 300 };
 
-// { code, name, base, version } for an edit (base: what the form opened with, or the 409's dish
-// after a conflict), { code: null } for an add.
+// { code, name, base, version, photo } for an edit (base: what the form opened with, or the 409's
+// dish after a conflict), { code: null } for an add. photo: { url, data, preview, preparing, error }:
+// url is the saved photo's address; data is undefined (no change), null (Remove photo) or the
+// picked photo as base64, shown from preview, a blob: address released on Undo, Save and close.
 let editing = null;
 
 const left = (field, text) => `${COUNTED[field] - text.length} characters left`;
@@ -515,7 +523,7 @@ const choice = (type, name, value, text, checked) =>
 
 function openEditor(d) {
   const adding = !d;
-  editing = adding ? { code: null } : { code: d.code, name: d.name, base: formOf(d), version: d.version };
+  editing = adding ? { code: null } : { code: d.code, name: d.name, base: formOf(d), version: d.version, photo: { url: d.photo } };
   const v = adding ? EMPTY : editing.base;
   const form = el('form', { class: 'dish-form', novalidate: true },
     el('div', { id: 'editor-message' }),
@@ -528,6 +536,7 @@ function openEditor(d) {
     choices('containsNuts', el('span', { class: 'nuts' }, 'Contains nuts'),
       choice('radio', 'containsNuts', 'yes', 'Yes', v.containsNuts === true),
       choice('radio', 'containsNuts', 'no', 'No', v.containsNuts === false)),
+    !adding && photoField(),
     adding && textField('stock', 'Stock left', '', { inputmode: 'numeric' }),
     adding && textField('endDate', 'Last day on sale', '', { type: 'date', min: answer.today, hint: 'Leave it empty for no end date' }),
     el('div', { class: 'actions' },
@@ -538,6 +547,118 @@ function openEditor(d) {
   $('editor').showModal();
   $('f-name').focus();
 }
+
+// --- The photo field, edit form only (FR-M6-01 to -06, -08, research R20) ---
+
+const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+const MAX_PHOTO = 1048576;
+const NOT_SAVED_YET = 'Not saved yet. Press Save to keep this photo change.';
+
+// The photo or "No photo"; Add photo or Replace photo (a native file input, its label the button),
+// Remove photo; after a change the note with Undo photo change; a refusal under it all.
+function photoField() {
+  const p = editing.photo;
+  const src = p.data === undefined ? p.url : p.data && p.preview;
+  const error = p.error && ERRORS.photo_invalid;
+  return el('fieldset', { class: 'photo-field', id: 'photo' },
+    el('legend', {}, 'Photo'),
+    src ? el('div', { class: 'dish-photo' }, el('img', { src, alt: editing.name })) : el('p', { class: 'no-photo' }, 'No photo'),
+    p.preparing && el('p', { class: 'photo-status', id: 'photo-preparing', role: 'status' }, 'Preparing photo…'),
+    el('div', { class: 'photo-actions' },
+      el('label', { class: 'btn btn-secondary photo-pick' }, src ? 'Replace photo' : 'Add photo',
+        el('input', {
+          type: 'file', id: 'f-photo', class: 'vh', accept: PHOTO_TYPES.join(','),
+          'aria-invalid': error ? 'true' : null, 'aria-describedby': error ? 'photo-error' : null,
+        })),
+      src && el('button', { class: 'btn btn-secondary', type: 'button', 'data-photo': 'remove' }, 'Remove photo')),
+    p.data !== undefined && message('photo-note', 'info', NOT_SAVED_YET,
+      el('button', { class: 'btn btn-secondary', type: 'button', 'data-photo': 'undo' }, 'Undo photo change')),
+    error && el('p', { class: 'field-error', id: 'photo-error' }, error));
+}
+
+// Draws the field again, Save off while a photo is made, and focus on selector inside it.
+function drawPhoto(selector) {
+  const p = editing.photo;
+  formEl().querySelector('#photo').replaceWith(photoField());
+  const save = $('editor-save');
+  save.disabled = Boolean(p.preparing);
+  if (p.preparing) save.setAttribute('aria-describedby', 'photo-preparing');
+  else save.removeAttribute('aria-describedby');
+  if (selector) (formEl().querySelector(`#photo ${selector}`) ?? $('f-photo')).focus();
+}
+
+function dropPreview(p) {
+  if (p?.preview) URL.revokeObjectURL(p.preview);
+  if (p) p.preview = null;
+}
+
+// At most 1200 px wide, height in proportion, always redrawn: that turns a phone photo the right
+// way up and leaves out what the file carried, such as where it was taken (FR-M6-04, -05).
+async function shrink(file) {
+  const bitmap = await createImageBitmap(file);
+  const width = Math.min(1200, bitmap.width);
+  const height = Math.max(1, Math.round((bitmap.height * width) / bitmap.width));
+  const canvas = el('canvas', { width, height });
+  canvas.getContext('2d').drawImage(bitmap, 0, 0, width, height);
+  bitmap.close();
+  const make = (type) => new Promise((done) => canvas.toBlob(done, type, 0.85));
+  const blob = await make(file.type);
+  // A browser that can't write the type (WebP in Safari) makes a large PNG; JPEG keeps it small.
+  return blob && blob.type !== file.type ? make('image/jpeg') : blob;
+}
+
+const base64 = (blob) => new Promise((done, fail) => {
+  const reader = new FileReader();
+  reader.onload = () => done(reader.result.slice(reader.result.indexOf(',') + 1));
+  reader.onerror = fail;
+  reader.readAsDataURL(blob);
+});
+
+// A refused photo leaves the one shown as it was (FR-M6-06).
+function photoRefused() {
+  Object.assign(editing.photo, { preparing: false, error: true });
+  drawPhoto('#f-photo');
+  alertText(ERRORS.photo_invalid);
+}
+
+async function pickPhoto(file) {
+  const was = editing;
+  const p = was?.photo;
+  if (!p || !file) return;
+  p.error = false;
+  const pickNo = (p.picks = (p.picks ?? 0) + 1); // a later pick wins over one still being made
+  if (!PHOTO_TYPES.includes(file.type)) return photoRefused();
+  p.preparing = true;
+  drawPhoto('#f-photo');
+  let blob = null;
+  let data = null;
+  try {
+    blob = await shrink(file);
+    if (blob && blob.size <= MAX_PHOTO) data = await base64(blob);
+  } catch {
+    data = null; // won't decode: not a photo, whatever its name says
+  }
+  if (editing !== was || p.picks !== pickNo) return; // closed or picked again meanwhile
+  if (!data) return photoRefused();
+  dropPreview(p);
+  Object.assign(p, { preparing: false, data, preview: URL.createObjectURL(blob) });
+  drawPhoto('#f-photo');
+}
+
+$('editor-body').addEventListener('change', (event) => {
+  if (event.target.id === 'f-photo') pickPhoto(event.target.files[0]);
+});
+
+$('editor-body').addEventListener('click', (event) => {
+  const action = event.target.closest('button[data-photo]')?.dataset.photo;
+  const p = editing?.photo;
+  if (!action || !p || p.preparing) return;
+  dropPreview(p);
+  p.error = false;
+  // Remove photo on a photo just picked for a dish with none is the same as Undo.
+  p.data = action === 'remove' && p.url ? null : undefined;
+  drawPhoto(p.data === null ? '[data-photo="undo"]' : '#f-photo');
+});
 
 const byName = (a, b) => a.name.localeCompare(b.name, 'en', { sensitivity: 'base' });
 const formEl = () => $('editor-body').querySelector('form.dish-form');
@@ -553,6 +674,18 @@ function readForm() {
   };
   if (!editing.code) Object.assign(out, { stock: val('stock'), endDate: val('endDate') || null });
   return out;
+}
+
+// Puts a current value in a field the employee didn't change, so Save again never sends back an
+// old value someone else already changed (FR-M5-10: the current values, the typed values kept).
+function setField(field, v) {
+  const form = formEl();
+  if (field === 'tags') form.querySelectorAll('input[name="tags"]').forEach((i) => (i.checked = v.includes(i.value)));
+  else if (field === 'containsNuts') form.querySelectorAll('input[name="containsNuts"]').forEach((i) => (i.checked = (i.value === 'yes') === v));
+  else {
+    form.elements[field].value = v;
+    if (COUNTED[field]) $(`${field}-count`).textContent = left(field, v);
+  }
 }
 
 // Each problem under its field, linked, and the typed values kept (FR-M4-11, FR-AX-02).
@@ -636,6 +769,7 @@ $('editor-body').addEventListener('click', (event) => {
 });
 
 $('editor').addEventListener('close', () => {
+  dropPreview(editing?.photo);
   const code = editing?.code;
   editing = null;
   if (code) focusIn(code, '[data-action="edit"]');
@@ -656,6 +790,8 @@ $('editor-body').addEventListener('submit', async (event) => {
     // Only what differs from the form as it opened (FR-M5-14); nothing changed sends nothing.
     const changes = {};
     for (const [k, v] of Object.entries(typed)) if (JSON.stringify(v) !== JSON.stringify(editing.base[k])) changes[k] = v;
+    // The photo only when it differs from the one the form opened with (FR-M5-14).
+    if (editing.photo.data !== undefined) changes.photo = editing.photo.data;
     if (!Object.keys(changes).length) return $('editor').close();
     if (changes.containsNuts === false
       && !(await ask(`Remove Contains nuts from ${editing.name}?`, 'Keep warning', 'Remove'))) {
@@ -697,11 +833,29 @@ $('editor-body').addEventListener('submit', async (event) => {
     $('editor').close();
   } else if (res?.status === 422) {
     showErrors(out.errors ?? {});
+    if (editing.photo) {
+      editing.photo.error = Boolean(out.errors?.photo);
+      drawPhoto(document.activeElement === save && editing.photo.error ? '#f-photo' : null);
+    }
     alertText(Object.values(out.errors ?? {}).map((c) => ERRORS[c]).filter(Boolean).join('. '));
+  } else if (res?.status === 413 && typeof body.changes?.photo === 'string') {
+    // Only a photo makes a save this big (research R17); the picked photo stays in the form.
+    showErrors({});
+    editing.photo.error = true;
+    drawPhoto('#f-photo');
+    alertText(ERRORS.photo_invalid);
   } else if (res?.status === 409 && out.reason === 'conflict') {
-    // The typed values stay; the next Save is checked against the current dish (FR-M5-10).
+    // The typed values and a picked photo stay; the next Save is checked against the current
+    // dish (FR-M5-10, FR-M6-08).
     const c = conflictText(out, body.changes);
-    Object.assign(editing, { base: formOf(out.dish), version: out.dish.version });
+    const fresh = formOf(out.dish);
+    const typed = readForm();
+    for (const [k, v] of Object.entries(fresh)) if (JSON.stringify(typed[k]) === JSON.stringify(editing.base[k])) setField(k, v);
+    Object.assign(editing, { base: fresh, version: out.dish.version });
+    if (editing.photo) {
+      editing.photo.url = out.dish.photo;
+      drawPhoto();
+    }
     answer.dishes = answer.dishes.map((d) => (d.code === out.dish.code ? out.dish : d));
     drawList();
     showErrors({});

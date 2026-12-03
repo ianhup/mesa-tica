@@ -1,10 +1,10 @@
 // Every menu state at 1280 and 390 through checkState (005 contracts/browser-checks.md,
 // "How a page test uses them") with the demo set and the long-text set, then the story checks.
 import { test, expect } from '@playwright/test';
-import { makeDataDir, runSetup, startServer, openDb } from '../helpers.js';
+import { makeDataDir, runSetup, startServer, openDb, signIn, staffFetch } from '../helpers.js';
 import { STATES, WIDTHS, MOMENT, CLOSED_MOMENT } from './states.js';
 import { checkState, guardRequests } from './checks.js';
-import { demoSet, longTextSet } from './data-sets.js';
+import { demoSet, longTextSet, photoFile } from './data-sets.js';
 
 const MENU_STATES = STATES.filter((s) => s.page === 'menu');
 const CART_KEY = 'mesa-tica.cart';
@@ -100,6 +100,7 @@ async function tabTo(page, locator) {
 }
 
 const PLACING = 'Placing your order…';
+const TOO_MANY = 'Too many orders from this connection. Try again in a few minutes.';
 const NOT_CONFIRMED = 'Not confirmed yet. Press Place order to try again.';
 const LAST_KEY = 'mesa-tica.lastConfirmation';
 const stored = (page, key) => page.evaluate((k) => JSON.parse(localStorage.getItem(k)), key);
@@ -130,6 +131,19 @@ async function menuSaysOpen(page) {
   });
 }
 
+// States that save a dish photo get their own server with their data set, so the Open state and
+// its reference image never see a photo (004 T284). Closed after each test.
+const spare = [];
+const OWN = new Set(['Dish with photo']);
+async function ownServers(set) {
+  const s = await serverAt(MOMENT);
+  spare.push(s);
+  return { open: s, closed: s, roles: await (set === 'demo' ? demoSet : longTextSet)(s) };
+}
+test.afterEach(async () => {
+  while (spare.length) await spare.pop().close();
+});
+
 // State name → async (page, { open, closed, roles }) that opens the menu page and brings it to
 // that state. Each story phase (A1 to A5) adds its states.
 const reach = {
@@ -154,6 +168,12 @@ const reach = {
     await menuSaysOpen(page);
     await pressPlaceOrder(page, closed, roles);
     await expect(page.locator('#cart-message')).toHaveText('We are closed. Opens tomorrow at 10:00');
+  },
+  // 001 FR-A3-28: the server's 429 is given by page.route, so no server is ever at its limit.
+  async 'Refused: too many orders'(page, { open, roles }) {
+    await page.route('**/api/orders', (route) => route.fulfill({ status: 429, json: { reason: 'too_many_orders' } }));
+    await pressPlaceOrder(page, open, roles);
+    await expect(page.locator('#cart-message')).toHaveText(TOO_MANY);
   },
   async Confirmed(page, { open, roles }) {
     await confirmDemoOrder(page, open, roles);
@@ -223,6 +243,27 @@ const reach = {
     await gotoMenu(page, open);
     await dish(page, roles.dishes.nuts.name).locator('.nuts').scrollIntoViewIfNeeded();
   },
+  // 004 M6: a JPEG saved on the Chicken casado through the staff save route, then the menu loaded.
+  async 'Dish with photo'(page, { open }) {
+    await gotoMenu(page, open);
+    const photo = (await photoFile(page)).buffer.toString('base64');
+    const cookie = await signIn(open, 'luis');
+    const { dishes } = await (await staffFetch(open, '/api/staff/menu', { cookie })).json();
+    const { version } = dishes.find((d) => d.code === 'M1');
+    const res = await staffFetch(open, '/api/staff/menu/M1', { method: 'POST', cookie, body: { version, changes: { photo } } });
+    if (res.status !== 200) throw new Error(`photo save got ${res.status}: ${await res.text()}`);
+    await page.reload();
+    const img = page.locator('article.dish[data-code="M1"] .dish-photo img');
+    await img.scrollIntoViewIfNeeded();
+    await expect.poll(() => img.evaluate((i) => i.complete && i.naturalWidth)).toBeGreaterThan(0);
+  },
+  // 001 FR-A1-12: the Open setup; the Iced tea has no photo in either set.
+  async 'Dish without photo'(page, { open }) {
+    await gotoMenu(page, open);
+    const placeholder = page.locator('article.dish[data-code="D2"] .dish-photo .dish-photo-placeholder');
+    await placeholder.scrollIntoViewIfNeeded();
+    await expect(placeholder).toBeVisible();
+  },
   async 'Low stock'(page, { open, roles }) {
     await gotoMenu(page, open);
     const label = dish(page, roles.dishes.lowStock.name).locator('.dish-label[data-kind="low"]');
@@ -235,7 +276,7 @@ for (const set of ['demo', 'long']) {
   for (const { state } of MENU_STATES) {
     for (const width of WIDTHS) {
       test(`${state} at ${width}${set === 'demo' ? '' : ' (long text)'}`, async ({ page }) => {
-        const servers = set === 'demo' ? { open, closed, roles } : long;
+        const servers = OWN.has(state) ? await ownServers(set) : set === 'demo' ? { open, closed, roles } : long;
         guardRequests(page, [servers.open.baseUrl, servers.closed.baseUrl]);
         await page.clock.setFixedTime(new Date(MOMENT));
         await page.setViewportSize({ width, height: 900 });
@@ -287,6 +328,167 @@ test('FR-A2-07 Menu error: Try again loads the menu and keeps the stored cart', 
   await page.getByRole('button', { name: 'Try again' }).click();
   await expect(page.locator('article.dish')).toHaveCount(12);
   expect(JSON.parse(await page.evaluate((k) => localStorage.getItem(k), CART_KEY))).toEqual(cart);
+});
+
+// --- Iteration 2: photos on the dish cards (FR-A1-11 to -13, research R20, R21) ---
+
+// Its own server at MOMENT with the demo set, so no other menu state sees a photo, and a canvas
+// JPEG put on each dish in codes ('all': every dish) through openDb. Closed after the test.
+async function photoServer(page, codes) {
+  const s = await ownServers('demo');
+  const { buffer } = await photoFile(page);
+  const db = openDb(s.open.dataDir);
+  try {
+    const all = codes === 'all' ? db.prepare('SELECT code FROM Dish').all().map((r) => r.code) : codes;
+    for (const code of all) {
+      const id = db.prepare("INSERT INTO DishPhoto (type, bytes) VALUES ('image/jpeg', ?)").run(buffer).lastInsertRowid;
+      db.prepare('UPDATE Dish SET photoId = ? WHERE code = ?').run(id, code);
+    }
+  } finally {
+    db.close();
+  }
+  return s.open;
+}
+
+const card = (page, code) => page.locator(`article.dish[data-code="${code}"]`);
+const frameSize = (c) => c.locator('.dish-photo').evaluate((f) => {
+  const r = f.getBoundingClientRect();
+  return [r.width, r.height];
+});
+const photoPaths = (page) => {
+  const paths = [];
+  page.on('request', (r) => {
+    const p = new URL(r.url()).pathname;
+    if (p.startsWith('/photos/')) paths.push(p);
+  });
+  return paths;
+};
+
+test('FR-A1-11 a dish with a photo shows one img above its name, from this server, with the dish name as its text', async ({ page }) => {
+  const s = await photoServer(page, ['M1']);
+  const elsewhere = [];
+  page.on('request', (r) => {
+    const u = new URL(r.url());
+    if (u.origin !== s.baseUrl && u.protocol !== 'blob:' && u.protocol !== 'data:') elsewhere.push(r.url());
+  });
+  await gotoMenu(page, s);
+  const m1 = card(page, 'M1');
+  await expect(m1.locator('img')).toHaveCount(1);
+  const img = m1.locator('.dish-photo img');
+  await expect(img).toHaveAttribute('alt', 'Chicken casado');
+  const src = await img.getAttribute('src');
+  expect(src).toMatch(/^\/photos\/\d+$/);
+  expect(await img.evaluate((i) => i.src)).toBe(s.baseUrl + src);
+  expect(await m1.evaluate((c) => {
+    const frame = c.querySelector('.dish-photo');
+    const name = c.querySelector('h2');
+    return Boolean(frame.compareDocumentPosition(name) & Node.DOCUMENT_POSITION_FOLLOWING) &&
+      frame.getBoundingClientRect().bottom <= name.getBoundingClientRect().top;
+  })).toBe(true);
+  await img.scrollIntoViewIfNeeded();
+  await expect.poll(() => img.evaluate((i) => i.complete && i.naturalWidth)).toBeGreaterThan(0);
+  expect(elsewhere).toEqual([]);
+});
+
+for (const width of WIDTHS) {
+  test(`FR-A1-12 at ${width} a dish with no photo shows the hidden placeholder in a frame the size of a photo's`, async ({ page }) => {
+    const s = await photoServer(page, ['M1']);
+    await page.setViewportSize({ width, height: 900 });
+    await gotoMenu(page, s);
+    const d2 = card(page, 'D2');
+    const placeholder = d2.locator('.dish-photo .dish-photo-placeholder');
+    await expect(placeholder).toHaveCount(1);
+    await expect(placeholder).toHaveAttribute('aria-hidden', 'true');
+    await expect(d2.locator('img')).toHaveCount(0);
+    await expect(card(page, 'M1').locator('.dish-photo img')).toHaveCount(1);
+    const size = await frameSize(card(page, 'M1'));
+    expect(size[0]).toBeGreaterThan(0);
+    // Within a pixel: the grid's columns can differ by a fraction of one.
+    const [w, h] = await frameSize(d2);
+    expect(Math.abs(w - size[0])).toBeLessThanOrEqual(1);
+    expect(Math.abs(h - size[1])).toBeLessThanOrEqual(1);
+  });
+}
+
+test('FR-A1-12 a photo answered 404 is replaced by the placeholder, and the card keeps its name, price and Add', async ({ page }) => {
+  const s = await photoServer(page, ['M1']);
+  await page.route('**/photos/*', (route) => route.fulfill({ status: 404, json: { reason: 'not_found' } }));
+  await gotoMenu(page, s);
+  const m1 = card(page, 'M1');
+  await m1.scrollIntoViewIfNeeded();
+  await expect(m1.locator('.dish-photo .dish-photo-placeholder')).toHaveCount(1);
+  await expect(m1.locator('img')).toHaveCount(0);
+  await expect(m1.locator('.dish-name')).toHaveText('Chicken casado');
+  await expect(m1.locator('.price')).toHaveText('₡4,500');
+  await expect(addButton(page, 'Chicken casado')).toBeEnabled();
+});
+
+test('FR-A1-13 every photo is lazy with width 1200 and height 900, and at 390 the last one loads only after a scroll', async ({ page }) => {
+  const s = await photoServer(page, 'all');
+  const asked = photoPaths(page);
+  await page.setViewportSize({ width: 390, height: 900 });
+  await gotoMenu(page, s);
+  const imgs = page.locator('article.dish .dish-photo img');
+  await expect(imgs).toHaveCount(12);
+  for (const img of await imgs.all()) {
+    await expect(img).toHaveAttribute('loading', 'lazy');
+    await expect(img).toHaveAttribute('width', '1200');
+    await expect(img).toHaveAttribute('height', '900');
+  }
+  const first = imgs.first();
+  await expect.poll(() => first.evaluate((i) => i.complete && i.naturalWidth)).toBeGreaterThan(0);
+  const last = page.locator('article.dish').last();
+  const lastSrc = await last.locator('img').getAttribute('src');
+  expect(asked).not.toContain(lastSrc);
+  await last.scrollIntoViewIfNeeded();
+  await expect.poll(() => asked.includes(lastSrc)).toBe(true);
+});
+
+test('FR-A1-13 with every photo held, names, prices and Add show and work, and the card does not move when its photo arrives', async ({ page }) => {
+  const s = await photoServer(page, 'all');
+  let release;
+  const released = new Promise((done) => (release = done));
+  const held = photoPaths(page);
+  await page.route('**/photos/*', async (route) => {
+    await released;
+    await route.continue();
+  });
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await gotoMenu(page, s);
+  const cards = page.locator('article.dish');
+  await expect(cards).toHaveCount(12);
+  for (const c of await cards.all()) {
+    await expect(c.locator('.dish-name')).not.toBeEmpty();
+    await expect(c.locator('.price')).toHaveText(/^₡/);
+    await expect(c.locator('button.add')).toBeAttached();
+  }
+  await expect.poll(() => held.length).toBeGreaterThan(0);
+  const m1 = card(page, 'M1');
+  await addButton(page, 'Chicken casado').click();
+  await expect(cartLine(page, 'Chicken casado')).toBeVisible();
+  // Measured after the click, which may scroll Add into view (005 iteration 2 made the cards taller).
+  const before = await m1.boundingBox();
+  release();
+  const img = m1.locator('.dish-photo img');
+  await expect.poll(() => img.evaluate((i) => i.complete && i.naturalWidth)).toBeGreaterThan(0);
+  expect(await m1.boundingBox()).toEqual(before);
+});
+
+test('FR-AX-01 Tab never stops on a photo or a placeholder', async ({ page }) => {
+  const s = await photoServer(page, ['M1']);
+  await gotoMenu(page, s);
+  const lastAdd = page.locator('article.dish button.add').last();
+  let reachedLast = false;
+  for (let i = 0; i < 80 && !reachedLast; i++) {
+    await page.keyboard.press('Tab');
+    const stop = await page.evaluate(() => {
+      const a = document.activeElement;
+      return { photo: a.tagName === 'IMG' || Boolean(a.closest('.dish-photo')), name: a.textContent.trim().slice(0, 40) };
+    });
+    expect(stop.photo, `Tab stopped on "${stop.name}"`).toBe(false);
+    reachedLast = await lastAdd.evaluate((e) => e === document.activeElement);
+  }
+  expect(reachedLast).toBe(true);
 });
 
 // --- Story A2 ---
@@ -541,6 +743,32 @@ test('FR-A3-09 a closed refusal keeps the cart and shows the next opening', asyn
   await expect(page.locator('#cart-message')).toHaveText('We are closed. Opens tomorrow at 10:00');
   await expect(page.locator('#cart-total')).toHaveText('₡7,900');
   await expect(page.locator('#place-order')).toBeDisabled();
+});
+
+test('FR-A3-28 FR-AX-02 a 429 too_many_orders unlocks the cart, shows and announces the message, and Place order resends the same submissionId', async ({ page }) => {
+  const posts = orderPosts(page);
+  await page.route('**/api/orders', (route) => route.fulfill({ status: 429, json: { reason: 'too_many_orders' } }));
+  await pressPlaceOrder(page, open, roles);
+  const alert = page.locator('#cart-message .msg[data-kind="error"]');
+  await expect(alert).toHaveText(TOO_MANY);
+  await expect(page.locator('#announce')).toHaveText(TOO_MANY);
+  await expect(page.locator('#cart-locked')).toBeHidden();
+  await expect(page.getByLabel('Quantity of Iced tea')).toBeEnabled();
+  await expect(page.locator('#cart-total')).toHaveText('₡7,900');
+  const kept = await stored(page, CART_KEY);
+  expect(kept.locked).toBe(false);
+  expect(kept.lines.map((l) => [l.dishCode, l.quantity])).toEqual(roles.cart.map((l) => [l.dishCode, l.quantity]));
+  const place = page.locator('#place-order');
+  await expect(place).toBeEnabled();
+  await place.click();
+  await expect.poll(() => posts.length).toBe(2);
+  expect(posts[1].submissionId).toBe(posts[0].submissionId);
+});
+
+test('FR-A3-24 a 429 with another reason still says "Something went wrong. Try again."', async ({ page }) => {
+  await page.route('**/api/orders', (route) => route.fulfill({ status: 429, json: { reason: 'slow_down' } }));
+  await pressPlaceOrder(page, open, roles);
+  await expect(page.locator('#cart-message')).toHaveText('Something went wrong. Try again.');
 });
 
 // --- Story A4 ---

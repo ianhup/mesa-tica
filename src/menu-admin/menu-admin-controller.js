@@ -18,6 +18,7 @@ export const dishView = (d, today) => ({
   available: d.available,
   stock: d.stock,
   endDate: d.endDate,
+  photo: d.photo,
   version: d.version,
   soldOut: !d.available || d.stock === 0,
   soldOutWhy: why(d),
@@ -46,8 +47,20 @@ const FIELDS = {
   available: bool,
   stock: text,
   endDate: (v) => v === null || isDay(v),
+  // null, or base64 with no data: prefix (research R17, R18). Empty text passes, so an empty file
+  // gets photo_invalid like any other bad file.
+  photo: (v) => v === null || (typeof v === 'string' && v.length % 4 === 0 && /^[A-Za-z0-9+/]*={0,2}$/.test(v)),
 };
 const knownFields = (fields) => Object.entries(fields).every(([k, v]) => Object.hasOwn(FIELDS, k) && FIELDS[k](v));
+
+// The type a photo's first bytes show, or null (research R18): JPEG, PNG or WebP only.
+const MAX_PHOTO = 1048576;
+function photoType(b) {
+  if (b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return 'image/jpeg';
+  if (b.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return 'image/png';
+  if (b.toString('latin1', 0, 4) === 'RIFF' && b.toString('latin1', 8, 12) === 'WEBP') return 'image/webp';
+  return null;
+}
 
 // 400 unless version is whole, changes is an object of known fields with the right types, and
 // stockSeen is whole when stock is sent (research R6). The page never sends anything else.
@@ -59,7 +72,7 @@ function badShape(version, stockSeen, changes) {
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 // An add sends every field but available (research R8).
-const badAdd = (fields) => !isObject(fields) || Object.hasOwn(fields, 'available') || !knownFields(fields);
+const badAdd = (fields) => !isObject(fields) || ['available', 'photo'].some((k) => Object.hasOwn(fields, k)) || !knownFields(fields);
 
 // Trimmed text of 1 to max characters, else the field's required or too-long code.
 function checkText(field, typed, max) {
@@ -121,6 +134,14 @@ export function checkDish(dish, changes, today) {
     if (changes.endDate !== null && changes.endDate < today) errors.endDate = 'end_date_past';
     else values.endDate = changes.endDate;
   }
+  // A photo is checked by its bytes, never a type the request names (FR-M6-03, -06). null on a
+  // dish with no photo is no change (FR-M5-14).
+  if (has('photo') && changes.photo !== null) {
+    const bytes = Buffer.from(changes.photo, 'base64');
+    const type = bytes.length >= 1 && bytes.length <= MAX_PHOTO && photoType(bytes);
+    if (type) values.photo = { type, bytes };
+    else errors.photo = 'photo_invalid';
+  } else if (has('photo') && dish?.photo) values.photo = null;
   // Rules on the dish as it would be saved (R6). A stored dish already passes them.
   const after = { ...dish, ...values };
   if (!errors.tags && after.tags?.includes('vegan') && !after.tags.includes('vegetarian')) errors.tags = 'vegan_needs_vegetarian';

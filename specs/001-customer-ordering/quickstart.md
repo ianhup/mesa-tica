@@ -26,8 +26,10 @@ This includes SC-003 (100 mixed submissions, one order per accepted id) and SC-0
 `2026-11-30T16:00:00Z` is Monday 10:00 in Costa Rica, right at opening.
 
 ```sh
-TEST_NOW=2026-11-30T16:00:00Z npm start      # listens on 0.0.0.0:3000
+TEST_NOW=2026-11-30T16:00:00Z npm start 2>&1 | tee /tmp/mesa.log      # listens on 0.0.0.0:3000
 ```
+
+No `TEST_ORDER_LIMIT` is set, so the real order limit of 5 per connection in 15 minutes applies.
 
 | Check | Command | Expected |
 |---|---|---|
@@ -37,6 +39,10 @@ TEST_NOW=2026-11-30T16:00:00Z npm start      # listens on 0.0.0.0:3000
 | Stale price | a new `submissionId` with M1 `"price": 4000` | `422`, `reason: "menu_changed"`, a `price` change from 4000 to 4500 |
 | Too many | a new `submissionId` with S1 `"quantity": 4` | `422`, a `stock` change with `to: 3` |
 | Headers | `curl -sI localhost:3000/api/menu` | `Cache-Control: no-store`, `Referrer-Policy: no-referrer`, the CSP |
+| Too many orders | The Place order command with a new `submissionId` each time, until 6 orders have been sent since the server started (Place order above is the 1st; the refused Stale price and Too many don't count) | orders 1 to 5 `200`; the 6th `429 {"reason":"too_many_orders"}` with no other field |
+| Retry at the limit | Resend the 1st `order.json` | `200`, the same `number`: a retry is never refused |
+| No address kept | `grep -c -a -e 127.0.0.1 -e ::1 data/mesa.sqlite* /tmp/mesa.log` | `0` for every file: the address is in no database file and no log line |
+| Order limit after a restart | Stop the server, start it with the same command, and send a new `submissionId` | `200`: the count was in memory only |
 
 Stop the server, then start it again with `TEST_NOW=2026-12-01T03:00:00Z` (Monday 21:00, exactly
 at closing):
@@ -57,6 +63,7 @@ Open `http://localhost:3000/` at 1280 px wide, then at 390 px.
 - Add M1, S2 and D2×2: total ₡7,900. Type `1.5` in a quantity: the previous value stays, with "Enter a whole number from 1 to 99".
 - Place order: the confirmation, with the number, Received, the link, Copy link, the tip and "Pay at pickup". Reload: the "Last order kept" card shows, with Dismiss.
 - At 390 px: the bottom bar shows the item count and total, and View cart opens a full-screen cart. Focus can't reach the menu behind it, and Escape or Close returns focus to the bar.
+- **Photos on the menu.** In menu admin (`/staff/menu`), add a photo to Chicken casado and save. Reload `/`: its card shows the photo above the name, and VoiceOver reads it as "Chicken casado, image". A dish with no photo, such as Iced tea, shows the plate placeholder in the same frame, and VoiceOver skips it.
 
 **Keyboard pass (recorded for the done gate):** do all of the above with Tab, Shift+Tab, Enter,
 Space and Escape only. Check that focus is always visible and never stuck, and write the date and

@@ -94,6 +94,7 @@ Each class lists the methods the sequences call, plus the ones a feature plan ad
 - Each dish shows its name, description, price and availability.
 - When closed, Maya can still browse and fill the cart.
 - Only a submission already waiting for its answer can be resent after closing (see A3).
+- **Photos (iteration 2).** Each card starts with a 4:3 frame: the dish photo from `/photos/{id}` on this server, loaded lazily, with the dish name as its text; or a designed placeholder, hidden from screen readers, when the dish has no photo or its photo can't load.
 
 **Why it is valuable.** It shows where the open-or-closed decision comes from: the server clock in the restaurant's time zone, never the phone.
 
@@ -124,6 +125,7 @@ Each class lists the methods the sequences call, plus the ones a feature plan ad
   - the restaurant is open now (`openStatus(now)`);
   - every price and availability still matches `readMenu()`.
 - **Refused.** 422 with the reason, and no order is created. Closed: the reason includes the next opening time. Changed prices or availability: the reason includes the current menu, the page calls `updatePrices(menu)`, and Maya reviews. The cart and its id are kept.
+- **The order limit (iteration 2).** After `findBySubmission` and before `validate`, `OrderLimit.allows(address, now)`: when 5 orders were accepted from the same network address in the last 15 minutes, `429 too_many_orders`, nothing is saved or counted, and the page shows "Too many orders from this connection. Try again in a few minutes." with the cart kept and unlocked. After `createOrder`, `record(address, now)` counts the order; `forget` takes it back out if the `COMMIT` fails. A retry is never refused or counted. The address is kept only in memory and never saved or logged.
 - **No answer.** The page says "not confirmed yet" and keeps the id. Place order sends the same id, and the server returns the same order.
 - **Copy link.** It copies the link and confirms. If copying fails, the link is shown selected in a read-only field. A short tip says to paste the link into a note or bookmark the page.
 
