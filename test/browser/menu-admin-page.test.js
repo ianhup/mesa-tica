@@ -1316,3 +1316,38 @@ test('FR-AX-01 Add photo, Replace photo, Remove photo and Undo photo change with
     expect(posts[1].changes).toEqual({ photo: null });
   });
 });
+
+async function liveRegions(page) {
+  const cdp = await page.context().newCDPSession(page);
+  const { nodes } = await cdp.send('Accessibility.getFullAXTree');
+  await cdp.detach();
+  const byId = new Map(nodes.map((n) => [n.nodeId, n]));
+  const text = (n) => (n.role?.value === 'StaticText'
+    ? n.name.value
+    : (n.childIds ?? []).map((id) => byId.get(id)).filter((c) => c && !c.ignored).map(text).join(''));
+  return nodes.filter((n) => !n.ignored).flatMap((n) => {
+    const live = n.properties?.find((p) => p.name === 'live')?.value.value;
+    return live && live !== 'off' ? [`${live}: ${text(n)}`] : [];
+  });
+}
+
+test('FR-AX-03 the open dish form exposes a refused change, a refused photo and a conflict to screen readers', async ({ page }) => {
+  await withServer(async (s) => {
+    await openAdmin(page, s);
+    const form = await openEdit(page, 'Chicken casado');
+    const exposed = (text) => expect.poll(() => liveRegions(page), { message: text }).toContain(`assertive: ${text}`);
+    await form.getByLabel('Name', { exact: true }).fill('');
+    await form.getByRole('button', { name: 'Save' }).click();
+    await expect(page.locator('#alert')).toHaveText('Enter a name');
+    await exposed('Enter a name');
+    await pick(page, 'Add photo', GIF);
+    await expect(page.locator('#alert')).toHaveText(PHOTO_MSG);
+    await exposed(PHOTO_MSG);
+    await form.getByLabel('Name', { exact: true }).fill('Chicken casado');
+    await apiSave(s, 'elena', 'M1', { stock: '39' });
+    await form.getByLabel('Price', { exact: true }).fill('4600');
+    await form.getByRole('button', { name: 'Save' }).click();
+    await expect(page.locator('#alert')).toHaveText('Elena changed this dish at 11:30: stock 40 → 39');
+    await exposed('Elena changed this dish at 11:30: stock 40 → 39');
+  });
+});

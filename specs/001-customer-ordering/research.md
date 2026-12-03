@@ -59,7 +59,7 @@ brief and the diagrams leave open. The probes were run locally on Node v24.5.0.
 
 ## R10. Phone cart
 
-- **Decision**: Below the desktop breakpoint, View cart opens the cart in a native `<dialog>` with `showModal()`. Focus moves to the cart heading, and closing returns focus to the bar.
+- **Decision**: Below the desktop breakpoint, View cart opens the cart in a native `<dialog>` with `showModal()`. Focus moves to the cart heading, and closing returns focus to the bar. The dialog has its own polite live region, and each announcement goes to it and to `#announce`, because while the cart is open the page's region outside it is hidden from screen readers too (screen-reader check 2026-12-03, T339, T340).
 - **Rationale**: A modal `<dialog>` makes the rest of the page inert for keyboard, taps and screen readers (005 FR-D3-20) and handles Escape, so no focus-trap code is needed.
 - **Alternatives considered**: a `div` with a hand-written focus trap and `inert` toggling (more code and more ways to get stuck).
 

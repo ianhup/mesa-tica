@@ -197,6 +197,13 @@ description: "Task list for 002 Staff Order Management, built after 001 Customer
 - [ ] T123 Run quickstart section 6 on Railway and write the results in `specs/002-staff-orders/status.md`: the deploy log shows the two "created" lines and no password, the cookie has `Secure`, and after 10 wrong sign-ins, each with a different fake `X-Real-IP` and a different fake `X-Forwarded-For`, the 11th gives `429`. If it gives `401`, change research R3 and T088's address rule before the hand-in.
 - [X] T124 Check every FR and SC ID in `spec.md` (FR-B1-01 to FR-AX-03, SC-001 to SC-009) and 001's FR-A5-09 appears in at least one test name in this feature's own test files (`test/b1-sign-in.test.js`, `b1-board`, `b2-inspect`, `b3-status`, `b4-problems`, `b5-remove-staff`, `sc-staff-load` and `test/browser/staff-page.test.js`), list any gap with `grep`, and add the missing test. Only these files count, because the FR-AX and SC IDs repeat across features and a match in another feature's test proves nothing for this one.
 
+### Messages in the panels (screen-reader check 2026-12-03)
+
+The automated screen-reader check on 2026-12-03 read Chrome's accessibility tree. It found that `#announce` and `#alert` sit outside `dialog#panel` and `dialog#problems-panel`, so while either is open Chrome hides both (`activeModalDialog`) and nothing written to them is announced. FR-AX-02 already asks for these messages, so no requirement changes. It is not a VoiceOver pass: T275a in 005 still checks the panels by ear.
+
+- [X] T341 The test first (FR-AX-02, research R13). In `test/browser/staff-page.test.js`, add `FR-AX-02 the open order panel exposes a saved status change, a refused change and a conflict to screen readers`: open a new order and press Start preparing ("Order #{n} is now Preparing", polite); press Cancel and Confirm cancel with a reason of spaces ("Enter a reason", assertive); press Keep order, let elena mark it ready through the route, and press Mark ready ("Elena changed this order to Ready at {time}", assertive). Add `FR-AX-02 the open problems list exposes a handled note to screen readers`: Mark handled on the demo note ("Note on #{n} marked handled", polite). After each step, Chrome's accessibility tree (`Accessibility.getFullAXTree` over CDP) has a live region that is not ignored with that text. Run them and see them fail: today Chrome ignores both regions while a panel is open.
+- [X] T342 In `public/staff.html` and `public/js/staff-page.js` (research R13): one polite region and one `role="alert"` region (`div.vh`) inside `dialog#panel` and inside `dialog#problems-panel`. `announce` and `alertText` write to `#announce` or `#alert` as before and, while a panel is open, to the matching region in that panel too. An order opened from the problems list is open on top of it, and `dialog#panel` comes first in the page, so the first open panel found is the one on top. A panel's regions are emptied when it closes. Nothing visible changes: every screenshot stays the same. Makes T341 pass.
+
 ---
 
 ## Dependencies and execution order
@@ -210,7 +217,7 @@ description: "Task list for 002 Staff Order Management, built after 001 Customer
 - **B3 (Phase 5)**: after B2, since the 409 answer and the moves are part of `getOrder`.
 - **B4 (Phase 6)**: its API part needs B2 (`getOrder`), and FR-B4-02's move to Collected needs B3. It edits the same controller, store and page files as B3, so it comes after B3.
 - **B5 (Phase 7)**: needs B1 (sign-in) and B3 (the status change in FR-B5-03). It touches only `staff-store.js`, a new script and `package.json`, so it can run beside B4.
-- **Polish (Phase 8)**: after every story.
+- **Polish (Phase 8)**: after every story. T341 seen failing → T342.
 
 ### Story order
 

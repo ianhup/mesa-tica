@@ -101,6 +101,21 @@ async function tabTo(page, locator) {
   throw new Error('Tab never reached the control');
 }
 
+async function liveRegions(page) {
+  const cdp = await page.context().newCDPSession(page);
+  const { nodes } = await cdp.send('Accessibility.getFullAXTree');
+  await cdp.detach();
+  const byId = new Map(nodes.map((n) => [n.nodeId, n]));
+  const text = (n) => (n.role?.value === 'StaticText'
+    ? n.name.value
+    : (n.childIds ?? []).map((id) => byId.get(id)).filter((c) => c && !c.ignored).map(text).join(''));
+  return nodes.filter((n) => !n.ignored).flatMap((n) => {
+    const live = n.properties?.find((p) => p.name === 'live')?.value.value;
+    return live && live !== 'off' ? [`${live}: ${text(n)}`] : [];
+  });
+}
+const exposed = (page, live, text) => expect.poll(() => liveRegions(page), { message: text }).toContain(`${live}: ${text}`);
+
 const WRONG = 'Wrong username or password';
 const TOO_MANY = 'Too many tries. Wait 15 minutes.';
 const ENDED = 'Your sign-in ended. Sign in again.';
@@ -950,5 +965,44 @@ test('FR-B3-14 a Mark handled that fails to save keeps the note, its button and 
     await expect(badge(page), name).toHaveText('1');
     expect(one('SELECT handled FROM ProblemNote WHERE orderNumber = ?', n).handled, name).toBe(0);
     await page.unroute(HANDLED);
+  }
+});
+
+test('FR-AX-02 the open order panel exposes a saved status change, a refused change and a conflict to screen readers', async ({ page }) => {
+  await signInPage(page);
+  const n = await freshOrder(page);
+  await openOrder(page, n);
+  await moveButton(page, 'Start preparing').click();
+  await expect(panel(page).locator('header .status')).toHaveText('Preparing');
+  await exposed(page, 'polite', `Order #${n} is now Preparing`);
+  await moveButton(page, 'Cancel').click();
+  await reasonField(page).fill('   ');
+  await panel(page).getByRole('button', { name: 'Confirm cancel' }).click();
+  await expect(panelMessage(page)).toHaveText('Enter a reason');
+  await exposed(page, 'assertive', 'Enter a reason');
+  await panel(page).getByRole('button', { name: 'Keep order' }).click();
+  await page.route(`**/api/staff/orders/${n}`, (route) => route.abort());
+  const { version } = await (await staffFetch(server, `/api/staff/orders/${n}`, { cookie: apiCookie })).json();
+  const elena = await signIn(server, 'elena');
+  const res = await staffFetch(server, `/api/staff/orders/${n}/status`, { method: 'POST', cookie: elena, body: { version, to: 'Ready' } });
+  expect(res.status).toBe(200);
+  const label = (await res.json()).history.at(-1).time.label;
+  await moveButton(page, 'Mark ready').click();
+  const text = `Elena changed this order to Ready at ${label}`;
+  await expect(panelMessage(page)).toHaveText(text);
+  await exposed(page, 'assertive', text);
+});
+
+test('FR-AX-02 the open problems list exposes a handled note to screen readers', async ({ page }) => {
+  const n = roles.orders.collected;
+  await editOrders(page, (body) => ({ ...body, openProblems: 1 }));
+  try {
+    await signInPage(page);
+    await openProblems(page);
+    await noteRow(page, n).getByRole('button', { name: 'Mark handled' }).click();
+    await expect(problemsPanel(page)).toContainText('No open problems');
+    await exposed(page, 'polite', `Note on #${n} marked handled`);
+  } finally {
+    restoreNote();
   }
 });

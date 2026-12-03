@@ -17,8 +17,13 @@ function el(tag, attrs = {}, ...children) {
   return e;
 }
 
-const announce = (text) => ($('announce').textContent = text);
-const alertText = (text) => ($('alert').textContent = text);
+const toRegions = (id, selector) => (text) => {
+  $(id).textContent = text;
+  const inDialog = document.querySelector(`dialog[open] > ${selector}`);
+  if (inDialog) inDialog.textContent = text;
+};
+const announce = toRegions('announce', '[aria-live]');
+const alertText = toRegions('alert', '[role="alert"]');
 
 const TIMEOUT_MS = 5000;
 const NOT_SAVED = 'Not saved. Check the connection.';
@@ -769,6 +774,7 @@ $('editor-body').addEventListener('click', (event) => {
 });
 
 $('editor').addEventListener('close', () => {
+  $('editor').querySelectorAll(':scope > [aria-live], :scope > [role="alert"]').forEach((r) => (r.textContent = ''));
   dropPreview(editing?.photo);
   const code = editing?.code;
   editing = null;
