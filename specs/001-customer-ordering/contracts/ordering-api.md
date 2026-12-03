@@ -7,7 +7,7 @@ One route per `OrderingController` method (one-shot brief, section 3). JSON in a
 
 | Header | Value |
 |---|---|
-| `Content-Security-Policy` | `default-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'` |
+| `Content-Security-Policy` | `default-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'`; 004 adds `img-src 'self' blob:` ([menu-admin-api.md](../../004-menu-admin/contracts/menu-admin-api.md) "Every page: the image rule"), so dish photos still come only from this server |
 | `X-Content-Type-Options` | `nosniff` |
 | `Referrer-Policy` | `no-referrer` |
 | `Cache-Control` | `no-store` on every `/api/*` response |
@@ -22,7 +22,8 @@ without the URL or body.
 | Route | Serves |
 |---|---|
 | `GET /` | `public/index.html` (MenuPage) |
-| `GET /css/*.css`, `GET /js/*.js` | only files that exist in `public/` at startup (research R8) |
+| `GET /css/*.css`, `GET /js/*.js`, `GET /img/icons/*.svg` | only files that exist in `public/` at startup (research R8); iteration 2 adds `/img/icons/dish.svg`, the placeholder's icon |
+| `GET /photos/{id}` | a dish photo, owned by 004 ([menu-admin-api.md](../../004-menu-admin/contracts/menu-admin-api.md) "GET /photos/{id}"): `200` with the bytes and `Cache-Control: public, max-age=31536000, immutable`, or `404` |
 
 ## GET /api/menu → `OrderingController.getMenu()`
 
@@ -44,11 +45,17 @@ server clock.
       "price": 4500, "available": true, "soldOut": false,
       "ingredients": ["rice", "beans", "chicken", "salad", "plantain"],
       "tags": ["gluten free", "nut free"], "containsNuts": false,
-      "stock": 40, "endDate": null
+      "stock": 40, "endDate": null, "photo": null
     }
   ]
 }
 ```
+
+`photo` (iteration 2, from 004) is `null` or `"/photos/{id}"` on this server. The menu page shows
+`<img src="{photo}" alt="{name}" width="1200" height="900" loading="lazy" decoding="async">` in the
+card's 4:3 photo frame, and the `aria-hidden` placeholder when `photo` is `null` or the image fails
+to load (FR-A1-11 to -13, research R20). Nothing else reads it: the cart and `POST /api/orders` never
+look at a photo.
 
 `200` while closed: `"open": false, "closesAt": null, "nextOpening": { "day": "today", "time": "10:00", "at": "2026-11-30T16:00:00.000Z" }`.
 `day` is `"today"`, `"tomorrow"` or a weekday name in restaurant time. The page shows
@@ -76,8 +83,9 @@ comes from the current menu (FR-A3-14).
 
 1. The body is a JSON object and `submissionId` matches `^[A-Za-z0-9_-]{16,64}$`. If not: `400 {"reason":"bad_request"}`.
 2. `OrderStore.transaction` starts.
-3. `findBySubmission(submissionId)`. If found, return `200` with that order, whatever the items say, open or closed (FR-A3-04).
-4. `validate(items, now)`. The first failing check gives `422`, and nothing is written (FR-A3-12):
+3. `findBySubmission(submissionId)`. If found, return `200` with that order, whatever the items say, open or closed, and at the order limit or not. A retry is never counted (FR-A3-04, FR-A3-29).
+4. The order limit (iteration 2, research R22). If 5 orders were accepted from this request's network address in the last 15 minutes: `429 {"reason":"too_many_orders"}`, nothing is written and nothing is counted (FR-A3-28). The address is the first `X-Forwarded-For` entry when `RAILWAY_ENVIRONMENT_NAME` is set, else the connection's address (FR-A3-31, research R24). It is never stored or logged (FR-A3-33).
+5. `validate(items, now)`. The first failing check gives `422`, nothing is written, and nothing is counted (FR-A3-12, FR-A3-30):
 
 | Reason | When | Extra fields |
 |---|---|---|
@@ -87,7 +95,17 @@ comes from the current menu (FR-A3-14).
 | `closed` | `openStatus(now).open` is false | `nextOpening` (shape above) |
 | `menu_changed` | one or more changes below | `changes`, `dishes` (same shape as `GET /api/menu`) |
 
-5. `createOrder(submissionId, items)` writes the `Order`, the `OrderLine` rows and the stock decrease, then `COMMIT`.
+6. `createOrder(submissionId, items)` writes the `Order`, the `OrderLine` rows and the stock decrease; the order's time is added to the address's count; then `COMMIT`. If the `COMMIT` fails, the time is taken back out.
+
+### `429` too many orders (iteration 2)
+
+```json
+{ "reason": "too_many_orders" }
+```
+
+No other field: the answer never echoes the address. The page shows "Too many orders from this
+connection. Try again in a few minutes." The same `submissionId` is accepted once the oldest of the
+5 counted orders is 15 minutes old, or after a server restart (FR-A3-34).
 
 ### `changes[]` for `menu_changed`
 

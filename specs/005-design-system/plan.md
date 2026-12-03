@@ -28,6 +28,18 @@ data it saves a review screenshot, and for the 8 key states it compares the refe
 
 The design adds no class and no method, so `03-class.mmd` is unchanged (research R12).
 
+**Iteration 2 (2026-12-01)** makes the look warmer without new tokens (research R14). The
+Mesa Tica header is filled with deep green above a band twice as tall (24 px), on the cream, with
+the name at 32 px in light text and a light focus ring on the green. Every menu dish card starts
+with the shared photo frame (`.dish-photo`, 4:3, the card's full width), holding the photo or the
+placeholder that 001 adds, so every card in a row has the same frame and the names line up. Dish
+names are 24 px bold and card prices 20 px bold. Cards are 24 px apart and sections 32 px. The
+values that change are `--text-lg`, `--text-xl`, `--text-2xl`, `--band-height` and `--card-min`.
+The Screen States tables gain the 7 states of 001's and 004's iteration 2 (85 states). Every
+screenshot and all 16 reference images change, so the whole set is reviewed again and the
+reference images are replaced only after a new approval (FR-D6-09). This comes after 001's and
+004's photo code (001 T306, 004 T289 to T291), since it restyles what they build.
+
 ## Technical Context
 
 **Language/Version**: CSS, HTML and SVG served as static files by the 001 server; JavaScript (ES modules) on Node 24 for the tests. No build step.
@@ -46,7 +58,7 @@ The design adds no class and no method, so `03-class.mmd` is unchanged (research
 
 **Constraints**: no raw color, length or font outside `tokens.css`; at most 6 text sizes and 8 spacing steps; body text 16 px and nothing below 14 px; system fonts only and no font file; nothing from other sites (CSP `default-src 'self'`, which also blocks inline `style` attributes and `<style>` blocks); no motion over 200 ms, none looping, none under reduced motion; 44 × 44 px targets at 390 px; no sideways scrolling from 320 to 1920 px.
 
-**Scale/Scope**: 4 pages, 78 Screen States, 2 widths, 2 data sets: 312 checked states, 156 review screenshots and 16 reference images.
+**Scale/Scope**: 4 pages, 85 Screen States, 2 widths, 2 data sets: 340 checked states, 170 review screenshots and 16 reference images.
 
 No item is NEEDS CLARIFICATION. The choices left open are settled in [research.md](research.md).
 
@@ -57,10 +69,10 @@ No item is NEEDS CLARIFICATION. The choices left open are settled in [research.m
 | Principle | Gate | Pre-design | Post-design |
 |---|---|---|---|
 | I. Tests first | Every FR and SC has a test named with its ID, written first and seen failing. The screenshot review has a written checklist and a recorded result. | Pass | Pass. Every ID is mapped in Test Plan below. The review record has one row per state and width, and `d6-screenshots.test.js` fails while a row is missing or failed (R10). The spec has no usability target. |
-| II. Everyone can use it | WCAG 2.2 AA in every state, contrast, keyboard focus always visible and never covered, color never alone, reduced motion. | Pass | Pass. axe-core on all 78 states at both widths with both data sets; non-text contrast (borders, icons, focus ring), which axe does not check, is computed from the tokens (R2). Every status, tag, warning and message has a word, an icon and a border. Reduced motion stops all motion through one rule that reacts live (R7). Focus is checked against every fixed bar (R9). |
+| II. Everyone can use it | WCAG 2.2 AA in every state, contrast, keyboard focus always visible and never covered, color never alone, reduced motion. | Pass | Pass. axe-core on all 85 states at both widths with both data sets; non-text contrast (borders, icons, focus ring), which axe does not check, is computed from the tokens (R2). Every status, tag, warning and message has a word, an icon and a border. Reduced motion stops all motion through one rule that reacts live (R7). Focus is checked against every fixed bar (R9). On the green header the ring is light, 7.8:1 (R14). |
 | III. Customer privacy | Nothing from other sites on any page. | Pass | Pass. Fonts are system fonts, icons and the band are our own SVG files, and every checked state fails on a request to another origin or for a font file. Screenshots mask the tracking link, so no token is kept in an image (R8). |
 | IV. Simple stack | Zero runtime dependencies, no new dev tools. | Pass | Pass. Plain CSS and SVG files. No JavaScript module is added: the confirm dialog is a native `<dialog>` with `<form method="dialog">` (R6), and the busy button keeps its size with CSS only (R5). The tests use 001's Playwright and axe-core. |
-| V. A good look, desktop first | Shared custom properties, desktop first, every Screen State designed, screenshots at both widths. | Pass | Pass. This feature is principle V. Desktop is the base CSS and the phone is the one media query (R3). All 78 states are designed in [contracts/layouts.md](contracts/layouts.md) from the parts in [contracts/tokens-and-parts.md](contracts/tokens-and-parts.md). |
+| V. A good look, desktop first | Shared custom properties, desktop first, every Screen State designed, screenshots at both widths. | Pass | Pass. This feature is principle V. Desktop is the base CSS and the phone is the one media query (R3). All 85 states are designed in [contracts/layouts.md](contracts/layouts.md) from the parts in [contracts/tokens-and-parts.md](contracts/tokens-and-parts.md). |
 
 There are no violations, and nothing goes in Complexity Tracking.
 
@@ -87,14 +99,14 @@ plain elements with the classes and attributes in the parts contract, for exampl
 ```text
 specs/005-design-system/
 ├── plan.md              # This file
-├── research.md          # Phase 0: decisions R1–R13
+├── research.md          # Phase 0: decisions R1–R14 (R14: iteration 2)
 ├── data-model.md        # Phase 1: design values, data sets, states registry, review record
 ├── quickstart.md        # Phase 1: run and check end to end
 ├── contracts/
 │   ├── tokens-and-parts.md  # every token name and value, every shared part's markup and looks
 │   ├── layouts.md           # each page at 1280 and below 60em, every Screen State
 │   └── browser-checks.md    # checkState, the data sets, the screenshots and reference images
-├── screenshot-review.md # written during implementation: one row per state and width (R10)
+├── screenshot-review.md # written during implementation: one row per state and width, 170 rows (R10)
 └── tasks.md             # Phase 2 (/speckit-tasks, not created here)
 ```
 
@@ -108,8 +120,8 @@ public/
 ├── index.html, track.html, staff.html, staff-menu.html   # the shared header; link tokens, parts, page CSS
 ├── css/
 │   ├── tokens.css        # owned here: every design value (contracts/tokens-and-parts.md)
-│   ├── parts.css         # owned here: every shared part, focus ring, reduced motion, forced colors
-│   ├── menu.css          # layout: grid + cart column, then cart bar and full-screen cart
+│   ├── parts.css         # owned here: every shared part, focus ring, reduced motion, forced colors; iteration 2: the green header and the photo frame
+│   ├── menu.css          # layout: grid + cart column, then cart bar and full-screen cart; iteration 2: full-bleed photo frame, wider gaps
 │   ├── tracking.css      # layout: one column, status area, steps
 │   ├── staff.css         # layout: staff header, columns, panel, then stacked columns
 │   └── menu-admin.css    # layout: rows, panels, then cards and full screen
@@ -123,7 +135,7 @@ test/
 └── browser/
     ├── checks.js         # new: checkState and the request guard
     ├── data-sets.js      # new: demoSet and longTextSet, with the roles each state uses
-    ├── states.js         # new: the 78 Screen States, pure, also read by node --test
+    ├── states.js         # new: the 85 Screen States, pure, also read by node --test
     ├── design.test.js    # new: what is shared across pages
     ├── menu-page.test.js, tracking-page.test.js, staff-page.test.js, menu-admin-page.test.js
     │                     # each loops over its states × [1280, 390] × [demo, long] and calls checkState
@@ -152,10 +164,10 @@ Each test name starts with its ID, for example
 
 | File | Covers |
 |---|---|
-| `d1-tokens.test.js` | FR-D1-01 (one `:root` block in `tokens.css`, every page links it first), -02 (no hex, `rgb`, `hsl` or named color, no length with a unit, no `font-family` outside `tokens.css`, in every CSS file, HTML file and SVG file in `public/`; the one allowed raw value is `60em` in `@media`), -07 (no `@font-face`, no font file in `public/`), -08 (no `http:`, `https:` or `//` URL in `public/`), -09 (6 text sizes, body `1rem`, none under `0.875rem`), -10 (8 spacing steps, and every `margin`, `padding`, `gap` and `inset` uses one), -13 (the band file has shapes in both halves of its viewBox and no `fill`, `stroke` or `style`), FR-D6-02 (every duration token ≤ 200 ms; no `infinite` or `alternate` in any CSS), -04 and -05 (each text and non-text pair in [data-model.md](data-model.md#contrast-pairs) computed from `tokens.css`), SC-001 |
-| `d6-screenshots.test.js` | FR-D5-01 (the 78 rows of `states.js` match the Screen States tables in `spec.md`), FR-D6-07 and SC-007 (`screenshot-review.md` has one row per state and width, all four checklist items pass, with a date and reviewer), -09 (`playwright.config.js` has `updateSnapshots: 'none'`, and each reference image has an "approved" row in the review record) |
+| `d1-tokens.test.js` | FR-D1-01 (one `:root` block in `tokens.css`, every page links it first), -02 (no hex, `rgb`, `hsl` or named color, no length with a unit, no `font-family` outside `tokens.css`, in every CSS file, HTML file and SVG file in `public/`; the one allowed raw value is `60em` in `@media`), -07 (no `@font-face`, no font file in `public/`), -08 (no `http:`, `https:` or `//` URL in `public/`), -09 (6 text sizes, body `1rem`, none under `0.875rem`), -10 (8 spacing steps, and every `margin`, `padding`, `gap` and `inset` uses one), -13 (the band file has shapes in both halves of its viewBox and no `fill`, `stroke` or `style`; `--band-height` at least 1.5rem), FR-D6-02 (every duration token ≤ 200 ms; no `infinite` or `alternate` in any CSS), -04 and -05 (each text and non-text pair in [data-model.md](data-model.md#contrast-pairs) computed from `tokens.css`), SC-001 |
+| `d6-screenshots.test.js` | FR-D5-01 (the 85 rows of `states.js` match the Screen States tables in `spec.md`), FR-D6-07 and SC-007 (`screenshot-review.md` has one row per state and width, all four checklist items pass, with a date and reviewer), -09 (`playwright.config.js` has `updateSnapshots: 'none'`, and each reference image has an "approved" row in the review record) |
 | `browser/menu-page.test.js`, `tracking-page.test.js`, `staff-page.test.js`, `menu-admin-page.test.js` | Through `checkState` for every state × 1280 and 390 × demo and long: FR-D1-08 (no request to another origin, no font), FR-D2-03 (at most one primary button per area), -05 (every off control points to its written reason), -06 (no `placeholder`, every field has a visible label), FR-D3-02 (no sideways scroll at 320, 390, 768, 1280, 1920), -03, -04, -05 (text at 200%), -11 (end of page and focused control not covered), FR-D5-01, -02 (check 13 in [contracts/browser-checks.md](contracts/browser-checks.md): `main` not empty, and every message and block has its kind, its text and its shared look), FR-D6-08 and SC-009 (the 8 key states with `toHaveScreenshot`), -10, -11, -12, SC-002, SC-003, SC-004, SC-006 |
-| `browser/design.test.js` | FR-D1-03, -04, -05, -06 (no terracotta on any error part), -11, -12, -13 and -14 (the band under the header, full width at 320 to 1920, no text over it, not in the accessibility tree, no animation); FR-D2-01 and SC-008 (each part's computed look compared across the pages it shows on), -02, -04 (focus, hover, pressed, off, busy; busy keeps its width), -07, -08, -09, -10, -11, -12 (each status icon file differs, grayscale screenshot of the five labels), -13 to -16, -17 and -18 (the three questions; Escape picks the safe choice and sends nothing; focus returns), -19, -20, -21, -22; FR-D3-01, -06 (1920 px: content 1280 wide, centred), -07, -08 (20 lines), -09, -10, -20 (`inert` behind the modal cart), -12 to -19, -15 (50 orders in one column); FR-D4-01 to -09 (at 390 × 700 for every status); FR-D5-03 to -10; FR-D6-01, -02 (every running animation ≤ 200 ms, iteration count 1), -03 (reduced motion from the start and switched on with the page open), -05, -06 (forced colors: labels, tags, warning, messages and focus ring keep a border, icon or outline); SC-005 |
+| `browser/design.test.js` | FR-D1-03, -04, -05 (no terracotta on the name; the picked filter filled), -06 (no terracotta on any error part), -11, -12, -13 and -14 (the band under the header, 24 px tall, full width at 320 to 1920, no text over it, not in the accessibility tree, no animation), -15 (green fill above the band, cream behind it), -16 (the name 32 px, bold, light), -17 (24 px between cards, 32 px between sections, measured from the boxes); FR-D2-01 and SC-008 (each part's computed look compared across the pages it shows on), -02, -04 (focus, hover, pressed, off, busy; busy keeps its width), -07, -08, -09, -10, -11, -12 (each status icon file differs, grayscale screenshot of the five labels), -13 to -16, -17 and -18 (the three questions; Escape picks the safe choice and sends nothing; focus returns), -19, -20 (light ring on the green header), -21, -22, -23 (the photo frame's `look()` on the menu card and in the menu admin photo field), -24 (name 24 px bold, card price 20 px bold, line prices unchanged); FR-D3-01, -06 (1920 px: content 1280 wide, centred), -07, -08 (20 lines), -09, -10, -20 (`inert` behind the modal cart), -12 to -19, -15 (50 orders in one column), -21 (every frame first in its card, full width, 4:3, one size; names in a row at one height), -22 (no text or control box over a frame); SC-010; FR-D4-01 to -09 (at 390 × 700 for every status); FR-D5-03 to -10; FR-D6-01, -02 (every running animation ≤ 200 ms, iteration count 1), -03 (reduced motion from the start and switched on with the page open), -05, -06 (forced colors: labels, tags, warning, messages and focus ring keep a border, icon or outline; the header has no background image); SC-005 |
 
 ## Complexity Tracking
 

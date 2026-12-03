@@ -8,7 +8,7 @@ under `playwright test` only. `states.js` is also imported by `node --test`.
 ```js
 export const STATES = [
   { page: 'menu', state: 'Loading', key: false },
-  // … 78 entries, in the order of the spec's Screen States tables
+  // … 85 entries, in the order of the spec's Screen States tables
 ];
 export const WIDTHS = [1280, 390];
 export const MOMENT = '2026-11-30T17:30:00Z';         // open, Monday 11:30 Costa Rica
@@ -44,7 +44,9 @@ for (const set of ['demo', 'long']) test.describe(set, () => {
 });
 ```
 
-Each page test fails in `afterAll` if a state of its page in `STATES` was never checked.
+Each page test fails in `afterAll` if a state of its page in `STATES` was never checked. The
+states that need a dish photo (menu Dish with photo, menu admin Photo to Photo refused) reach it on
+a server of their own (001 T300, 004 T283, T284), so no other state's screenshot shows a photo.
 
 ## `checkState(page, { page, state, width, set })`
 
@@ -71,12 +73,13 @@ File names use the state in lower case with spaces as `-`, for example `ready-ta
 
 ## `design.test.js`
 
-One demo-set server and one long-text server. It sets up only the few states it needs itself,
+One demo-set server and one long-text server, plus (iteration 2) a demo-set server with a photo on M1. It sets up only the few states it needs itself,
 because a Playwright test file can't import another test file, and checks what one page can't: the same part's computed
 look on every page it shows on (FR-D2-01, SC-008), the header and band on all four pages, the
 layouts in [layouts.md](layouts.md), the tracking page at 390 × 700, the confirm dialog's keys and
 focus, motion with `page.emulateMedia({ reducedMotion })` and `document.getAnimations()`, forced
-colors with `page.emulateMedia({ forcedColors: 'active' })`, and a grayscale screenshot of the
+colors with `page.emulateMedia({ forcedColors: 'active' })`, the dish photo frame on that third
+server, whose M1 photo is saved through the menu admin route (FR-D2-23, FR-D3-21, SC-010), and a grayscale screenshot of the
 five status labels for Ian's review. Its test names carry the IDs in the plan's Test Plan.
 
 ## `playwright.config.js` (from 001, values kept)

@@ -1,23 +1,25 @@
 <!--
 Sync Impact Report
-- Version change: 1.3.0 → 1.4.0 (MINOR: the testing guidance grows in two ways)
-- Modified principles:
-  - I. Tests First (no exceptions): a requirement may be tested with `node --test`, or with
-    `playwright test` where it needs a real browser; a usability target with no test users yet
-    counts as met by a written procedure with a pass mark, written before the code, and is
-    reported as not measured until it is run.
-- Changed sections: How Each Feature Is Built, done gate (the same usability rule).
+- Version change: 1.4.0 → 1.5.0 (MINOR: one approved addition, a photo for each dish)
+- Modified principles: none
+- Changed sections: Product Baseline and Requirements, Approved additions for Project 3 (a new
+  item, approved on 2026-12-01: staff may add one photo to each dish in menu admin; photos are
+  kept by our own server, never loaded from another site; the browser makes the photo smaller
+  before it is sent, with no runtime library; every photo's screen reader text is the dish
+  name).
 - Added sections: none
 - Removed sections: none
 - Templates: not modified.
 - Follow-up TODOs: none.
 
-Earlier: 1.2.0 → 1.3.0 the approved additions grew to match the specs (menu admin edits, stock
-lowered by each accepted order). 1.1.1 → 1.2.0 the "nuts" tag became a "nut free" filter tag
-plus a "Contains nuts" warning that is not a filter. 1.1.0 → 1.1.1 every section in plainer
-words, same rules and numbers. 1.0.0 → 1.1.0 shall wording, one owner, the screen reader pass
-once per page, and the approved Project 3 additions. Template → 1.0.0, the first version from
-/speckit-constitution.
+Earlier: 1.3.0 → 1.4.0 a requirement may be tested with `playwright test` where it needs a real
+browser, and a usability target with no test users yet counts as met by a written procedure,
+reported as not measured until it is run. 1.2.0 → 1.3.0 the approved additions grew to match
+the specs (menu admin edits, stock lowered by each accepted order). 1.1.1 → 1.2.0 the "nuts" tag
+became a "nut free" filter tag plus a "Contains nuts" warning that is not a filter. 1.1.0 →
+1.1.1 every section in plainer words, same rules and numbers. 1.0.0 → 1.1.0 shall wording, one
+owner, the screen reader pass once per page, and the approved Project 3 additions. Template →
+1.0.0, the first version from /speckit-constitution.
 -->
 # Mesa Tica Constitution
 
@@ -119,8 +121,8 @@ Why: people judge a restaurant on care, and the ordering page is the first thing
 - **Nothing dropped quietly.** A feature may add to the baseline. It shall not remove or weaken
   anything the baseline promises unless I approve it. Each change I approve shall be listed in
   the spec under "Baseline changes", with my approval and the reason.
-- **Approved additions for Project 3.** I approved these on 2026-11-28. They add to the
-  baseline, so the specs do not need to ask again:
+- **Approved additions for Project 3.** I approved these on 2026-11-28, and the dish photo on
+  2026-12-01. They add to the baseline, so the specs do not need to ask again:
   - menu search by dish name and by ingredient (searching "chicken" finds the cordon bleu);
   - tags on dishes (vegan, vegetarian, gluten free, spicy, nut free) and a tag filter, where a
     dish shows only if it has every tag picked, plus a "Contains nuts" warning on every dish
@@ -138,7 +140,11 @@ Why: people judge a restaurant on care, and the ordering page is the first thing
   - an "I got it" tap for the customer, which only confirms; staff still mark the order
     Collected;
   - problem notes: a customer can send one once the order is Ready or Collected; staff see a
-    problems list with a badge and mark each note handled.
+    problems list with a badge and mark each note handled;
+  - a photo for each dish: staff may add one photo to each dish in menu admin. Photos are kept
+    by our own server with the rest of the data, never loaded from another site. There is still
+    no runtime library: the browser makes the photo smaller before it is sent. Every photo has
+    text for screen readers, the dish name.
 - **Scope.** One restaurant, pickup only, guest ordering, and payment at pickup. Staff accounts
   come from setup, and there is no sign-up. Left for later: coupons, a light and dark switch,
   and a second restaurant.
@@ -178,4 +184,4 @@ Why: people judge a restaurant on care, and the ordering page is the first thing
 - Every plan's Constitution Check and the done gate check these rules before a merge. If a
   check fails, the merge waits until it is fixed or I approve a change to this constitution.
 
-**Version**: 1.4.0 | **Ratified**: 2026-11-28 | **Last Amended**: 2026-11-29
+**Version**: 1.5.0 | **Ratified**: 2026-11-28 | **Last Amended**: 2026-12-01

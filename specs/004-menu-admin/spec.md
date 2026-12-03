@@ -8,7 +8,7 @@
 
 **Input**: User description: "Menu admin for Mesa Tica. This is new in Project 3 and approved in the constitution. Staff manage the menu from a page on the staff side. What I want: Only signed-in staff can open the menu admin page, with the same sign-in as the staff board. Staff see every dish with its name, description, ingredients, price, tags, the "Contains nuts" warning, stock, sold-out mark and end date. Staff can mark a dish sold out or back in stock. Staff set by hand how many of a dish are left. At 0 the dish shows as sold out on its own. Staff can set or remove an end date for a seasonal dish. After that date customers no longer see it. Staff can change a dish's name, description, ingredients, price and tags, and add new dishes. A change to a dish never changes orders already placed. The customer menu shows a change the next time it loads. Every change records who made it and when. If two staff edit the same dish at the same time, only one change wins, and the other person sees what happened. Write every requirement as "The system shall" or "The system shall not"."
 
-**Baseline**: One-pager A says "Menu maintenance is handled separately", so the baseline has no menu admin story. This feature comes from the Project 3 addition approved in the constitution on 2026-11-28 ("a menu admin page for staff: sold out, stock, end date, a dish's name and price, and new dishes"). It reuses the staff sign-in from one-pager B (`specs/002-staff-orders`) and the dish fields from customer ordering (`specs/001-customer-ordering`).
+**Baseline**: One-pager A says "Menu maintenance is handled separately", so the baseline has no menu admin story. This feature comes from the Project 3 addition approved in the constitution on 2026-11-28 ("a menu admin page for staff: sold out, stock, end date, a dish's name and price, and new dishes"). It reuses the staff sign-in from one-pager B (`specs/002-staff-orders`) and the dish fields from customer ordering (`specs/001-customer-ordering`). Story M6, a photo for each dish, comes from the addition approved in constitution 1.5.0 on 2026-12-01 ("staff may add one photo to each dish in menu admin").
 
 ## Stories in this feature
 
@@ -19,6 +19,7 @@
 | M3 | Set or remove a seasonal end date | New (approved Project 3 addition) |
 | M4 | Edit a dish and add new dishes | New (approved Project 3 addition) |
 | M5 | See who changed a dish, and edit safely at the same time | New (approved Project 3 addition) |
+| M6 | Add, replace or remove a dish photo | New (approved Project 3 addition, 2026-12-01) |
 
 ## Clarifications
 
@@ -142,6 +143,30 @@ Elena wonders why the Iced tea went up. She opens its history and sees "Price �
 
 ---
 
+### User Story 6 - Add, replace or remove a dish photo (Story M6, Priority: P3)
+
+Elena takes a photo of the new Gallo pinto with her phone. She opens the dish's edit form, picks the photo, sees it in the form and saves. The phone's photo is 4000 px wide and 3 MB, so the browser makes it 1200 px wide before it is sent. Maya refreshes the customer menu and sees the photo on the Gallo pinto. A month later Elena replaces it with a better one, and when the dish changes she removes it.
+
+**Why this priority**: Customers can order without photos, and every other story works without them. Photos make the menu easier to read, so they come after the stories that keep orders right.
+
+**Independent Test**: Add, replace and remove photos on a dish with large, small, wrong-type and too-big files, save a photo on an old version, then reload the customer menu and read the dish history.
+
+**Acceptance Scenarios**:
+
+1. **Given** the Gallo pinto has no photo, **When** Elena opens its edit form, picks a JPEG 4000 px wide and saves, **Then** the browser sends a photo 1200 px wide with the same proportions, the form shows the photo, the dish has one new version, and its history has "Photo added, Elena, 10:05".
+2. **Given** the Gallo pinto has a photo, **When** Elena picks another photo and saves, **Then** the new photo takes the old one's place, the dish still has one photo, and the history has "Photo replaced, Elena, {time}".
+3. **Given** the Gallo pinto has a photo, **When** Elena presses Remove photo and saves, **Then** the dish has no photo, the history has "Photo removed, Elena, {time}", and the next customer menu load shows the dish with no photo.
+4. **Given** Elena picks a PNG 800 px wide, **When** she saves, **Then** it is sent 800 px wide, not made bigger.
+5. **Given** the edit form, **When** Elena picks a GIF, a PDF, or a text file renamed `photo.jpg`, **Then** nothing is sent or saved, the old photo stays, and she sees "Use a JPEG, PNG or WebP photo under 1 MB." next to the photo field.
+6. **Given** Elena picks a PNG that is still over 1 MB after it is made 1200 px wide, **When** she saves, **Then** nothing is saved and she sees "Use a JPEG, PNG or WebP photo under 1 MB.". **When** a request reaches the server with a photo over 1 MB or whose content is not JPEG, PNG or WebP, **Then** the server saves nothing and answers with the same refusal.
+7. **Given** Elena changes the price and picks a new photo, **When** she saves once, **Then** the dish has one new version and the history has two entries, one for the price and "Photo added", with the same employee and time.
+8. **Given** Luis and Elena both opened the Gallo pinto at the same version, **When** Luis saves a new price and Elena then saves a new photo, **Then** only Luis's change is saved, Elena sees "Luis changed this dish at 10:04: price ₡2,500 → ₡2,700" and the current values, the photo she picked stays in the form, nothing is resent on its own, and saving again saves the photo if no one changed the dish in between.
+9. **Given** Maya loaded the customer menu before Elena added the photo, **When** Maya refreshes the menu, **Then** she sees the new photo on the Gallo pinto, loaded from Mesa Tica's own server, with "Gallo pinto" as its text for screen readers.
+10. **Given** the Chicken casado has no photo, **When** a customer loads the menu, **Then** its card shows no photo and no empty space for one.
+11. **Given** Maya has the Gallo pinto in her cart, **When** Elena adds, replaces or removes its photo and Maya presses Place order, **Then** the order is accepted as usual.
+
+---
+
 ### Edge Cases
 
 - **Sign-in ends while a change is on its way**: the change is refused, nothing is saved, the sign-in screen shows, and the change is not resent on its own after signing in again.
@@ -159,10 +184,14 @@ Elena wonders why the Iced tea went up. She opens its history and sees "Price �
 - **Price typed with a symbol or commas** ("₡4,800", "4,800"): accepted as 4800. Any other character is refused.
 - **A removed employee's changes**: their name stays in the dish history.
 - **Two browser tabs**: a save in one tab shows in the other within 5 seconds, and a save from a stale tab is a conflict like any other.
+- **A photo taken sideways on a phone**: it shows the right way up in the form and on the customer menu.
+- **A photo narrower than 1200 px**: it is sent at its own width, never made bigger.
+- **A photo picked, then the form closed with Cancel**: nothing is sent and the old photo stays.
+- **A photo that can't load on the customer menu**: the card still shows the dish name, price and Add, and the photo's text is the dish name.
 
 ## Requirements *(mandatory)*
 
-Every requirement names its story. All of M1 to M5 are new stories from the approved Project 3 addition "a menu admin page for staff".
+Every requirement names its story. All of M1 to M5 are new stories from the approved Project 3 addition "a menu admin page for staff". M6 comes from the dish photo addition approved on 2026-12-01.
 
 ### Functional Requirements
 
@@ -238,9 +267,25 @@ Every requirement names its story. All of M1 to M5 are new stories from the appr
 - **FR-M5-10**: The system shall keep the refused change in the form after a conflict, shall not resend it on its own, and shall check it again on the current version when the employee saves again.
 - **FR-M5-11**: The system shall create exactly one dish when two new dishes with the same name arrive at the same time, and show the other employee that the name is taken, with their form kept.
 
+#### M6. Dish photos
+
+- **FR-M6-01**: The system shall let staff add a photo to a dish, replace it or remove it from the dish's edit form.
+- **FR-M6-02**: The system shall not keep more than one photo per dish.
+- **FR-M6-03**: The system shall accept a photo only when its content is JPEG, PNG or WebP.
+- **FR-M6-04**: The system shall, in the browser, make a photo wider than 1200 px exactly 1200 px wide, keeping its proportions, before it is sent, and shall not send a photo wider than 1200 px.
+- **FR-M6-05**: The system shall not make a photo narrower than 1200 px any bigger.
+- **FR-M6-06**: The system shall refuse a photo over 1 MB (1,048,576 bytes), or whose content is not JPEG, PNG or WebP, save nothing, keep the old photo, and show "Use a JPEG, PNG or WebP photo under 1 MB." next to the photo field.
+- **FR-M6-07**: The system shall save a photo change like any other dish change: one history entry ("Photo added", "Photo replaced" or "Photo removed") with the employee and the time, and one new dish version for the save, whatever other fields the save changes.
+- **FR-M6-08**: The system shall refuse a photo change based on an old dish version with the same conflict as any other field (FR-M5-07 to FR-M5-10), save nothing, keep the picked photo in the form, and not resend it on its own.
+- **FR-M6-09**: The system shall show a dish's current photo on the customer menu from the next menu load after the change is saved.
+- **FR-M6-10**: The system shall show no photo, and no empty space for one, for a dish without a photo.
+- **FR-M6-11**: The system shall keep photos on its own server and shall not load a photo from another site.
+- **FR-M6-12**: The system shall give every photo the dish name as its text for screen readers, on the customer menu and in the edit form.
+- **FR-M6-13**: The system shall not refuse a customer submission because a dish's photo was added, replaced or removed.
+
 #### Accessibility on the menu admin page
 
-- **FR-AX-01**: The system shall let every action on the menu admin page (open a dish, edit each field, pick tags, mark sold out, back in stock, set stock, set and remove an end date, add a dish, save, open the history, go back to the board) be done with a keyboard alone, with visible focus.
+- **FR-AX-01**: The system shall let every action on the menu admin page (open a dish, edit each field, pick tags, mark sold out, back in stock, set stock, set and remove an end date, add, replace and remove a photo, add a dish, save, open the history, go back to the board) be done with a keyboard alone, with visible focus.
 - **FR-AX-02**: The system shall give every field a visible label and name each refused field in text next to it, linked to the field for screen readers.
 - **FR-AX-03**: The system shall announce to screen readers, without a page load, a saved change, a refused change, a conflict message, the "Still marked sold out" note, and the "Updates stopped" warning and its clearing.
 - **FR-AX-04**: The system shall show sold out, ended, "Contains nuts" and each tag in text, not by color alone.
@@ -260,7 +305,7 @@ Every requirement names its story. All of M1 to M5 are new stories from the appr
 | Sold out, 0 left | "Sold out · 0 left" and a stock field. |
 | Ended | "Ended {date} · hidden from customers" with Change end date and Remove end date. |
 | Stale | The last list kept, with "Updates stopped. Last update {time}". |
-| Edit form | Labelled fields with the current values, character counts for name and description, Save and Cancel. |
+| Edit form | Labelled fields with the current values, character counts for name and description, the photo field ("No photo" and Add photo when the dish has none), Save and Cancel. |
 | Add form | The same fields, empty, with Add dish and Cancel. |
 | Back in stock, 0 left | "How many are left?" with a stock field (1 to 999), Save and Cancel. |
 | Saving | Save off and "Saving…". |
@@ -272,6 +317,16 @@ Every requirement names its story. All of M1 to M5 are new stories from the appr
 | Still marked sold out | "Still marked sold out. Press Back in stock to sell it." |
 | Conflict | "{Name} changed this dish at {time}: {what changed}", the current values, and the employee's typed values kept in the form. |
 | History | Each change with the field, old value → new value, employee and time, newest first, starting from "Added". |
+| Photo | In the edit form, the dish's photo with the dish name as its text for screen readers, Replace photo and Remove photo. |
+| Preparing photo | "Preparing photo…" in the photo field while the browser makes the photo smaller, with Save off. |
+| Photo not saved yet | The picked photo, or "No photo" after Remove photo, with "Not saved yet. Press Save to keep this photo change." and Undo photo change. |
+| Photo refused | "Use a JPEG, PNG or WebP photo under 1 MB." next to the photo field, with the old photo kept. |
+
+The customer menu (`/`, from `specs/001-customer-ordering`) gets one state from M6:
+
+| State | What customers see |
+|---|---|
+| Dish with photo | The dish card with its photo above the name, the dish name as the photo's text for screen readers. A dish without a photo has no photo and no empty space. |
 
 All states are designed for desktop (1280 px) first and then phone (390 px), as the constitution requires.
 
@@ -281,8 +336,9 @@ None. This feature takes nothing away from one-pagers A, B or C. One-pager A lef
 
 ### Key Entities
 
-- **Dish**: from customer ordering. Name, description, ingredients, price in whole colones, filter tags (a vegan dish always also has vegetarian, and a dish with "Contains nuts" never has nut free), "Contains nuts" mark, sold-out mark, stock left, optional end date, and a version that changes with each saved staff change.
-- **Dish change**: one changed field from a staff save. Which dish, the field, the old value, the new value, the employee, the time and the dish version the save created. One save that changes several fields writes several changes with the same version, employee and time. A new dish gets one "Added" change.
+- **Dish**: from customer ordering. Name, description, ingredients, price in whole colones, filter tags (a vegan dish always also has vegetarian, and a dish with "Contains nuts" never has nut free), "Contains nuts" mark, sold-out mark, stock left, optional end date, an optional photo, and a version that changes with each saved staff change.
+- **Dish photo**: the picture of one dish, JPEG, PNG or WebP, at most 1200 px wide and 1 MB, kept by Mesa Tica's own server. A replaced or removed photo is not kept.
+- **Dish change**: one changed field from a staff save, including the photo. Which dish, the field, the old value, the new value, the employee, the time and the dish version the save created. One save that changes several fields writes several changes with the same version, employee and time. A new dish gets one "Added" change.
 - **Employee**: from staff orders. The name shown in the history comes from here.
 - **Order line**: from customer ordering. Keeps the dish name and price from when the order was accepted, so dish changes never reach it.
 - **Cart line**: from customer ordering, kept on the customer's device. Besides the price the customer saw, it keeps the name, the "Contains nuts" warning and the diet tags they saw, so a submission can be checked against FR-M4-16.
@@ -295,13 +351,15 @@ None. This feature takes nothing away from one-pagers A, B or C. One-pager A lef
 - **SC-002**: In automated access tests, 100% of menu admin requests without a valid sign-in, with an ended sign-in, or from a removed employee get no dish data and change nothing.
 - **SC-003**: In 100 tests where two employees change the same dish version at the same moment, exactly one change is saved each time, the other sees who changed what and when, and nothing is resent on its own.
 - **SC-004**: In 100% of tests, a saved dish change shows on the very next customer menu load.
-- **SC-005**: In 100% of tests, no change to a dish (name, price, stock, sold out, end date) changes any order placed before it, on the staff board or the tracking page.
+- **SC-005**: In 100% of tests, no change to a dish (name, price, stock, sold out, end date, photo) changes any order placed before it, on the staff board or the tracking page.
 - **SC-006**: In 100% of tests, every saved dish change appears in that dish's history with the old value, the new value, the employee and the time.
 - **SC-007**: A dish with 0 left shows as sold out on the next customer menu load in 100% of tests, with no other staff action.
 - **SC-008**: From the dish list, marking a dish sold out or back in stock (with stock above 0) takes one action and no form.
 - **SC-009**: In 100 tests where an order takes some of a dish while an employee is typing its stock count, the typed count is never saved over the order, and the employee sees the new count every time.
 - **SC-010**: In 100% of tests, the "Contains nuts" warning is never cleared without the Remove confirmation, and no dish is added without a Yes or No for it.
 - **SC-011**: In 100% of stale-cart tests, no order is accepted for a dish that got "Contains nuts", was renamed, or lost a diet tag after the customer added it, until the customer has seen the change listed.
+- **SC-012**: In 100% of tests, a saved photo change (added, replaced or removed) shows on the very next customer menu load, and no photo is ever loaded from another site.
+- **SC-013**: In 100% of tests, a photo over 1 MB or whose content is not JPEG, PNG or WebP is refused with "Use a JPEG, PNG or WebP photo under 1 MB." and nothing is saved, and every photo the browser sends is at most 1200 px wide.
 
 ## Assumptions
 
@@ -312,7 +370,11 @@ None. This feature takes nothing away from one-pagers A, B or C. One-pager A lef
 - Stock counts are whole portions from 0 to 999. There is no "unlimited" stock.
 - A stock change made by an order (customer ordering FR-A5-04) is not a staff change: it does not give the dish a new version and does not appear in the dish history. It does refuse a stock count typed before it (FR-M2-08), but not a change to other fields.
 - To take a dish off the menu for good, staff set its end date to today. Deleting dishes is out of scope, so a dish name stays taken.
-- Menu sections or categories, dish photos and the order of dishes on the customer menu are out of scope.
+- Menu sections or categories and the order of dishes on the customer menu are out of scope.
+- A photo is added from a dish's edit form, so a new dish gets its photo after it is added, not in the Add dish form.
+- "1 MB" is 1,048,576 bytes, the size of the photo file itself.
+- The photo's size and type are checked by the server; its width is made in the browser (FR-M6-04) and is not checked again by the server.
+- Order lines keep no photo, so a photo change never reaches a placed order (FR-M5-05).
 - FR-M4-16 and FR-M4-17 are also in customer ordering (`specs/001-customer-ordering/spec.md`: FR-A3-10, FR-A3-27, the Cart entity, A3 scenario 8 and SC-009), so its tests cover them too.
 - The seed menu from setup follows FR-M4-18 too: every vegan dish is also tagged vegetarian.
 - Customers do not see menu changes live; the customer menu page only asks the server when it loads or when the customer acts, as in Project 2.

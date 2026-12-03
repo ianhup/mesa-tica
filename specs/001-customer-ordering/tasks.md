@@ -11,7 +11,7 @@ description: "Task list for 001 Customer Ordering, the first feature built"
 
 **Tests**: Required. Constitution I says the test for a requirement comes before its code. Each test name starts with its ID, for example `FR-A3-05 same submission twice at once makes one order` (plan, Test Plan). Write the test, run it, **see it fail**, then write the code until it passes. A test task always comes before the code task for the same requirement.
 
-**Organization**: Phase 1 and 2 set up the project that 002 to 005 build on. Then one phase per story, A1 to A5, in the spec's priority order. Each story has its own test file and a checkpoint where it can be checked on its own.
+**Organization**: Phase 1 and 2 set up the project that 002 to 005 build on. Then one phase per story, A1 to A5, in the spec's priority order. Each story has its own test file and a checkpoint where it can be checked on its own. Phase 9 (iteration 2, 2026-12-01) adds dish photos to A1 and the order limit to A3; its IDs start at T298, after the highest ID in any `specs/*/tasks.md`.
 
 ## Format: `- [ ] [ID] [P?] [Story?] Description`
 
@@ -208,6 +208,54 @@ description: "Task list for 001 Customer Ordering, the first feature built"
 
 ---
 
+## Phase 9: Iteration 2 - dish photos on the menu and the order limit (2026-12-01)
+
+**Purpose**: FR-A1-11 to FR-A1-14 (photos, story A1) and FR-A3-28 to FR-A3-34 and SC-010 (the order limit from the peer review of 2026-11-30, story A3). The task IDs go on from the highest ID in any `specs/*/tasks.md` (004's T297), so this phase starts at T298. Every existing task ID above is kept.
+
+**Independent Test**: Photos: give some dishes photos, open `/` at 1280 and 390, and check the photo with the dish name as its `alt`, the placeholder on the others and on a photo answered `404`, and the menu text before any photo arrives. Order limit: quickstart rows "Too many orders" and "Order limit after a restart".
+
+### Before any code
+
+- [ ] T298 [A1] Bring `specs/004-menu-admin/` in line with FR-A1-12 (research R20 "Conflict with 004"), text only, keeping every task ID: in `spec.md`, FR-M6-10 becomes "The system shall show the designed placeholder from 001 FR-A1-12, in the same photo frame, for a dish without a photo", M6 scenario 10 says the card shows the placeholder, the edge case "A photo that can't load" says the placeholder takes its place, and the "Dish with photo" state's last sentence points to 001's "Dish without photo" state; in `research.md`, R19's "a placeholder picture" alternative and R20's "a customer card with no photo is drawn as before" and "the 8 approved reference images … stay exactly as they are" say the menu Open images change by 001 T312; in `tasks.md`, T291's "and nothing when it is" and "A card with no photo is drawn exactly as before" point to 001 T306, and T294's "no `--update-snapshots`" excludes the menu Open images, which 001 T312 updates. No row of `specs/005-design-system/screenshot-review.md` is touched.
+- [ ] T299 [P] Add the 2 new menu states after 004's T282 (which adds Dish with photo): `menu('Dish without photo')` and `menu('Refused: too many orders')` at the end of the menu rows in `test/browser/states.js`, neither `key`; the same rows, with the text from this spec's Screen States table, in the menu table under "Screen States (all four pages)" in `specs/005-design-system/spec.md`, with its count line made "85 states, 170 screenshots", and the same counts in `specs/005-design-system/data-model.md` "Review record". Run `npm test` and see `d6-screenshots` fail for the 4 missing review rows (they come in T312).
+
+### Tests for the photos (write first, see them fail)
+
+Written after 004's T285 to T288 (the photo table, `photo` in `/api/menu`, `GET /photos/{id}`) and before 004's T291, so they fail on the card.
+
+- [ ] T300 [A1] Add the photo checks to `test/browser/menu-page.test.js`, on their own server at `MOMENT` with `demoSet`, so the other menu states never see a photo (research R21), with photos put on dishes through `openDb` (a `DishPhoto` row with a JPEG made in the page by `page.evaluate` on a `<canvas>`, and `Dish.photoId` set): `FR-A1-11` M1's card has one `img` inside `.dish-photo`, above the `h2`, whose `src` is `/photos/{id}` on the test server and whose `alt` is "Chicken casado", and the request guard sees no other host; `FR-A1-12` D2's card (no photo) has a `.dish-photo-placeholder` with `aria-hidden="true"`, no `img`, and the same frame size as M1's at both widths, and with `/photos/*` answered `404` by `page.route`, M1's card shows the placeholder in place of the photo and still has its name, price and Add; `FR-A1-13` every card's `img` has `loading="lazy"`, `width="1200"` and `height="900"`; at 390 with every seed dish given a photo, no request for the last dish's photo is made before a scroll and one is made after `scrollIntoViewIfNeeded` on its card; with every `/photos/*` held by `page.route`, every name, price and Add shows and Add puts the dish in the cart; M1's card has the same bounding box before and after its held photo is released; `FR-AX-01` Tab never stops on a photo or a placeholder; and the `reach` entry for Dish without photo (the Open setup, checked on the Iced tea card). Run it and see it fail.
+- [ ] T301 [P] [A1] Update `test/sc-load.test.js` (research R21): `SC-001` and `FR-A1-14` before the run, give every seed dish a 1,048,576-byte photo through `openDb` (`FF D8 FF` then filler, a `DishPhoto` row, `Dish.photoId`); each of the 100 customers fetches `/`, its CSS and JS and `/api/menu`, and at the same time every `photo` address `/api/menu` names; only the menu load is timed, and its p95 is under 2 s; every photo answer is `200`. Against `BASE_URL`, it uses whatever photos `/api/menu` names. See it fail before 004's T288 (`/photos/{id}` is `404`).
+
+### Tests for the order limit (write first, see them fail)
+
+- [ ] T302 [A3] Extend `test/helpers.js` (research R22): `startServer({ dataDir, now, env, orderLimit = 100000 })` sets `TEST_ORDER_LIMIT=String(orderLimit)`, and leaves it unset when `orderLimit` is `null`, so every existing test keeps placing many orders from `127.0.0.1` and the order limit tests get the real 5; `placeOrder(server, lines, { address, submissionId })` sends `X-Forwarded-For: <address>` when given and the given `submissionId` (else a new one), and returns `{ status, body }` when called with `{ raw: true }` in place of throwing on a non-`200`. Run `npm test`: everything still passes, since the server doesn't read the variable yet.
+- [ ] T303 [P] [A3] Write `test/a3-order-limit.test.js` (plan "Iteration 2 tests", `contracts/ordering-api.md` "Order of checks" step 4, research R22 to R24). With `OrderLimit` imported from `src/ordering/order-limit.js` and explicit times: `FR-A3-28` 5 `record`s at t0 to t0+4 min, then `allows` is false at t0+14 min 59.999 s and true at t0+15 min; `FR-A3-32` after `record` for 1000 addresses at t0, one `allows` at t0+30 min leaves the `Map` with at most 1 key; `forget` takes one time back out. Against real servers started with `orderLimit: null` at `2026-11-30T17:00:00Z`, every dish's stock set to 999 with `openDb`: `FR-A3-28` 5 orders get `200` and the 6th new submission gets `429 {"reason":"too_many_orders"}` with no other field, and the `"Order"` and `OrderLine` counts and every stock are unchanged by it; after `clock.advance` to 1 s before 15 minutes from the first order, the same submission still gets `429`, and at 15 minutes it gets `200`; `FR-A3-29` after the refusal, resending each of the first 5 submissions gets `200` with its own order, 20 concurrent resends of the 5th make no order and no refusal, and on a fresh server 4 orders plus 3 resends of the 4th leave room for a 5th order; on another fresh server, 20 concurrent new submissions from one address make exactly 5 orders and 15 `429`s; `FR-A3-30` on a server at 09:50 Costa Rica time (`2026-11-30T15:50:00Z`), one `closed` refusal, then `clock.advance` to 10:00, one `empty_cart`, one `bad_quantity` and one `menu_changed` refusal, then 5 orders, all accepted; `FR-A3-31` with `env: { RAILWAY_ENVIRONMENT_NAME: 'test' }`, 5 orders with `X-Forwarded-For: 203.0.113.7, 10.0.0.1`, then a 6th with `203.0.113.7, 10.0.0.2` gets `429` and one with `198.51.100.9, 10.0.0.1` gets `200`; without that variable, 5 orders each with a different `X-Forwarded-For` then a 6th all count as the one connection, so the 6th gets `429`; `FR-A3-33` after those orders, neither `203.0.113.7` nor `198.51.100.9` appears in the bytes of `mesa.sqlite` or `mesa.sqlite-wal` or in the server's `output()`, and the `"Order"` and `OrderLine` columns are those in `data-model.md`; `FR-A3-34` 5 orders, `close()`, `startServer` on the same `DATA_DIR`, and a 6th order gets `200`; `SC-010` the above in one run of 100 mixed submissions from 3 addresses behind the simulated Railway. Also: `TEST_ORDER_LIMIT=1` with no `TEST_NOW` leaves the limit at 5. Run it and see it fail.
+- [ ] T304 [A3] Add the order limit checks to `test/browser/menu-page.test.js`: `FR-A3-28` with `POST /api/orders` fulfilled `429 {"reason":"too_many_orders"}` by `page.route`, the cart is unlocked with its lines, "Too many orders from this connection. Try again in a few minutes." shows in the refusal alert and is announced (`FR-AX-02`), Place order is on, and pressing it again sends the same `submissionId`; a `429` with another reason still shows "Something went wrong. Try again."; and the `reach` entry for Refused: too many orders. Run it and see it fail: today a `429` shows "Something went wrong. Try again.".
+
+### Implementation for the photos
+
+- [ ] T305 [P] [A1] Add `public/img/icons/dish.svg`: one shape (a plate with a fork and knife) on a `0 0 24 24` `viewBox`, one `path`, no color, no size, like the other icons in `public/img/icons/`, so `d1-tokens` still passes.
+- [ ] T306 [A1] After 004's T291, in `dishCard` in `public/js/menu-page.js` and in `public/css/menu.css` (research R20, R21): every card starts with `<div class="dish-photo">` above the `h2`, holding `<img src="{photo}" alt="{name}" width="1200" height="900" loading="lazy" decoding="async">` when `photo` is a string, or `<span class="dish-photo-placeholder" aria-hidden="true"></span>` when it is `null`; the `img` gets a one-time `error` listener that replaces it with the placeholder; `.dish-photo` is the card width with `aspect-ratio: 4 / 3`, a token radius and `--color-page`, its `img` fills it with `object-fit: cover`, and `.dish-photo-placeholder::before` shows `dish.svg` by `mask-image` in `--color-muted`, centred, with the forced-colors rule every icon has; only tokens. Makes T300 pass with 004's T291, and T301 with 004's T288.
+
+### Implementation for the order limit
+
+- [ ] T307 [P] [A3] Write `src/ordering/order-limit.js` (research R22, `data-model.md` "Order count"): `OrderLimit` with `{ max = 5, windowMs = 15 * 60 * 1000 }`, a `Map` from address to times, `allows(address, now)` (drop that address's times with `now - t >= windowMs`, delete an empty key, sweep every stale key at most once per window, return `times.length < max`), `record(address, now)` and `forget(address, now)`; a `ponytail:` comment naming the one-process ceiling and a shared store as the upgrade. Makes T303's `OrderLimit` tests pass.
+- [ ] T308 [A3] In `src/ordering/ordering-controller.js` and `src/server.js` (plan "The order limit sits inside that transaction", `contracts/ordering-api.md` "Order of checks"): `OrderingController` takes `orderLimit`; `placeOrder(submissionId, items, address)` runs `findBySubmission` → `orderLimit.allows(address, now)` (else `{ reason: 'too_many_orders' }`) → `validate` → `createOrder` → `orderLimit.record(address, now)` inside `OrderStore.transaction`, and calls `forget` if the transaction throws after `record`; `server.js` makes one `OrderLimit` with `max` from `TEST_ORDER_LIMIT` only when `TEST_NOW` is also set and it is a whole number from 1, else 5; `orderAddress(req)` is the trimmed first `X-Forwarded-For` entry when `ON_RAILWAY`, else (or when that is empty) `req.socket.remoteAddress` (research R24; `clientAddress(req)` for sign-in stays as it is); `postOrder` passes it and answers `too_many_orders` with `429`; the log line stays `method route-pattern status`. Makes T303 pass.
+- [ ] T309 [A3] In `public/js/menu-page.js`, per `contracts/cart-module.md` "How MenuPage uses it on Place order": a `429` with `reason` `too_many_orders` calls `cart.unlock()` and shows "Too many orders from this connection. Try again in a few minutes." in the refusal alert, announced; any other `429` stays in "any other answer". Makes T304 pass.
+- [ ] T310 [P] Update `docs/project2/diagrams/03-class.mmd` and the A1 and A3 diagrams per research R25 (`OrderLimit` with `allows`, `record` and `forget`, `OrderingController --> OrderLimit`, `placeOrder(submissionId, items, address)`, the `429 too_many_orders` refusal in `A3-place-order` or as a **Not drawn** line, and the photo or placeholder as a **Not drawn** line under `A1-browse-menu` in `diagrams/README.md`), render them with `npx @mermaid-js/mermaid-cli@12.2.0`, and check that no two lines cross, by eye and with the segment-pair script from 004 research R15. No new diagram file.
+
+### Done gate for iteration 2
+
+- [ ] T311 [P] Add to `specs/001-customer-ordering/quickstart.md` section 2 the rows "Too many orders" (6 curl orders with new submission ids on a server started without `TEST_ORDER_LIMIT`, the 6th `429`; a resend of the 1st `200`; then `grep` the database file and the server log for `127.0.0.1` and find nothing) and "Order limit after a restart" (restart, a 6th order `200`), and to section 3 "Photos on the menu" (a photo saved in menu admin shows on `/` with its name read by VoiceOver; a dish with none shows the placeholder).
+- [ ] T312 Run `npm run test:browser` and check that `afterAll` finds all 21 menu states checked at 1280 and 390. Review the new screenshots (Dish without photo and Refused: too many orders) and every menu screenshot that now shows placeholders against the 005 visual checklist, and fix what fails. The reviewer then adds the 4 new review rows to `specs/005-design-system/screenshot-review.md` and updates the date of the menu review rows whose screenshots changed (Result `pass` rows only). The menu Open images now differ from their reference images, so the reviewer appends one new `approved` row with the new image's SHA-256 for menu Open at 1280 and one at 390; no existing `approved` row is changed. Only after those 2 rows exist, run `npx playwright test test/browser/menu-page.test.js --update-snapshots` once for the menu Open images, then `npm run test:browser` and `npm test` again and see `toHaveScreenshot` and `d6-screenshots` pass. The other 6 reference images must pass unchanged.
+- [ ] T313 [P] Do the keyboard-only pass for the photo cards (Tab skips photos and placeholders, Add on a card with a photo works) and for the order limit refusal (the message is read, Place order is reachable) at 1280 and 390, and write the date and result as one more line in `specs/001-customer-ordering/status.md` for A1 and one for A3.
+- [ ] T314 Check that FR-A1-11 to FR-A1-14, FR-A3-28 to FR-A3-34, SC-001 and SC-010 each appear in at least one test name in this feature's own test files (the rule in T064, with `test/a3-order-limit.test.js` added to its list), list any gap with `grep`, and add the missing test.
+- [ ] T315 Run the deploy on Railway and write the results in `specs/001-customer-ordering/status.md` (research R24): 5 orders from one connection, then the 6th gets `429` with the message on the page; a 6th sent with `-H 'X-Forwarded-For: 192.0.2.1'` gets `429` too (a `200` means the first entry is the client's, so FR-A3-31 goes back to the spec's owner before the hand-in, and nothing is changed here); the Railway log lines show no address; after a redeploy a new order is accepted; a dish photo and a placeholder show on `/` from the Railway address only.
+
+**Checkpoint**: `npm test` passes `a3-order-limit`, `sc-load` and every older test with the high test limit; all 21 menu states pass `checkState`; the menu Open reference images match their new approved rows and the other 6 match their old ones.
+
+---
+
 ## Dependencies and execution order
 
 ### Phases
@@ -220,6 +268,7 @@ description: "Task list for 001 Customer Ordering, the first feature built"
 - **A4 (Phase 6)**: `menu-filter.js` (T046, T048) needs only Foundational and can start beside A1. The page part needs A1's page.
 - **A5 (Phase 7)**: after A3, since it adds to `validate`, `createOrder` and `Cart`.
 - **Polish (Phase 8)**: after every story.
+- **Iteration 2 (Phase 9)**: after Phase 8. T298 and T299 first (T299 after 004's T282). Photos: T300 and T301 after 004's T285 to T288 and before 004's T291, seen failing; T305 any time; T306 after 004's T291. Order limit: T302, then T303 and T304 seen failing, then T307 → T308 → T309. T310 any time. T311 to T315 last, T312 after every code task in this phase and in 004's M6.
 
 ### Story order
 
@@ -275,6 +324,13 @@ T051 test/a5-stock-season.test.js   T052 test/a3-place-order.test.js   T053 test
 T057 public/js/cart.js   T058 public/js/format.js (beside T055 and T056 on the server)
 ```
 
+### Iteration 2
+
+```text
+T299 states.js + 005 spec   T301 test/sc-load.test.js   T303 test/a3-order-limit.test.js
+T305 public/img/icons/dish.svg   T307 src/ordering/order-limit.js   T310 diagrams   T311 quickstart.md
+```
+
 ## Implementation strategy
 
 ### MVP first (A1 to A3, all P1)
@@ -291,6 +347,7 @@ A1 alone is a first demo: it already replaces the printed menu.
 5. A4 (search and tags), checked on its own with `a4-search` and its two states.
 6. A5 (stock and seasons), checked with `a5-stock-season` and the stock refusals.
 7. Polish and the done gate, then 002 to 005 build on the same server, database, harness and design files.
+8. Iteration 2 (Phase 9): the order limit can ship on its own (T302 to T304, T307 to T309); the photos wait for 004's M6 routes and then replace 004's "no photo, no space" card with the placeholder.
 
 ## Notes
 

@@ -34,7 +34,7 @@ function specStates() {
 
 test('FR-D5-01 the states registry matches the spec', () => {
   const spec = specStates();
-  assert.equal(spec.length, 78, 'the spec lists 78 states');
+  assert.equal(spec.length, 85, 'the spec lists 85 states');
   assert.deepStrictEqual(STATES.map(({ page, state }) => ({ page, state })), spec);
   assert.deepStrictEqual(STATES.filter((s) => s.key).map((s) => `${s.page} ${s.state}`), KEY_STATES);
   assert.ok(STATES.every((s) => typeof s.key === 'boolean'));
@@ -78,8 +78,8 @@ test('FR-D6-07 SC-007 one reviewed screenshot row per state and width, every che
   }
   const known = new Set(STATES.flatMap(({ page, state }) => ['1280', '390'].map((w) => `${page}|${state}|${w}`)));
   for (const r of rows) if (!known.has(`${r.Page}|${r.State}|${r.Width}`)) problems.push(`row for no state: ${r.Page} "${r.State}" at ${r.Width}`);
-  assert.equal(STATES.length * 2, 156);
-  assert.deepStrictEqual(problems, [], `${problems.length} of 156 screenshots not reviewed and passed`);
+  assert.equal(STATES.length * 2, 170);
+  assert.deepStrictEqual(problems, [], `${problems.length} of 170 screenshots not reviewed and passed`);
 });
 
 test('FR-D6-09 snapshots are never updated on their own, and every reference image has an approved row with its SHA-256', () => {

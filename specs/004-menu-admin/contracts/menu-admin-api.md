@@ -21,6 +21,12 @@ The employee written in the history always comes from the session, never from th
 |---|---|
 | `GET /staff/menu` | `public/staff-menu.html` (MenuAdminPage). No data in it, so it loads without a sign-in. On `401` the page goes to `/staff#menu` or `/staff#menu-ended` (research R1). |
 
+## Every page: the image rule (story M6)
+
+The `Content-Security-Policy` header on every response becomes
+`default-src 'self'; img-src 'self' blob:; base-uri 'none'; form-action 'self'; frame-ancestors 'none'`.
+`blob:` is only for the photo the edit form shows before it is saved, made in the browser from the
+picked file. Images still never come from another site (FR-M6-11, research R19).
 ## The dish object
 
 Every route that returns a dish uses this shape:
@@ -32,12 +38,14 @@ Every route that returns a dish uses this shape:
   "ingredients": ["rice", "beans", "chicken", "salad", "plantain"],
   "price": 4500, "tags": ["gluten free", "nut free"], "containsNuts": false,
   "available": true, "stock": 12, "endDate": null,
+  "photo": null,
   "version": 3,
   "soldOut": false, "soldOutWhy": null, "ended": false
 }
 ```
 
-`soldOutWhy` is `"staff"`, `"empty"`, `"both"` or `null`. `ended` is true when `endDate` is before
+`photo` is `null` or the photo's address on this server, `"/photos/{id}"` (FR-M6-09, -11). A new
+photo always has a new address. `soldOutWhy` is `"staff"`, `"empty"`, `"both"` or `null`. `ended` is true when `endDate` is before
 today in restaurant time ([data-model.md](../data-model.md#derived-never-stored)).
 
 ## GET /api/staff/menu → `listDishes()`
@@ -73,6 +81,9 @@ A new dish's last entry is `{ "field": "added", "from": null, "to": null, … }`
 "Added, Luis, 09:30". A dish from setup has no such entry, and the page ends its list with "Added at
 setup". The page writes each entry as "{Field} {from} → {to}, {employee}, {label}", with prices as
 `formatColones`, `available` as "Sold out" or "On sale", and `endDate` `null` as "No end date".
+A `photo` entry has addresses as `from` and `to` and is written without them: "Photo added, Elena,
+10:05" when `from` is `null`, "Photo replaced, …" when both are set, and "Photo removed, …" when
+`to` is `null` (FR-M6-07).
 
 ## POST /api/staff/menu/{code} → `saveDish(code, version, stockSeen, changes)`
 
@@ -90,19 +101,25 @@ Request: only the fields the employee changed, as typed (research R3):
 | `tags` | array of strings | the checked tags |
 | `containsNuts`, `available` | boolean | the choice |
 | `endDate` | string `YYYY-MM-DD` or `null` | the picked day, or `null` for Remove end date |
+| `photo` | string or `null` | the photo file the browser made (research R17), as base64 with no `data:` prefix, or `null` for Remove photo. Sent only from the edit form. |
 
 `stockSeen` must be a whole number when `changes` has `stock`, and is ignored otherwise.
+
+This is the one route whose body may be up to 1.5 MiB (1,572,864 bytes), so a photo just over 1 MB
+still reaches the `photo_invalid` check. Any other route keeps 001's 32 KiB. A larger body gets
+001's `413 {"reason":"too_large"}`, and the page shows "Use a JPEG, PNG or WebP photo under 1 MB."
+for it too (research R17).
 
 Checks, in this order (research R4). The first one that fails answers, and nothing is saved:
 
 | Answer | When | Page text |
 |---|---|---|
-| `400 {"reason":"bad_request"}` | `version` isn't a whole number, `changes` isn't an object, a field is unknown or has the wrong JSON type, or `stockSeen` is missing when `stock` is sent | |
+| `400 {"reason":"bad_request"}` | `version` isn't a whole number, `changes` isn't an object, a field is unknown or has the wrong JSON type, `stockSeen` is missing when `stock` is sent, or `photo` is a string that isn't base64 (`^[A-Za-z0-9+/]+={0,2}$` with a length that divides by 4) | |
 | `404 {"reason":"not_found"}` | no such dish | |
 | `409 {"reason":"conflict","dish":{…},"lastChange":{…}}` | `version` isn't the current one (FR-M5-07, -09) | "{employee} changed this dish at {label}: {field from → to, …}", the current values, and the typed values kept. Or "{employee} already marked it sold out at {label}" when every field sent already has the value sent (M5 scenario 6). |
 | `422 {"reason":"invalid","errors":{…}}` | one or more field problems (below) | each problem next to its field, everything typed kept (FR-M4-11) |
 | `409 {"reason":"stock_changed","ordered":2,"left":3,"dish":{…}}` | `stock` is sent and the stored stock isn't `stockSeen` (FR-M2-08, -09) | "2 were ordered since you opened this. 3 left now.", with 3 in the stock field |
-| `200` and the dish | saved: the changed columns, `version + 1`, one `DishChange` per changed field. Also `200` with the dish unchanged when every sent field already had its value. | "Saved", and "Still marked sold out. Press Back in stock to sell it." when `stock` was saved, `stock > 0` and `available` is still `false` (FR-M2-07) |
+| `200` and the dish | saved: the changed columns, `version + 1`, one `DishChange` per changed field. Also `200` with the dish unchanged when every sent field already had its value (for `photo`, only `null` on a dish with no photo). | "Saved", and "Still marked sold out. Press Back in stock to sell it." when `stock` was saved, `stock > 0` and `available` is still `false` (FR-M2-07) |
 
 `lastChange` is the last save on the dish:
 
@@ -134,7 +151,13 @@ Every problem found is listed, one code per field.
 | `tags`, `containsNuts` | `nut_free_and_nuts` | "A dish with Contains nuts can't be nut free" (FR-M4-09) |
 | `containsNuts` | `nuts_required` | "Choose Yes or No for Contains nuts" (add only, FR-M4-14) |
 | `endDate` | `end_date_past` | "Pick today or a later date" (FR-M3-02) |
+| `photo` | `photo_invalid` | "Use a JPEG, PNG or WebP photo under 1 MB." (FR-M6-03, -06). The decoded file is empty, over 1,048,576 bytes, or doesn't start with a JPEG (`FF D8 FF`), PNG (`89 50 4E 47 0D 0A 1A 0A`) or WebP (`RIFF`, 4 bytes, `WEBP`) signature. |
 
+A photo change is a field like the others: the version is checked first, so a photo on an old
+version gets the `409 conflict` above with the other employee's `lastChange` (FR-M6-08), and the
+page keeps the picked photo in the form. In a `lastChange`, a photo change is
+`{ "field": "photo", "from": null, "to": "/photos/9" }`, written "photo added" (or "photo
+replaced", "photo removed") in the conflict message.
 ## POST /api/staff/menu → `addDish(fields)`
 
 Request: every field except `available`, with the same types as above. `endDate` may be left out
@@ -148,7 +171,7 @@ or `null`.
 
 | Answer | When |
 |---|---|
-| `400 {"reason":"bad_request"}` | `fields` isn't an object, a field is unknown or has the wrong JSON type |
+| `400 {"reason":"bad_request"}` | `fields` isn't an object, a field is unknown or has the wrong JSON type. `photo` is unknown here: a new dish gets its photo from the edit form (spec Assumptions) |
 | `422 {"reason":"invalid","errors":{…}}` | the codes above, including `name_required` for a missing name, `nuts_required` for a missing `containsNuts`, and `name_taken` when another dish has the name, or got it a moment earlier (FR-M5-11) |
 | `201` and the dish | saved: on sale, `version: 1`, and one `added` history entry (FR-M4-03, FR-M5-02) |
 
@@ -158,10 +181,27 @@ dish that sets `available` to true while its stock after the save is 0, never to
 
 There is no route to delete a dish (FR-M4-13).
 
+## GET /photos/{id} (story M6)
+
+The photo itself, for customers and staff, with no sign-in. `{id}` is a whole number from 1, as in
+a dish's `photo` address. Served by `RestaurantStore.readPhoto(id)` (research R19).
+
+| Answer | When |
+|---|---|
+| `200`, the bytes, `Content-Type` the stored type, `Cache-Control: public, max-age=31536000, immutable`, and 001's headers (`nosniff` included) | the photo exists |
+| `404 {"reason":"not_found"}` | no such photo, including one that was replaced or removed, or an `{id}` that isn't a whole number |
+| `405 {"reason":"method_not_allowed"}` | any method but `GET` and `HEAD` |
+
+An address is never reused (`AUTOINCREMENT`), so keeping a photo for a year can never show the
+wrong one.
+
 ## What customers get
 
-Unchanged from [ordering-api.md](../../001-customer-ordering/contracts/ordering-api.md). The next
-`GET /api/menu` reflects every saved change (FR-M5-06), leaves out dishes whose end date has passed
-(FR-M3-04), and has no `version` field. A `POST /api/orders` for a cart that saw an older name,
+As in [ordering-api.md](../../001-customer-ordering/contracts/ordering-api.md), with one more field
+on each dish: `photo`, `null` or `"/photos/{id}"`, the same as on the staff dish object (FR-M6-09).
+The next `GET /api/menu` reflects every saved change (FR-M5-06), leaves out dishes whose end date
+has passed (FR-M3-04), and has no `version` field. The menu page shows the photo above the dish
+name with the dish name as its `alt` (FR-M6-12), and nothing for `null` (FR-M6-10). A cart line
+keeps no photo, and `POST /api/orders` never looks at one (FR-M6-13). A `POST /api/orders` for a cart that saw an older name,
 no "Contains nuts" or a diet tag that is now gone gets `422 menu_changed` with `renamed`,
 `contains_nuts` or `lost_tag` (FR-M4-16).

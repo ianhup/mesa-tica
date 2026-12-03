@@ -16,12 +16,15 @@ export const STATES = [
   menu('Sold out dish'),
   menu('Low stock'),
   menu('Contains nuts'),
+  menu('Dish with photo'),
+  menu('Dish without photo'),
   menu('Empty cart'),
   menu('Quantity refused'),
   menu('Submitting'),
   menu('Not confirmed yet'),
   menu('Menu changed (conflict)'),
   menu('Refused: closed'),
+  menu('Refused: too many orders'),
   menu('Confirmed'),
   menu('Last order kept'),
   menu('Copy failed'),
@@ -88,6 +91,10 @@ export const STATES = [
   menuAdmin('Still marked sold out'),
   menuAdmin('Conflict'),
   menuAdmin('History'),
+  menuAdmin('Photo'),
+  menuAdmin('Preparing photo'),
+  menuAdmin('Photo not saved yet'),
+  menuAdmin('Photo refused'),
 ];
 
 export const WIDTHS = [1280, 390];
