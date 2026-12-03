@@ -1,0 +1,160 @@
+// The one Mesa Tica process (research R1, R8; contracts/ordering-api.md).
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { openDb } from './db.js';
+import { RestaurantStore } from './data/restaurant-store.js';
+import { OrderStore } from './data/order-store.js';
+import { OrderingController } from './ordering/ordering-controller.js';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const PUBLIC = path.join(ROOT, 'public');
+const MAX_BODY = 32 * 1024;
+
+const HEADERS = {
+  'Content-Security-Policy': "default-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
+  'X-Content-Type-Options': 'nosniff',
+  'Referrer-Policy': 'no-referrer',
+};
+
+const TYPES = {
+  '.html': 'text/html; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+};
+
+// The clock: TEST_NOW plus the time since start when set, else the real time.
+const started = Date.now();
+const testNow = process.env.TEST_NOW ? Date.parse(process.env.TEST_NOW) : null;
+if (Number.isNaN(testNow)) throw new Error('TEST_NOW is not a date');
+const now = () => new Date(testNow === null ? Date.now() : testNow + (Date.now() - started));
+
+// Every file in public/ at startup, by URL path. Nothing else is ever served.
+const files = new Map();
+for (const entry of fs.readdirSync(PUBLIC, { recursive: true, withFileTypes: true })) {
+  const type = TYPES[path.extname(entry.name)];
+  if (!entry.isFile() || !type || entry.name.startsWith('.')) continue;
+  const abs = path.join(entry.parentPath, entry.name);
+  const urlPath = '/' + path.relative(PUBLIC, abs).split(path.sep).join('/');
+  files.set(urlPath === '/index.html' ? '/' : urlPath, { type, body: fs.readFileSync(abs) });
+}
+
+// { method, pattern, handler }. Patterns are paths with :name segments.
+// handler({ params, body, now, req }) returns { status = 200, json } (body is parsed JSON or undefined).
+// Later features add their routes here.
+const db = openDb();
+const ordering = new OrderingController({
+  restaurantStore: new RestaurantStore(db),
+  orderStore: new OrderStore(db),
+  now,
+});
+
+const SUBMISSION_ID = /^[A-Za-z0-9_-]{16,64}$/;
+
+// POST /api/orders: 400 for a bad body, 200 with the order, 422 with the refusal.
+// Fields other than submissionId and items are ignored (no personal data is ever read).
+function postOrder({ body }) {
+  const isObject = typeof body === 'object' && body !== null && !Array.isArray(body);
+  if (!isObject || typeof body.submissionId !== 'string' || !SUBMISSION_ID.test(body.submissionId)) {
+    return { status: 400, json: { reason: 'bad_request' } };
+  }
+  const { order, refusal } = ordering.placeOrder(body.submissionId, body.items);
+  return order ? { json: order } : { status: 422, json: refusal };
+}
+
+const routes = [
+  { method: 'GET', pattern: '/api/menu', handler: () => ({ json: ordering.getMenu() }) },
+  { method: 'POST', pattern: '/api/orders', handler: postOrder },
+];
+
+function match(pattern, urlPath) {
+  const want = pattern.split('/');
+  const got = urlPath.split('/');
+  if (want.length !== got.length) return null;
+  const params = {};
+  for (let i = 0; i < want.length; i++) {
+    if (want[i].startsWith(':')) {
+      if (!got[i]) return null;
+      try {
+        params[want[i].slice(1)] = decodeURIComponent(got[i]);
+      } catch {
+        return null;
+      }
+    } else if (want[i] !== got[i]) return null;
+  }
+  return params;
+}
+
+function readBody(req) {
+  return new Promise((resolve, reject) => {
+    const chunks = [];
+    let size = 0;
+    req.on('data', (c) => {
+      size += c.length;
+      if (size <= MAX_BODY) chunks.push(c);
+    });
+    req.on('end', () => resolve(size > MAX_BODY ? null : Buffer.concat(chunks).toString('utf8')));
+    req.on('error', reject);
+  });
+}
+
+function parseJson(text) {
+  try {
+    return text ? JSON.parse(text) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+async function handle(req, res) {
+  const urlPath = req.url.split('?')[0];
+  const method = req.method === 'HEAD' ? 'GET' : req.method;
+  const isApi = urlPath.startsWith('/api/');
+  let pattern = '*';
+
+  const send = (status, body, type = 'application/json; charset=utf-8') => {
+    const headers = { ...HEADERS, 'Content-Type': type };
+    if (isApi) headers['Cache-Control'] = 'no-store';
+    res.writeHead(status, headers);
+    res.end(body);
+    console.log(`${req.method} ${pattern} ${status}`);
+  };
+  const json = (status, value) => send(status, JSON.stringify(value));
+
+  try {
+    const text = method === 'GET' ? '' : await readBody(req);
+    if (text === null) return json(413, { reason: 'too_large' });
+
+    const file = files.get(urlPath);
+    if (file) {
+      pattern = urlPath;
+      if (method !== 'GET') return json(405, { reason: 'method_not_allowed' });
+      return send(200, file.body, file.type);
+    }
+
+    let pathMatched = false;
+    for (const route of routes) {
+      const params = match(route.pattern, urlPath);
+      if (!params) continue;
+      pathMatched = true;
+      pattern = route.pattern;
+      if (route.method !== method) continue;
+      const out = await route.handler({ params, body: parseJson(text), now, req });
+      return json(out.status ?? 200, out.json);
+    }
+    if (pathMatched) return json(405, { reason: 'method_not_allowed' });
+    return json(404, { reason: 'not_found' });
+  } catch {
+    // Never log the URL, the body or the error text: they can hold a tracking token.
+    if (res.headersSent) return res.destroy();
+    return json(500, { reason: 'server_error' });
+  }
+}
+
+const server = http.createServer(handle);
+server.listen(Number(process.env.PORT ?? 3000), '0.0.0.0', () => {
+  console.log(`listening on http://0.0.0.0:${server.address().port}`);
+});

@@ -1,0 +1,84 @@
+/* The shared design values (005 contracts/tokens-and-parts.md). The only file with raw values. */
+:root {
+  /* Color */
+  --color-page: #FBF4E6;
+  --color-surface: #FFFDF8;
+  --color-text: #2B2118;
+  --color-muted: #5E5145;
+  --color-border: #8A7B6B;
+  --color-primary: #1F5C3A;
+  --color-primary-hover: #184A2F;
+  --color-primary-pressed: #123A24;
+  --color-on-primary: #FFFDF8;
+  --color-highlight: #B4492D;
+  --color-on-highlight: #FFFDF8;
+  --color-danger: #A32020;
+  --color-danger-hover: #861A1A;
+  --color-info: #2F4F6F;
+  --color-info-bg: #E9EEF3;
+  --color-success: var(--color-primary);
+  --color-success-bg: #E4EFE6;
+  --color-warning: #7A5200;
+  --color-warning-bg: #FAEBCB;
+  --color-error: #A32020;
+  --color-error-bg: #F8E4E1;
+  --color-focus: var(--color-text);
+  --color-backdrop: color-mix(in srgb, var(--color-text) 40%, transparent);
+  --status-received: var(--color-info);
+  --status-received-bg: var(--color-info-bg);
+  --status-preparing: var(--color-warning);
+  --status-preparing-bg: var(--color-warning-bg);
+  --status-ready: var(--color-success);
+  --status-ready-bg: var(--color-success-bg);
+  --status-collected: var(--color-muted);
+  --status-collected-bg: var(--color-surface);
+  --status-cancelled: var(--color-error);
+  --status-cancelled-bg: var(--color-error-bg);
+
+  /* Text */
+  --font-body: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --text-sm: 0.875rem;
+  --text-md: 1rem;
+  --text-lg: 1.125rem;
+  --text-xl: 1.375rem;
+  --text-2xl: 1.75rem;
+  --text-3xl: 2.5rem;
+  --leading-body: 1.5;
+  --leading-tight: 1.2;
+
+  /* Spacing */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --space-7: 3rem;
+  --space-8: 4rem;
+
+  /* Shape */
+  --radius-sm: 0.25rem;
+  --radius-md: 0.5rem;
+  --radius-pill: 999rem;
+  --border-thin: 0.0625rem;
+  --border-thick: 0.1875rem;
+  --focus-width: 0.1875rem;
+  --focus-offset: 0.125rem;
+
+  /* Layout */
+  --target-min: 2.75rem;
+  --icon-size: 1.25em;
+  --band-height: 0.75rem;
+  --page-max: 80rem;
+  --read-max: 40rem;
+  --cart-width: 22rem;
+  --panel-width: 36rem;
+  --card-min: 17rem;
+  --signin-width: 24rem;
+  --bar-height: 4.5rem;
+  --size-screen: 100dvh;
+
+  /* Motion */
+  --motion-duration: 150ms;
+  --motion-ease: ease-out;
+}
