@@ -67,9 +67,11 @@ result in the feature's story status.
 npm run test:browser   # playwright test (reads test/browser/ only)
 ```
 
-Expected: for every menu Screen State at 1280 and 390 px, axe-core reports 0 violations, there is
-no sideways scroll, and the live-region texts are checked. A screenshot of each state is written
-to `test/browser/screenshots/` (git-ignored) for Ian's review against the 005 visual checklist.
+Expected: every menu Screen State at 1280 and 390 px, with the demo set and the long-text set,
+passes 005's `checkState` (axe-core, sideways scroll, cut-off text, target size, focus, 200% text,
+requests), and the live-region texts are checked. With the demo set a screenshot of each state is
+written to `test/browser/screenshots/menu/` (git-ignored) for Ian's review against the 005 visual
+checklist.
 Menu Open at 1280 and 390 is compared with its committed reference image, and the run fails if it
 differs beyond the tolerance. After Ian approves a changed screenshot, replace the reference with
 `npx playwright test --update-snapshots` (005 FR-D6-09).

@@ -81,9 +81,10 @@ still says "Elena".
 npm run test:browser
 ```
 
-Expected: for every staff Screen State at 1280 and 390 px, axe-core finds 0 violations, there is
-no sideways scroll, and the live-region texts are checked. A screenshot of each state goes to
-`test/browser/screenshots/` for Ian's review against the 005 checklist.
+Expected: every staff Screen State at 1280 and 390 px, with the demo set and the long-text set,
+passes 005's `checkState`, and the live-region texts are checked. Board, Ready and Cancelled match
+their reference images. With the demo set a screenshot of each state goes to
+`test/browser/screenshots/staff/` for Ian's review against the 005 checklist.
 
 ## 6. Railway
 

@@ -389,3 +389,26 @@ Context: the menu admin spec, the three plans it builds on, constitution 1.3.0, 
 Default output: `plan.md` with the class-to-module map, one transaction per dish save, a test plan by requirement and no Complexity Tracking entries; `research.md` with 15 decisions; `data-model.md` with migration step 3; `contracts/menu-admin-api.md`; `quickstart.md` (`0f4967e`). In the same run it added the M group, `DishChange` and the new `RestaurantStore` methods to `03-class.mmd`, checked by eye and by a script that no lines cross, and wrote the flows into the README (`62d3092`).
 
 What I changed after the default: nothing. I read its four review points and kept each one. Two links are left out of the class diagram because every layout crossed them; `DishChange` hangs off `RestaurantStore` like `Session` off `StaffStore`; the unique dish name is checked inside the save's transaction, which only one writer can be in at a time; and the shared polling loop moves code that is not written yet.
+
+### 4.5 Design
+
+Branch: `03-plan-design`, a new Claude Code session.
+
+```text
+/speckit-plan Plan the design (specs/005-design-system) on top of the four feature plans: same stack, layout and tests. Add only what this feature needs:
+- It owns public/css/tokens.css and parts.css, which the customer ordering plan started. Every page uses them, and a test fails on any raw color, size or spacing outside tokens.css.
+- The shared parts, the oxcart band along the header (one SVG file of our own), and the layouts at 1280 and 390 px for all four pages.
+- The browser checks from the design spec: axe-core on every screen state at both widths, no sideways scrolling, target size, the long-text set, and the 16 reference images with toHaveScreenshot, using the fixed clock and the demo data.
+- Any class or method the plan adds goes into 03-class.mmd in this same run, with no new diagram files. Render it with npx @mermaid-js/mermaid-cli@12.2.0, look at the picture, and make sure no lines cross.
+```
+
+Context: the design spec, the four feature plans, constitution 1.3.0, and `03-class.mmd`.
+
+Default output (`69ccbeb`): `plan.md` with a test plan by requirement and no Complexity Tracking entries; `research.md` with 13 decisions; `data-model.md` with the design values, the two data sets and the screenshot review record; `contracts/tokens-and-parts.md`, `contracts/layouts.md` and `contracts/browser-checks.md`; `quickstart.md`. It checked every color pair for contrast and dropped one that failed. The design adds no class or method, so the class diagram stayed as it was. It listed changes the earlier plans needed but did not make them.
+
+What I changed after the default:
+
+| Commit | Change | Why |
+|---|---|---|
+| `ff8f0eb` | The customer ordering, staff, tracking and menu admin plans now say what the design plan says: the shared confirm dialog, the staff reference images, every page test through one shared check, the focus ring and the stale warning | No plan should say something different from another, or analyze and the build would follow the wrong one. |
+| `ab19e12` | The design spec asked for two dishes that could not exist; it now names two real ones | A dish can't be nut free and contain nuts, or be sold out with some left. A later step fixed an earlier spec. |

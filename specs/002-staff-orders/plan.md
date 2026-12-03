@@ -51,7 +51,7 @@ No item is NEEDS CLARIFICATION. The choices left open are settled in [research.m
 | II. Everyone can use it | WCAG 2.2 AA, keyboard only, screen reader, live regions for every change without a page load, status as text, a keyboard pass for `/staff`. | Pass | Pass. Native buttons and `<dialog>` (R13), one polite region and one alert region covering every FR-AX-02 event, axe on every staff state at 1280 and 390, and the keyboard pass in quickstart step 3. |
 | III. Customer privacy | Staff passwords only as salted scrypt hashes, sessions in HttpOnly cookies, no staff names on the tracking page. | Pass | Pass. `scrypt:<salt>:<key>` (R2), `HttpOnly; SameSite=Strict`, plus `Secure` on Railway (R1). Passwords come from variables and are never printed (R11). A note's `handledBy` is sent only on `/api/staff/*`, and 003 reads only `handled` (R10). No customer fields are added. |
 | IV. Simple stack | Node 24 built-ins, zero runtime dependencies, no new dev tools, no outside services, polling every 2 s. | Pass | Pass. Only `node:` imports, no new devDependencies, polling every 2 s with a 5 s timeout (R9), and no WebSockets or SSE. |
-| V. A good look, desktop first | Shared tokens and parts, 1280 then 390, every Screen State designed, screenshots at both widths. | Pass | Pass. `staff.css` uses only `tokens.css` values and the shared parts (badge, status label, card, message). All 21 Screen States are captured at both widths. |
+| V. A good look, desktop first | Shared tokens and parts, 1280 then 390, every Screen State designed, screenshots at both widths. | Pass | Pass. `staff.css` uses only `tokens.css` values and the shared parts (badge, status label, card, message). All 21 Screen States are captured at both widths, and staff Board, Ready and Cancelled are reference images (005 FR-D6-08). |
 
 There are no violations, and nothing goes in Complexity Tracking.
 
@@ -135,7 +135,8 @@ test/
 ├── b5-remove-staff.test.js
 ├── sc-staff-load.test.js
 └── browser/
-    └── staff-page.test.js
+    ├── staff-page.test.js
+    └── staff-page.test.js-snapshots/  # reference images: Board, Ready, Cancelled at 1280 and 390
 ```
 
 **Structure Decision**: The same single project as 001. Module B goes in `src/staff/`, next to
@@ -157,7 +158,7 @@ Each test name starts with its ID, for example
 | `b4-problems.test.js` | FR-B4-01, -02, -03, -04, -05, -06, -07 (two concurrent marks), -09 (the stored state; no `handledBy` or `handledAt` on any non-staff route. 003's tests check the tracking page text under the same ID), the edge case for a note on a cancelled order. SC-006 for handled notes |
 | `b5-remove-staff.test.js` | FR-B5-01, -02, -03 (a live session gets 401 on its next poll and its next change, with nothing saved), -04, -05 (unknown and already removed: exit 1, nothing changed). Setup's account rules from [staff-commands.md](contracts/staff-commands.md). |
 | `sc-staff-load.test.js` | SC-001 and SC-002 locally (10 pollers, 200 active orders), and against Railway with `BASE_URL` |
-| `browser/staff-page.test.js` | FR-B1-08 (columns), -13, -15, -16, -17, FR-B2-05, FR-B3-03, -12, -13 (Go back sends nothing), FR-B4-08, FR-AX-01 to -03, SC-008. Every Screen State at 1280 and 390 px: axe finds 0 violations, there's no sideways scroll, and a screenshot is saved for review (005 FR-D6-07). |
+| `browser/staff-page.test.js` | FR-B1-08 (columns), -13, -15, -16, -17, FR-B2-05, FR-B3-03, -12, -13 (Go back sends nothing), FR-B4-08, FR-AX-01 to -03, SC-008. Every Screen State from `test/browser/states.js` at 1280 and 390 px, with the demo set and the long-text set, goes through 005's `checkState`: axe finds 0 violations, no sideways scroll at 320 to 1920 px, no cut-off or overlapping text, 44 × 44 targets at 390, focus never covered, text at 200%, no request to another site; with the demo set a screenshot is saved for review (005 FR-D6-07, contracts/browser-checks.md). Board, Ready and Cancelled are also compared with their reference images by `toHaveScreenshot` (005 FR-D6-08, SC-009). |
 
 ## Complexity Tracking
 
