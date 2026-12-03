@@ -254,6 +254,13 @@ Written after 004's T285 to T288 (the photo table, `photo` in `/api/menu`, `GET 
 - [X] T338 [A3] In `src/server.js` (research R24, 002 research R3): `clientAddress(req)` reads the trimmed `X-Real-IP` header when `ON_RAILWAY`, else (or when it is missing or empty) `req.socket.remoteAddress`, for both the order limit and the sign-in limit; `X-Forwarded-For` isn't read. Nothing else changes. Makes T336 and 002's T337 pass; `npm test` still passes.
 - [X] T310 [P] Update `docs/project2/diagrams/03-class.mmd` and the A1 and A3 diagrams per research R25 (`OrderLimit` with `allows`, `record` and `forget`, `OrderingController --> OrderLimit`, `placeOrder(submissionId, items, address)`, the `429 too_many_orders` refusal in `A3-place-order` or as a **Not drawn** line, and the photo or placeholder as a **Not drawn** line under `A1-browse-menu` in `diagrams/README.md`), render them with `npx @mermaid-js/mermaid-cli@12.2.0`, and check that no two lines cross, by eye and with the segment-pair script from 004 research R15. No new diagram file. Done 2026-12-02: `03-class`, `A1-browse-menu` and `A3-place-order` rendered and looked at; `03-class` has no crossings (research R25); the `429` is a **Not drawn** line.
 
+### Messages in the phone cart (screen-reader check 2026-12-03)
+
+The automated screen-reader check on 2026-12-03 read Chrome's accessibility tree. It found that `#announce` sits outside `dialog#cart-dialog`, so while the phone cart is open Chrome hides it (`activeModalDialog`) and nothing written to it is announced. FR-AX-02 already asks for these messages, so no requirement changes. It is not a VoiceOver pass: T275a in 005 still checks the cart by ear.
+
+- [ ] T339 The test first (FR-AX-02 at 390 px, research R10). In `test/browser/menu-page.test.js`, add `FR-AX-02 at 390 the open phone cart exposes the cart total, a refused quantity, the menu changes, "Placing your order…" and the confirmation to screen readers`: at 390, with the stored Chicken casado cart at ₡4,000 that the Menu changed (conflict) state uses, open View cart, set the quantity to 2, then to 1.5, press Place order and get the menu changes, then press it again with the answer held, then let it go. After each step, Chrome's accessibility tree (`Accessibility.getFullAXTree` over CDP) has a polite live region that is not ignored with that step's text: "Cart total ₡8,000", "Enter a whole number from 1 to 99", the menu changes as `#announce` has them, "Placing your order…", and "Order #{n} placed. Status Received. Pay at pickup.". Run it and see it fail: today Chrome ignores `#announce` while the cart is open.
+- [ ] T340 In `public/index.html` and `public/js/menu-page.js` (research R10): a polite live region (`div.vh` with `aria-live="polite"`) inside `dialog#cart-dialog`. `announce(text)` writes to `#announce` as before and, while a dialog is open, to that dialog's region too. The region is emptied when the cart closes, so an old message is not read when it opens again. Nothing visible changes: every screenshot stays the same. Makes T339 pass.
+
 ### Done gate for iteration 2
 
 - [X] T311 [P] Add to `specs/001-customer-ordering/quickstart.md` section 2 the rows "Too many orders" (6 curl orders with new submission ids on a server started without `TEST_ORDER_LIMIT`, the 6th `429`; a resend of the 1st `200`; then `grep` the database file and the server log for `127.0.0.1` and find nothing) and "Order limit after a restart" (restart, a 6th order `200`), and to section 3 "Photos on the menu" (a photo saved in menu admin shows on `/` with its name read by VoiceOver; a dish with none shows the placeholder).
@@ -278,7 +285,7 @@ Written after 004's T285 to T288 (the photo table, `photo` in `/api/menu`, `GET 
 - **A4 (Phase 6)**: `menu-filter.js` (T046, T048) needs only Foundational and can start beside A1. The page part needs A1's page.
 - **A5 (Phase 7)**: after A3, since it adds to `validate`, `createOrder` and `Cart`.
 - **Polish (Phase 8)**: after every story.
-- **Iteration 2 (Phase 9)**: after Phase 8. T298 and T299 first (T299 after 004's T282). Photos: T300 and T301 after 004's T285 to T288 and before 004's T291, seen failing; T305 any time; T306 after 004's T291. Order limit: T302, then T303 and T304 seen failing, then T307 → T308 → T309, then T333 seen failing → T334, then T336 (with 002's T337) seen failing → T338. T310 any time. T311 to T315 last, T312 after every code task in this phase and in 004's M6.
+- **Iteration 2 (Phase 9)**: after Phase 8. T298 and T299 first (T299 after 004's T282). Photos: T300 and T301 after 004's T285 to T288 and before 004's T291, seen failing; T305 any time; T306 after 004's T291. Order limit: T302, then T303 and T304 seen failing, then T307 → T308 → T309, then T333 seen failing → T334, then T336 (with 002's T337) seen failing → T338. Phone cart messages: T339 seen failing → T340. T310 any time. T311 to T315 last, T312 after every code task in this phase and in 004's M6.
 
 ### Story order
 
@@ -341,6 +348,7 @@ T299 states.js + 005 spec   T301 test/sc-load.test.js   T303 test/a3-order-limit
 T305 public/img/icons/dish.svg   T307 src/ordering/order-limit.js   T310 diagrams   T311 quickstart.md
 T333 test/a3-order-limit.test.js   T334 src/server.js
 T336 test/helpers.js + test/a3-order-limit.test.js   T338 src/server.js
+T339 test/browser/menu-page.test.js   T340 public/index.html + public/js/menu-page.js
 ```
 
 ## Implementation strategy

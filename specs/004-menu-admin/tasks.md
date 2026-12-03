@@ -225,6 +225,13 @@ description: "Task list for 004 Menu Admin, built after 003 Order Tracking"
 - [X] T296 [M6] Check that FR-M6-01 to FR-M6-13, SC-012 and SC-013 each appear in at least one test name in `test/m6-photo.test.js` or `test/browser/menu-admin-page.test.js` (the same rule as T228), list any gap with `grep`, and add the missing test.
 - [ ] T297 [M6] Run the deploy on Railway and write the results in `specs/004-menu-admin/status.md`: migration step 4 ran once with the orders, the menu and every `DishChange` row kept; a photo added in menu admin shows on `/` in another browser after a refresh, from the Railway address only.
 
+### Messages in the dish form (screen-reader check 2026-12-03)
+
+The automated screen-reader check on 2026-12-03 read Chrome's accessibility tree. It found that `#announce` and `#alert` sit outside `dialog#editor`, so while the dish form is open Chrome hides both (`activeModalDialog`) and nothing written to them is announced. FR-AX-03 already asks for these messages, so no requirement changes. It is not a VoiceOver pass: T275a in 005 still checks the form by ear.
+
+- [ ] T343 The test first (FR-AX-03, research R13). In `test/browser/menu-admin-page.test.js`, add `FR-AX-03 the open dish form exposes a refused change, a refused photo and a conflict to screen readers`, on its own server: Edit Chicken casado and Save with the name empty ("Enter a name", assertive); pick the GIF ("Use a JPEG, PNG or WebP photo under 1 MB.", assertive); put the name back, let elena save the stock through the route, change the price and Save ("Elena changed this dish at {time}: stock 40 → 39", assertive). After each step, Chrome's accessibility tree (`Accessibility.getFullAXTree` over CDP) has a live region that is not ignored with that text. Run it and see it fail: today Chrome ignores both regions while the form is open.
+- [ ] T344 In `public/staff-menu.html` and `public/js/menu-admin-page.js` (research R13): one polite region and one `role="alert"` region (`div.vh`) inside `dialog#editor`, written as on the staff page (002 T342) and emptied when the form closes. Nothing visible changes: every screenshot stays the same. Makes T343 pass.
+
 **Checkpoint**: `npm test` passes `setup`, `m6-photo` and the updated `a1-menu`, `m1-list`, `b1-sign-in`, `privacy-stack` and `d6-screenshots` checks; all 83 states pass `checkState`, with the 8 reference images unchanged; quickstart's photo rows work with curl.
 
 ---
@@ -241,7 +248,7 @@ description: "Task list for 004 Menu Admin, built after 003 Order Tracking"
 - **M3 (Phase 6)**: after M5 (its end date entries need M5's history rows). It edits the same controller, page and CSS as M5, so it doesn't run beside it.
 - **M4 (Phase 7)**: after M3 and M5 (its tests check the history of new fields, the `added` entry and a price change on a dish whose end date passed).
 - **Polish (Phase 8)**: after every story. T221 needs M4's add route.
-- **M6 (Phase 9)**: after Phase 8's T221 to T224a (it adds to the edit form from M4, the save route from M2 and M5, and the registry and review record those tasks filled). T278 to T284 first and seen failing; T285, then T286, T287 and T288; T289 to T291 after T288; T292 any time; T293 to T297 last.
+- **M6 (Phase 9)**: after Phase 8's T221 to T224a (it adds to the edit form from M4, the save route from M2 and M5, and the registry and review record those tasks filled). T278 to T284 first and seen failing; T285, then T286, T287 and T288; T289 to T291 after T288; T292 any time; T293 to T297 last. The dish form messages after T289: T343 seen failing → T344.
 
 ### Story order
 

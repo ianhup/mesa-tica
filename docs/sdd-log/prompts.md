@@ -1268,3 +1268,32 @@ What is left for me:
 | The deploy | Check that Railway deploys the new commit. |
 | T315 | Run it again on Railway: every order sends a different fake X-Real-IP and X-Forwarded-For, and the 6th and a 7th with no header must get `429`. |
 | T123 | Run step 3 again on Railway: 10 wrong sign-ins, each with a different fake X-Real-IP and X-Forwarded-For, and the 11th must get `429`. A `200` or `401` means X-Real-IP doesn't hold on Railway either. |
+
+## 9. Iteration 3: the screen-reader check
+
+On 2026-12-03 my assistant, Syl, ran an automated screen-reader check on the four pages, on commit `744ea4d`. It read what Chrome hands to a screen reader (the accessibility tree), ran axe-core, and walked each page with Tab. Nobody listened to anything, so it is not the VoiceOver pass (T275a), which is still open. All 62 states had 0 axe violations, but `/` at 390 px, `/staff` and `/staff/menu` failed on two serious issues that axe doesn't test:
+
+| Issue | What the check found |
+|---|---|
+| Messages in dialogs aren't announced | `#announce` and `#alert` sit outside the dialogs. While the phone cart, the order panel, the problems list or the dish form is open, Chrome hides them, so nothing written to them reaches a screen reader. |
+| Focus is lost after a refused save | Place order and the move buttons are off while they save, and focus isn't put back after a refusal, so it drops to the page body. |
+
+I said "Fix it, and no more fixes." Syl wrote the prompt below from its report and gave it to one helper run in Claude Code (Claude Opus 5.5) on a new branch, `15-accessibility-fix`, from `744ea4d`. The run makes no commits: it leaves the changes and a commit script, and I commit and push. `$REPORT` is the check report, which is outside the repo. The rest of the prompt gave the run its rules: fix only these two issues, test first, the commit order, no visual change (every screenshot must stay the same, or the run stops and says why), the app on port 4313 with a data folder outside the repo, and no Railway or GitHub.
+
+```text
+THE TWO ISSUES (from an automated screen-reader check today; full details, elements and evidence in `$REPORT`, so read it first):
+
+1. **Dialog announcements are silent.** The two live regions `#announce` and `#alert` sit outside the dialogs. While any modal dialog is open, everything outside it is hidden from the accessibility tree, so the messages are never exposed to screen readers. Affected:
+   - the 390 px phone cart: cart total, quantity correction, "Placing your order…", the confirmation, "menu changed";
+   - the staff order panel: status change, "Enter a reason", the conflict message;
+   - the problems panel;
+   - the menu admin dish editor: refused-field alerts, "photo refused", the conflict message.
+
+   This breaks 001 FR-AX-02 at 390 px, 002 FR-AX-02, 004 FR-AX-03 and constitution principle II. Fix it so the messages are exposed while a dialog is open, e.g. a polite and an assertive live region inside each dialog, or moving the shared regions into the open dialog. Use whichever fits the existing code best, with the smallest change.
+
+2. **Focus is lost after a refused save.** The button is disabled while saving and focus isn't put back, so after a staff move conflict, Confirm cancel with no reason, or "menu changed" on `/` at both widths, focus drops to the body. Put focus back on a sensible element per the specs' focus rules: the field with the problem, or the button.
+```
+
+The requirements were already there (001 FR-AX-02, 002 FR-AX-02, 004 FR-AX-03 and constitution II), so no requirement changed. For issue 1 the run added tasks T339 and T340 in 001, T341 and T342 in 002, and T343 and T344 in 004, each test task before its code task, and one sentence in research R10 of 001 and R13 of 002 and 004.
+
+Issue 2 stopped before any task was written. The run first tried the fix on the side: on `/`, focus back on Place order, or on the cart heading when Place order is off; on `/staff`, focus back on the reason field, the pressed button, or the order heading when that button is gone. Then it ran the 12 refused states of the screenshot set. 8 of their review screenshots changed, each by the focus ring where focus now goes back: Not confirmed yet, Menu changed (conflict), Refused: closed and Refused: too many orders at 390, and staff Change refused and Conflict at 1280 and 390. `checkState` puts focus back where it was after its Tab walk, so a focused control always shows its ring in the screenshot, and a fix that leaves focus on the page body is no fix. The prompt says to stop when a screenshot can't stay the same, so the trial was taken out, and this branch has nothing for issue 2.
