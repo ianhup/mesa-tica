@@ -57,10 +57,27 @@ classDiagram
         }
     }
 
+    namespace M_MenuAdmin {
+        class MenuAdminPage {
+            <<page>>
+        }
+        class MenuAdminController {
+            <<controller>>
+            +listDishes()
+            +getHistory(code)
+            +addDish(fields, employee)
+            +saveDish(code, version, stockSeen, changes, employee)
+            +checkDish(dish, changes, today)
+        }
+    }
+
     class RestaurantStore {
         <<handler>>
         +readMenu()
         +readRestaurant()
+        +addDish(values, employee, at)
+        +updateDish(code, version, values, employee, at)
+        +readChanges(code)
     }
     class OrderStore {
         <<handler>>
@@ -88,18 +105,30 @@ classDiagram
     }
 
     namespace SavedData {
-        class Dish {
+        class ProblemNote {
             <<entity>>
-            +String code
-            +String name
-            +String description
-            +Integer price
-            +Boolean available
-            +List~String~ ingredients
-            +List~String~ tags
-            +Boolean containsNuts
-            +Integer stock
-            +Date endDate
+            +String text
+            +DateTime sentAt
+            +Boolean handled
+            +String handledBy
+            +DateTime handledAt
+        }
+        class DishChange {
+            <<entity>>
+            +String dishCode
+            +String field
+            +String oldValue
+            +String newValue
+            +String employeeId
+            +DateTime changedAt
+            +Integer version
+        }
+        class Employee {
+            <<entity>>
+            +String username
+            +String displayName
+            +String passwordHash
+            +Boolean onStaff
         }
         class Order {
             <<entity>>
@@ -113,11 +142,23 @@ classDiagram
             +String cancellationReason
             +DateTime customerConfirmedAt
         }
+        class Session {
+            <<entity>>
+            +String id
+            +String employeeId
+            +DateTime startedAt
+            +DateTime endsAt
+        }
         class OrderLine {
             <<entity>>
             +String dishName
             +Integer price
             +Integer quantity
+        }
+        class RefusedSignIn {
+            <<entity>>
+            +String address
+            +DateTime at
         }
         class StatusChange {
             <<entity>>
@@ -127,32 +168,19 @@ classDiagram
             +DateTime changedAt
             +String reason
         }
-        class ProblemNote {
+        class Dish {
             <<entity>>
-            +String text
-            +DateTime sentAt
-            +Boolean handled
-            +String handledBy
-            +DateTime handledAt
-        }
-        class Employee {
-            <<entity>>
-            +String username
-            +String displayName
-            +String passwordHash
-            +Boolean onStaff
-        }
-        class Session {
-            <<entity>>
-            +String id
-            +String employeeId
-            +DateTime startedAt
-            +DateTime endsAt
-        }
-        class RefusedSignIn {
-            <<entity>>
-            +String address
-            +DateTime at
+            +String code
+            +String name
+            +String description
+            +Integer price
+            +Boolean available
+            +List~String~ ingredients
+            +List~String~ tags
+            +Boolean containsNuts
+            +Integer stock
+            +Date endDate
+            +Integer version
         }
     }
 
@@ -160,16 +188,19 @@ classDiagram
     MenuPage ..> OrderingController : JSON
     StaffPage ..> StaffController : JSON
     TrackingPage ..> TrackingController : JSON
+    MenuAdminPage ..> MenuAdminController : JSON
     OrderingController --> OrderStore
     OrderingController --> RestaurantStore
     StaffController --> OrderStore
     StaffController --> StaffStore
     TrackingController --> OrderStore
-    RestaurantStore ..> Dish : reads
-    OrderStore ..> Order : saves
-    Order "1" *-- "1..*" OrderLine
-    Order "1" *-- "0..*" StatusChange
+    MenuAdminController --> RestaurantStore
+    StaffStore ..> RefusedSignIn : saves
     Order "1" *-- "0..*" ProblemNote
+    RestaurantStore ..> DishChange : saves
+    Order "1" *-- "1..*" OrderLine
+    OrderStore ..> Order : saves
     StaffStore ..> Employee : saves
     StaffStore ..> Session : saves
-    StaffStore ..> RefusedSignIn : saves
+    Order "1" *-- "0..*" StatusChange
+    RestaurantStore ..> Dish : saves
