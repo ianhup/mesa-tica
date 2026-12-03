@@ -1,5 +1,7 @@
-// npm run setup: migrate, then add the restaurant and the menu only if missing (research R19).
+// npm run setup: migrate, then add the restaurant, the menu and the staff accounts only if
+// missing (research R19; 002 research R11, contracts/staff-commands.md).
 import { openDb, migrate } from '../src/db.js';
+import { hashPassword } from '../src/staff/password.js';
 
 const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
@@ -28,10 +30,29 @@ const DISHES = [
   ['D3', 'Piña natural', 'Fresh pineapple drink, 350 mL.', 1500, 1, ['piña', 'water'], ['vegan', 'vegetarian', 'gluten free', 'nut free'], 0, 20, '2026-12-31'],
 ];
 
+// [username, displayName, variable]. A password is never printed, logged or saved in clear.
+const STAFF = [
+  ['luis', 'Luis', 'LUIS_PASSWORD'],
+  ['elena', 'Elena', 'ELENA_PASSWORD'],
+];
+
 const db = openDb();
 migrate(db);
 
 const isEmpty = (table) => db.prepare(`SELECT count(*) AS n FROM ${table}`).get().n === 0;
+
+// Hashed before the transaction: nothing may await inside it.
+const newStaff = [];
+const notes = [];
+for (const [username, displayName, variable] of STAFF) {
+  if (db.prepare('SELECT 1 FROM Employee WHERE username = ?').get(username)) continue;
+  const password = process.env[variable];
+  if (!password) {
+    notes.push(`${username} not created: set ${variable}.`);
+    continue;
+  }
+  newStaff.push([username, displayName, await hashPassword(password)]);
+}
 
 db.exec('BEGIN IMMEDIATE');
 try {
@@ -51,10 +72,17 @@ try {
       insert.run(code, name, desc, price, available, JSON.stringify(ingredients), JSON.stringify(tags), nuts, stock, endDate);
     }
   }
+  const addEmployee = db.prepare(
+    'INSERT OR IGNORE INTO Employee (username, displayName, passwordHash, onStaff) VALUES (?, ?, ?, 1)',
+  );
+  for (const [username, displayName, hash] of newStaff) {
+    if (addEmployee.run(username, displayName, hash).changes === 1) notes.push(`${username} created.`);
+  }
   db.exec('COMMIT');
 } catch (err) {
   db.exec('ROLLBACK');
   throw err;
 }
 db.close();
+for (const note of notes) console.log(note);
 console.log('setup done');

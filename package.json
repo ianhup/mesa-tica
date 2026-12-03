@@ -9,6 +9,7 @@
   "scripts": {
     "setup": "node scripts/setup.js",
     "start": "node src/server.js",
+    "remove-staff": "node scripts/remove-staff.js",
     "test": "node --test test/*.test.js",
     "test:browser": "playwright test"
   },

@@ -7,6 +7,8 @@ import { openDb } from './db.js';
 import { RestaurantStore } from './data/restaurant-store.js';
 import { OrderStore } from './data/order-store.js';
 import { OrderingController } from './ordering/ordering-controller.js';
+import { StaffStore } from './data/staff-store.js';
+import { StaffController, STATUSES } from './staff/staff-controller.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PUBLIC = path.join(ROOT, 'public');
@@ -30,7 +32,15 @@ const TYPES = {
 const started = Date.now();
 const testNow = process.env.TEST_NOW ? Date.parse(process.env.TEST_NOW) : null;
 if (Number.isNaN(testNow)) throw new Error('TEST_NOW is not a date');
-const now = () => new Date(testNow === null ? Date.now() : testNow + (Date.now() - started));
+let offset = 0; // moved forward by the test harness, only under TEST_NOW (002 research R14)
+const now = () => new Date(testNow === null ? Date.now() : testNow + (Date.now() - started) + offset);
+if (testNow !== null && process.send) {
+  process.on('message', (m) => {
+    if (!Number.isFinite(m?.advance)) return;
+    offset += m.advance;
+    process.send({ ok: true });
+  });
+}
 
 // Every file in public/ at startup, by URL path. Nothing else is ever served.
 const files = new Map();
@@ -39,35 +49,136 @@ for (const entry of fs.readdirSync(PUBLIC, { recursive: true, withFileTypes: tru
   if (!entry.isFile() || !type || entry.name.startsWith('.')) continue;
   const abs = path.join(entry.parentPath, entry.name);
   const urlPath = '/' + path.relative(PUBLIC, abs).split(path.sep).join('/');
-  files.set(urlPath === '/index.html' ? '/' : urlPath, { type, body: fs.readFileSync(abs) });
+  const served = { '/index.html': '/', '/staff.html': '/staff' }[urlPath] ?? urlPath;
+  files.set(served, { type, body: fs.readFileSync(abs) });
 }
 
 // { method, pattern, handler }. Patterns are paths with :name segments.
 // handler({ params, body, now, req }) returns { status = 200, json } (body is parsed JSON or undefined).
 // Later features add their routes here.
 const db = openDb();
-const ordering = new OrderingController({
-  restaurantStore: new RestaurantStore(db),
-  orderStore: new OrderStore(db),
-  now,
-});
+const restaurantStore = new RestaurantStore(db);
+const orderStore = new OrderStore(db);
+const staffStore = new StaffStore(db);
+const ordering = new OrderingController({ restaurantStore, orderStore, now });
+const staff = new StaffController({ orderStore, staffStore, now, timeZone: restaurantStore.readRestaurant().timeZone });
+
+const isObject = (v) => typeof v === 'object' && v !== null && !Array.isArray(v);
 
 const SUBMISSION_ID = /^[A-Za-z0-9_-]{16,64}$/;
 
 // POST /api/orders: 400 for a bad body, 200 with the order, 422 with the refusal.
 // Fields other than submissionId and items are ignored (no personal data is ever read).
 function postOrder({ body }) {
-  const isObject = typeof body === 'object' && body !== null && !Array.isArray(body);
-  if (!isObject || typeof body.submissionId !== 'string' || !SUBMISSION_ID.test(body.submissionId)) {
+  if (!isObject(body) || typeof body.submissionId !== 'string' || !SUBMISSION_ID.test(body.submissionId)) {
     return { status: 400, json: { reason: 'bad_request' } };
   }
   const { order, refusal } = ordering.placeOrder(body.submissionId, body.items);
   return order ? { json: order } : { status: 422, json: refusal };
 }
 
+// --- Staff (002 contracts/staff-api.md) ---
+
+// Railway sets RAILWAY_ENVIRONMENT_NAME on every deploy, and only there (research R1).
+const ON_RAILWAY = Boolean(process.env.RAILWAY_ENVIRONMENT_NAME);
+const COOKIE = 'mesa_staff';
+const SESSION_SECONDS = 8 * 3600;
+const setCookie = (value, maxAge) =>
+  `${COOKIE}=${value}; Path=/api/staff; HttpOnly; SameSite=Strict; Max-Age=${maxAge}${ON_RAILWAY ? '; Secure' : ''}`;
+const readCookie = (req) =>
+  req.headers.cookie?.split(/;\s*/).find((c) => c.startsWith(`${COOKIE}=`))?.slice(COOKIE.length + 1) || null;
+
+// research R4: the Origin header must be there and name this host.
+function sameOrigin(req) {
+  try {
+    return new URL(req.headers.origin).host === req.headers.host;
+  } catch {
+    return false;
+  }
+}
+
+// research R3: on Railway the last X-Forwarded-For entry, the one its edge adds.
+function clientAddress(req) {
+  const forwarded = ON_RAILWAY && req.headers['x-forwarded-for']?.split(',').at(-1).trim();
+  return forwarded || req.socket.remoteAddress;
+}
+
+const isField = (v) => typeof v === 'string' && v.length >= 1 && v.length <= 200;
+
+async function postSignIn({ body, req }) {
+  if (!isObject(body) || !isField(body.username) || !isField(body.password)) {
+    return { status: 400, json: { reason: 'bad_request' } };
+  }
+  const out = await staff.signIn(body.username, body.password, clientAddress(req));
+  if (out.refusal) return { status: out.refusal === 'too_many_tries' ? 429 : 401, json: { reason: out.refusal } };
+  return { json: { displayName: out.displayName }, headers: { 'Set-Cookie': setCookie(out.sessionId, SESSION_SECONDS) } };
+}
+
+function postSignOut({ req }) {
+  const id = readCookie(req);
+  if (id) staff.signOut(id);
+  return { status: 204, headers: { 'Set-Cookie': setCookie('', 0) } };
+}
+
+function getOrders({ req }) {
+  const filter = new URL(req.url, 'http://x').searchParams.get('filter') ?? 'active';
+  const board = staff.listOrders(filter);
+  return board ? { json: board } : { status: 400, json: { reason: 'bad_request' } };
+}
+
+// Order numbers are whole numbers from 1; anything else is no such order.
+const orderNumber = (s) => (/^[1-9]\d{0,15}$/.test(s) ? Number(s) : null);
+
+function getOrder({ params }) {
+  const n = orderNumber(params.number);
+  const order = n && staff.getOrder(n);
+  return order ? { json: order } : { status: 404, json: { reason: 'not_found' } };
+}
+
+// 400 unless version is a whole number and to a status; the employee comes from the session only.
+function postStatus({ params, body, session }) {
+  if (!isObject(body) || !Number.isSafeInteger(body.version) || !STATUSES.includes(body.to)) {
+    return { status: 400, json: { reason: 'bad_request' } };
+  }
+  const n = orderNumber(params.number);
+  if (!n) return { status: 404, json: { reason: 'not_found' } };
+  const { order, refusal } = staff.changeStatus(n, body.version, body.to, body.reason, session.employee.username);
+  if (order) return { json: order };
+  const status = { not_found: 404, conflict: 409 }[refusal.reason] ?? 422;
+  return { status, json: refusal };
+}
+
+function getProblems() {
+  return { json: staff.listProblems() };
+}
+
+// 200 with who and when, 409 when someone marked it first (FR-B4-07), 404 for no such note.
+function postHandled({ params, session }) {
+  const id = orderNumber(params.id); // note ids are whole numbers from 1 too
+  const out = id && staff.markHandled(id, session.employee.username);
+  if (!out) return { status: 404, json: { reason: 'not_found' } };
+  if (out.refusal) return { status: 409, json: { reason: out.refusal, handledBy: out.note.handledBy, handledTime: out.note.handledTime } };
+  return { json: out.note };
+}
+
+// A live session, or null: the row exists, its employee is on the staff, and it hasn't ended (research R1).
+function liveSession(req) {
+  const id = readCookie(req);
+  const session = id && staffStore.findSession(id);
+  return session && session.endsAt > now().toISOString() ? session : null;
+}
+
+// signedIn: the route needs a live session, which the handler gets as session.
 const routes = [
   { method: 'GET', pattern: '/api/menu', handler: () => ({ json: ordering.getMenu() }) },
   { method: 'POST', pattern: '/api/orders', handler: postOrder },
+  { method: 'POST', pattern: '/api/staff/sign-in', handler: postSignIn },
+  { method: 'POST', pattern: '/api/staff/sign-out', handler: postSignOut },
+  { method: 'GET', pattern: '/api/staff/orders', handler: getOrders, signedIn: true },
+  { method: 'GET', pattern: '/api/staff/orders/:number', handler: getOrder, signedIn: true },
+  { method: 'POST', pattern: '/api/staff/orders/:number/status', handler: postStatus, signedIn: true },
+  { method: 'GET', pattern: '/api/staff/problems', handler: getProblems, signedIn: true },
+  { method: 'POST', pattern: '/api/staff/problems/:id/handled', handler: postHandled, signedIn: true },
 ];
 
 function match(pattern, urlPath) {
@@ -115,8 +226,8 @@ async function handle(req, res) {
   const isApi = urlPath.startsWith('/api/');
   let pattern = '*';
 
-  const send = (status, body, type = 'application/json; charset=utf-8') => {
-    const headers = { ...HEADERS, 'Content-Type': type };
+  const send = (status, body, type = 'application/json; charset=utf-8', extra = {}) => {
+    const headers = { ...HEADERS, 'Content-Type': type, ...extra };
     if (isApi) headers['Cache-Control'] = 'no-store';
     res.writeHead(status, headers);
     res.end(body);
@@ -127,6 +238,10 @@ async function handle(req, res) {
   try {
     const text = method === 'GET' ? '' : await readBody(req);
     if (text === null) return json(413, { reason: 'too_large' });
+    // Every staff change must come from this site, before anything runs (FR-B1-21).
+    if (urlPath.startsWith('/api/staff/') && method !== 'GET' && !sameOrigin(req)) {
+      return json(403, { reason: 'cross_site' });
+    }
 
     const file = files.get(urlPath);
     if (file) {
@@ -142,8 +257,11 @@ async function handle(req, res) {
       pathMatched = true;
       pattern = route.pattern;
       if (route.method !== method) continue;
-      const out = await route.handler({ params, body: parseJson(text), now, req });
-      return json(out.status ?? 200, out.json);
+      const session = route.signedIn ? liveSession(req) : null;
+      if (route.signedIn && !session) return json(401, { reason: 'signed_out' });
+      const out = await route.handler({ params, body: parseJson(text), now, req, session });
+      const body = out.json === undefined ? '' : JSON.stringify(out.json);
+      return send(out.status ?? 200, body, undefined, out.headers);
     }
     if (pathMatched) return json(405, { reason: 'method_not_allowed' });
     return json(404, { reason: 'not_found' });

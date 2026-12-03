@@ -35,12 +35,16 @@ const MENU = [
   dish('D3', 'Piña natural', 'Fresh pineapple drink, 350 mL.', 1500, true, ['piña', 'water'], ['vegan', 'vegetarian', 'gluten free', 'nut free'], false, 20, '2026-12-31'),
 ];
 
-test('setup migrates to version 1 and seeds the restaurant and the 12 dishes', () => {
+test('setup migrates to version 2 and seeds the restaurant and the 12 dishes', () => {
   const dataDir = makeDataDir();
   runSetup(dataDir);
   const db = openDb(dataDir);
   try {
-    assert.equal(db.prepare('PRAGMA user_version').get().user_version, 1);
+    assert.equal(db.prepare('PRAGMA user_version').get().user_version, 2);
+    const tables = db.prepare("SELECT name FROM sqlite_schema WHERE type = 'table'").all().map((t) => t.name);
+    for (const t of ['Employee', 'Session', 'RefusedSignIn', 'StatusChange', 'ProblemNote']) {
+      assert.ok(tables.includes(t), `table ${t} exists`);
+    }
     const store = new RestaurantStore(db);
     assert.deepStrictEqual(store.readRestaurant(), RESTAURANT);
     assert.deepStrictEqual(store.readMenu(), MENU);
@@ -65,7 +69,7 @@ test('setup run a second time changes nothing', () => {
     assert.equal(menu[0].price, 9999);
     assert.deepStrictEqual(store.readRestaurant(), RESTAURANT);
     assert.equal(db.prepare('SELECT count(*) AS n FROM Restaurant').get().n, 1);
-    assert.equal(db.prepare('PRAGMA user_version').get().user_version, 1);
+    assert.equal(db.prepare('PRAGMA user_version').get().user_version, 2);
   } finally {
     db.close();
   }
