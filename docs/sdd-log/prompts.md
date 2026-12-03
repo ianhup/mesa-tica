@@ -472,3 +472,90 @@ Sample of 10 tasks:
 | T103 | The version check and the history inside one transaction |
 | T111 | A note is marked handled only once |
 | T118 | The command that takes an employee off the staff |
+
+### 5.3 Order tracking
+
+Branch: `04-tasks-tracking`, a headless Claude Code run (`claude -p`) from one script while I was away.
+
+```text
+/speckit-tasks Make the tasks for order tracking (specs/003-order-tracking). It is built after staff orders, so it starts where specs/002-staff-orders/tasks.md ends and does not repeat what 001 and 002 already set up. Every requirement's test comes before its code, as the constitution says. Group the tasks by story with the labels C1 to C5, so each story can be built and checked on its own, and mark the tasks that can run in parallel.
+```
+
+Context: the order tracking plan, research, data model, contract and quickstart, and the staff orders tasks it continues. The script ran it on 2026-11-29, from 16:44 to 16:49.
+
+Default output (`91f66a8`): `tasks.md` with 47 tasks, T125 to T171: 1 to check the starting point, 6 for the shared base, then C1 (8), C2 (6), C3 (5), C4 (6), C5 (9) and 6 for polish. 27 can run in parallel. Every FR and SC in the spec appears in a task. It adds no migration, no new table and no new library.
+
+What I changed after the default: nothing yet. Analyze, in the next section, checks these tasks. The run made three choices of its own, still to be checked. The stories are built in order: C1, then C2 and C3, then C4 and C5. The SC-001 load test is in C1, because C1 builds the server side it checks. C1 sends every field from the start, and each later story fills in its own.
+
+Sample of 10 tasks:
+
+| Task | What it shows |
+|---|---|
+| T130 | The usability test is written before any page code |
+| T131 | All 16 tracking screens get the shared checks at both widths |
+| T132 | Tests first: every wrong link gets the same "not found" |
+| T141 | When checks fail, the page warns but keeps the last status |
+| T147 | A cancel reason with code in it shows as plain text |
+| T151 | Two taps at once on 100 orders save one time each |
+| T154 | "I got it" is checked and saved in one transaction |
+| T157 | A name or phone sent with a note is stored nowhere |
+| T164 | A labelled form whose messages screen readers read out |
+| T167 | Reference images only after I approve the screenshots |
+
+### 5.4 Menu admin
+
+Branch: `04-tasks-menu-admin`, a headless Claude Code run (`claude -p`) from one script while I was away.
+
+```text
+/speckit-tasks Make the tasks for menu admin (specs/004-menu-admin). It is built after order tracking, so it starts where specs/003-order-tracking/tasks.md ends and does not repeat what 001 to 003 already set up. Every requirement's test comes before its code, as the constitution says. Group the tasks by story with the labels M1 to M5, so each story can be built and checked on its own, and mark the tasks that can run in parallel.
+```
+
+Context: the menu admin plan, research, data model, contract and quickstart, and the order tracking tasks it continues. The script ran it on 2026-11-29, from 16:49 to 16:58.
+
+Default output (`a29a299`): `tasks.md` with 57 tasks, T172 to T228: 1 to check the starting point, 8 for the shared base, then M1 (8), M2 (9), M5 (8), M3 (5), M4 (10) and 8 for polish. 32 can run in parallel. Every FR and SC in the spec appears in a task. The stories go in priority order, so M5 comes before M3 and M4.
+
+What I changed after the default: nothing yet. Analyze, in the next section, checks these tasks. The run made three choices of its own, still to be checked. A tag given twice is refused as an unknown tag (T216). An end date that is not a real day is refused as a bad request (T208). The long-text checks on the menu, board and tracking pages wait for the design feature.
+
+Sample of 10 tasks:
+
+| Task | What it shows |
+|---|---|
+| T174 | Test first: migration step 3 keeps the orders already placed |
+| T180 | All 23 menu admin screens get the shared checks |
+| T183 | Sold out, ended, nuts and tags in words, not color alone |
+| T190 | A change from another website is refused, even signed in |
+| T194 | Each dish save is checked and written in one transaction |
+| T198 | 100 pairs of saves at once: one saved, one refused |
+| T201 | One history entry per changed field: old, new, who, when |
+| T206 | Tests first: a dish ends at midnight, Costa Rica time |
+| T211 | Tests: placed orders keep the old dish name and price |
+| T224 | Reference images only after I approve the List screenshots |
+
+### 5.5 Design
+
+Branch: `04-tasks-design`, a headless Claude Code run (`claude -p`) from one script while I was away.
+
+```text
+/speckit-tasks Make the tasks for the design (specs/005-design-system). It is built last, after menu admin, so it starts where specs/004-menu-admin/tasks.md ends. The earlier features already started tokens.css, parts.css and the browser checks; these tasks finish them, and add the long-text set to every page now that menu admin can make those dishes. Every requirement's test comes before its code, as the constitution says. Group the tasks by story with the labels D1 to D6, so each story can be built and checked on its own, and mark the tasks that can run in parallel.
+```
+
+Context: the design plan, research, data model, three contracts and quickstart, the menu admin tasks it continues, and the parts of `tokens.css`, `parts.css` and the browser checks that the earlier features built. The script ran it on 2026-11-29, from 16:58 to 17:05.
+
+Default output (`6922129`): `tasks.md` with 49 tasks, T229 to T277: 1 to check the starting point, 4 for the shared base, then D1 (5), D2 (7), D3 (9), D4 (4), D5 (7), D6 (6) and 6 for polish. 34 can run in parallel. D3 adds the long-text set to the menu, tracking and staff tests (T246 to T248). The earlier features built most of the CSS, so a test that passes on its first run has its rule taken out once, to see it fail. Not every FR and SC has a task here: 8 are left to the browser checks from customer ordering that every page test runs, and FR-D5-02 (no blank page in any state) is only in the last task, which checks that every ID has a test.
+
+What I changed after the default: nothing yet. Analyze, in the next section, checks these tasks. The run made six choices of its own, still to be checked. The 11 icon files are in the shared base, because four stories use them. The check for outside links lets the SVG `xmlns` line through and skips JS comments. The grayscale screenshot test turns off the page's security rules for that one test, since they block inline styles. The confirm dialog gets no motion, because FR-D6-01 does not list it. The spacing rule also allows `auto`, `--band-height` and `--bar-height`, which the data model's wording does not (T234). An order the long-text menu test places gets #100000 or higher, past the spec's longest number, #99999.
+
+Sample of 10 tasks:
+
+| Task | What it shows |
+|---|---|
+| T230 | Test first: icon files are only shapes, with no color |
+| T234 | Tests: nothing loads from another website, not even fonts |
+| T235 | The painted band is hidden from screen readers and never moves |
+| T239 | Status labels in grayscale, for me to tell apart by eye |
+| T240 | Dialogs keep keyboard focus inside and give it back |
+| T246 | The menu's screens checked again with the longest texts |
+| T255 | On a small phone, the status shows without scrolling |
+| T259 | A test that the 78 screen states match the spec |
+| T266 | Every color pair is tested for readable contrast |
+| T274 | New reference images only after I approve all 16 again |
