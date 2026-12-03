@@ -1,0 +1,20 @@
+%%{init: {"fontFamily": "arial", "sequence": {"actorMargin": 50, "messageMargin": 40, "noteMargin": 12, "boxMargin": 10, "labelBoxWidth": 75, "mirrorActors": false, "showSequenceNumbers": false, "actorFontFamily": "arial", "noteFontFamily": "arial", "messageFontFamily": "arial", "actorFontSize": 18, "messageFontSize": 18, "noteFontSize": 17}, "themeCSS": ".messageText,.loopText,.loopText tspan,.sectionTitle,.sectionTitle tspan{stroke:#fff;stroke-width:10px;stroke-linejoin:round;paint-order:stroke}"}}%%
+sequenceDiagram
+    actor Helen
+    participant TP as TrackingPage
+    participant TC as TrackingController
+    participant OS as OrderStore
+
+    Helen->>TP: Write a problem note, Send
+    TP->>TC: sendNote(token, text)
+    critical One transaction
+        TC->>OS: findByToken(token)
+        OS-->>TC: status, note if any
+        TC->>TC: canSendNote(order, now)
+        opt Allowed, no note yet
+            TC->>OS: saveNote(number, text, at)
+        end
+    end
+    TC-->>TP: the note, or 422 + status
+    TP-->>Helen: "Sent", or status + text kept
+    Note right of OS: Ready, or Collected<br/>today. One note per<br/>order, 1 to 200<br/>characters.

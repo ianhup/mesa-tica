@@ -1,6 +1,6 @@
 # Mesa Tica diagrams
 
-Twelve Mermaid diagrams: one context model, one architecture diagram, one class diagram, and one sequence diagram for each of the nine Project 1 stories. The stories and their requirements are in `../context/one-pagers/` (A, B and C).
+Fourteen Mermaid diagrams: one context model, one architecture diagram, one class diagram, and one sequence diagram for each of the nine Project 1 stories, plus C4 and C5 for the two tracking stories that Project 3 added (specs/003-order-tracking). The stories and their requirements are in `../context/one-pagers/` (A, B and C).
 
 How to read them:
 
@@ -50,7 +50,7 @@ How to read them:
 - **Shared database handlers.** `RestaurantStore`, `OrderStore` and `StaffStore`.
 - **Saved data.** `Dish`, `Order`, `OrderLine`, `StatusChange`, `ProblemNote`, `Employee`, `Session` and `RefusedSignIn`.
 
-Project 3 added fields for the approved additions in the constitution: `Dish` got `ingredients`, `tags`, `stock` and `endDate`, `Order` got `customerConfirmedAt` for the "I got it" tap, and `ProblemNote` is new. Their methods come from each feature's plan.
+Project 3 added fields for the approved additions in the constitution: `Dish` got `ingredients`, `tags`, `stock` and `endDate`, `Order` got `customerConfirmedAt` for the "I got it" tap, and `ProblemNote` is new. Their methods come from each feature's plan. The tracking plan (specs/003-order-tracking) added `TrackingController.confirmPickup(token)`, `sendNote(token, text)` and `canSendNote(order, now)`, and `OrderStore.saveConfirmation(number, at)` and `saveNote(number, text, at)`.
 
 Each class lists the methods the sequences call, plus the ones a feature plan added. C sits between A and B, so the shared `OrderStore` is in the middle and no lines cross.
 
@@ -72,7 +72,7 @@ Each class lists the methods the sequences call, plus the ones a feature plan ad
 
 **Why it is valuable.** It is the one list of names every sequence uses, so the code can have one class or function for each. Controllers and database handlers are classes too, as the assignment asks.
 
-**Covers.** All stories. Group A for A1–A3, group B for B1–B3, group C for C1–C3, and the shared handlers and saved data.
+**Covers.** All stories. Group A for A1–A3, group B for B1–B3, group C for C1–C5, and the shared handlers and saved data.
 
 ## A1-browse-menu
 
@@ -180,8 +180,11 @@ Each class lists the methods the sequences call, plus the ones a feature plan ad
 
 **What it shows.** The tracking page asks for the status every 2 seconds and shows the last successful check time. When a check fails, it shows an "updates unavailable" warning. The warning clears only after the next successful check.
 
-**Not drawn.** A check that takes more than 5 seconds counts as failed.
+**Not drawn.**
 
+- A check that takes more than 5 seconds counts as failed.
+- The warning also shows when the last successful check is more than 5 seconds old, for example when Helen comes back to a page that was in the background. The page then checks right away.
+- A missing or unknown token answers 404 once, and the page stops checking.
 **Why it is valuable.** Helen can never mistake an old status for the current one.
 
 **Covers.** One-pager C, story C2.
@@ -196,9 +199,43 @@ Each class lists the methods the sequences call, plus the ones a feature plan ad
 **Not drawn.**
 
 - Received or Preparing: not ready yet, no collection instructions.
-- Collected: nothing left to do.
+- Collected: no collection instructions. Since Project 3 it can still have the note field (C5).
+- Ready also offers "I got it" (C4), and Ready or Collected today the note field (C5).
 - Payment is at collection.
 
 **Why it is valuable.** It shows which data each status needs and where that data comes from.
 
 **Covers.** One-pager C, story C3.
+
+## C4-confirm-pickup
+
+**What it shows.** Helen taps "I got it" on a Ready order. In one transaction the server reads the order by its token. Still Ready: `saveConfirmation` saves the time of the tap. No longer Ready: nothing is saved. Helen gets the thanks with the time of the first tap, or the current status.
+
+**Not drawn.**
+
+- The tap never changes the status or the version. Only staff mark the order Collected, and the staff page shows the tap.
+- A second tap, from the same phone or another, saves nothing and returns the first tap's time (200).
+- A refused tap answers 422 with the current tracking answer, so the page shows, for example, Cancelled and the reason.
+- No answer: the page says "Not sent. Try again." and keeps the button.
+
+**Why it is valuable.** It shows that the customer's tap only confirms and can never move the order.
+
+**Covers.** specs/003-order-tracking, new story C4 (approved Project 3 addition).
+
+## C5-send-note
+
+**What it shows.** Helen writes a problem note and sends it. In one transaction the server reads the order and its note by the token, `canSendNote(order, now)` checks the status and the day, and if it is allowed and there is no note yet, `saveNote` saves it. Helen sees her note and "Sent", or the current status with her text kept.
+
+**Not drawn.**
+
+- **When a note is allowed.** Ready, or Collected on the same restaurant day. Received, Preparing, Cancelled and Collected on an earlier day are refused (422) with the current status.
+- **The text.** 1 to 200 characters after trimming, checked before the transaction. No name, phone or email is asked for.
+- **One note per order.** The same text sent again returns the saved note (200). Different text is refused (422). Nothing is saved twice.
+- `getTracking` also calls `canSendNote(order, now)` to decide whether the page shows the note field.
+- When staff mark the note handled, the next check (C2) says "The restaurant has seen your note", with no staff name.
+- Collected on an earlier day with no note: the page shows the restaurant contact in place of the note field.
+- No answer: the page says "Not sent. Try again." and keeps the text.
+
+**Why it is valuable.** It shows the one place a customer can write to the restaurant, and the rules that keep it to one short note per order.
+
+**Covers.** specs/003-order-tracking, new story C5 (approved Project 3 addition).
