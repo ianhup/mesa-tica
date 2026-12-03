@@ -101,6 +101,35 @@ What I changed after the default (`af8b831`):
 | Q1: Collected and Cancelled show only today's orders; active orders show whatever day they were placed (new FR-B1-18) | Short lists that match a shift, but an order left Ready at closing must not disappear. |
 | Q2: a Sign out control that ends the sign-in at once | On a shared counter computer, the next person must not act under the last person's name. |
 
+### 2.3 Order tracking
+
+Branch: `02-spec-tracking`. Output: `specs/003-order-tracking/spec.md`.
+
+```text
+/speckit-specify Order tracking for Mesa Tica. This is one-pager C (docs/project2/context/one-pagers/C.md) and stories C1 to C3. A customer opens the private link from their confirmation and follows the order until pickup. What I want:
+- The private link opens only that order, with no sign-in. A wrong or broken link shows no order at all.
+- The page shows the order number, the items and quantities, the total, the time it was placed and the status.
+- The status updates on its own, with the time of the last check. If updates stop, the page says updates are unavailable, so an old status never looks current.
+- Each status says what it means. Ready shows the pickup instructions and that payment is at pickup. Cancelled shows the reason the staff wrote and the restaurant's contact.
+- The page never shows staff names.
+- When the order is Ready, the customer can tap "I got it". It only confirms; staff still mark the order Collected.
+- Once the order is Ready or Collected, the customer can send a short problem note, for example if something was missing. When staff mark it handled, the page says "The restaurant has seen your note".
+- The link keeps working after the order is Collected or Cancelled.
+Write every requirement as "The system shall" or "The system shall not".
+```
+
+Context: one-pager C from Project 1, the C1 to C3 diagrams with their Not drawn lists, the tracking rows of the Project 2 build brief, the constitution's approved additions, and the customer ordering and staff specs (the tracking link comes from ordering, the "seen" message from the staff clarify).
+
+Default output (`6149ce3`): 47 requirements in five stories. C1 to C3 come from one-pager C, C4 ("I got it") and C5 (problem notes) are new. It asked two questions about problem notes.
+
+What I changed after the default (`0546bc9`):
+
+| Change | Why |
+|---|---|
+| Q1: one problem note per order | The constitution says a customer can send one, and 200 characters is enough to say what went wrong. |
+| Q2: a note can be sent until the end of the day the order was collected | It matches the staff board, which shows only today's Collected orders. |
+| After that window, the page shows the restaurant's contact in place of the note field (new FR-C5-11) | Without it, a problem found the next morning has no way to be reported from the page. |
+
 ## 3. Clarify
 
 ### 3.1 Customer ordering
@@ -140,4 +169,20 @@ Five questions. I took the recommended answer each time, after checking each one
 | 3 | Does Mark collected ask before it saves? | B: "Mark #12 collected?" with Confirm and Go back | Collected is final, so one slip on a busy counter cannot be undone. |
 | 4 | Are wrong sign-ins limited? | B: 10 wrong tries from one network address in 15 minutes block it for 15 minutes; usernames never lock | It stops guessing, and a stranger cannot lock Luis out by typing his username. |
 | 5 | How does a card show the time of an order from an earlier day? | B: "Yesterday 20:55" or "27 Nov 20:55" | An old forgotten order must not look new. |
+
+### 3.3 Order tracking
+
+Branch: `02-spec-tracking`, same Claude Code session as the spec.
+
+```text
+/speckit-clarify Look for anything in the order tracking spec that is still unclear and would change what we store, what the customer sees, or the tests we write.
+```
+
+It asked three questions and then said nothing else was unclear (`b0b15a6`).
+
+| # | Question | My answer | Why |
+|---|---|---|---|
+| 1 | Does the page show when the order reached its status? | A: the current status only ("Ready since 11:25"), no staff names | Helen can tell if her food has been waiting, with one time and nothing about staff. |
+| 2 | What shows when the page comes back from the background? | A: check at once, and warn if the last check is over 5 seconds old | An old status must never look current, even for a moment. |
+| 3 | Do "I got it" and Send work while updates are unavailable? | A: yes, with "Not sent. Try again." if they fail | Signal at a counter is often bad, and the server still checks the real status when they arrive. |
 
