@@ -41,13 +41,15 @@ How to read them:
 
 ## 03-class: class diagram
 
-**What it shows.** The 14 classes the sequences use, grouped by module:
+**What it shows.** The 15 classes the sequences use, grouped by module:
 
 - **A ordering.** `MenuPage`, `Cart` and `OrderingController`.
 - **C tracking.** `TrackingPage` and `TrackingController`.
 - **B staff queue.** `StaffPage` and `StaffController`.
 - **Shared database handlers.** `RestaurantStore`, `OrderStore` and `StaffStore`.
-- **Saved data.** `Dish`, `Order`, `OrderLine` and `StatusChange`.
+- **Saved data.** `Dish`, `Order`, `OrderLine`, `StatusChange` and `ProblemNote`.
+
+Project 3 added fields for the approved additions in the constitution: `Dish` got `ingredients`, `tags`, `stock` and `endDate`, `Order` got `customerConfirmedAt` for the "I got it" tap, and `ProblemNote` is new. Their methods come from each feature's plan.
 
 Each class lists only the methods the sequences call. C sits between A and B, so the shared `OrderStore` is in the middle and no lines cross.
 

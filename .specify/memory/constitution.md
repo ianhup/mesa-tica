@@ -1,50 +1,167 @@
-# [PROJECT_NAME] Constitution
-<!-- Example: Spec Constitution, TaskFlow Constitution, etc. -->
+<!--
+Sync Impact Report
+- Version change: 1.1.0 → 1.1.1 (PATCH: wording only)
+- Changed: every section rewritten in plainer words, with the same rules and the same numbers.
+  Principle titles: I. Tests First, II. Everyone Can Use It, III. Customer Privacy,
+  IV. Simple Stack, V. A Good Look, Desktop First. "Development Workflow and Quality Gates"
+  is now "How Each Feature Is Built".
+- Added sections: none
+- Removed sections: none
+- Templates: not modified.
+- Follow-up TODOs: none.
+
+Earlier: 1.0.0 → 1.1.0 shall wording, one owner, the screen reader pass once per page, and the
+approved Project 3 additions. Template → 1.0.0, the first version from /speckit-constitution.
+-->
+# Mesa Tica Constitution
+
+These are the rules for building Mesa Tica. Every spec, plan, task and line of code follows them.
 
 ## Core Principles
 
-### [PRINCIPLE_1_NAME]
-<!-- Example: I. Library-First -->
-[PRINCIPLE_1_DESCRIPTION]
-<!-- Example: Every feature starts as a standalone library; Libraries must be self-contained, independently testable, documented; Clear purpose required - no organizational-only libraries -->
+### I. Tests First (no exceptions)
 
-### [PRINCIPLE_2_NAME]
-<!-- Example: II. CLI Interface -->
-[PRINCIPLE_2_DESCRIPTION]
-<!-- Example: Every library exposes functionality via CLI; Text in/out protocol: stdin/args → stdout, errors → stderr; Support JSON + human-readable formats -->
+- Every requirement shall have at least one test, and the test names the requirement ID it
+  checks.
+- The test shall be written first and run to see it fail. Then the code is written until the
+  test passes, and it is cleaned up while the tests stay green.
+- Functional requirements shall be checked by automated tests with `node --test`.
+- The other requirements shall be checked too. Speed, freshness, reliability, two people
+  acting at the same time, and who is allowed to do what are checked by scripts. The ones that
+  need real people, like the usability targets in one-pagers A and C, get a written test
+  procedure with a pass mark, also written before the code.
+- A requirement without a test is not done. A test that never failed proves nothing, so it
+  shall be rewritten.
 
-### [PRINCIPLE_3_NAME]
-<!-- Example: III. Test-First (NON-NEGOTIABLE) -->
-[PRINCIPLE_3_DESCRIPTION]
-<!-- Example: TDD mandatory: Tests written → User approved → Tests fail → Then implement; Red-Green-Refactor cycle strictly enforced -->
+Why: writing the test first is the only way to know each "shall" really works.
 
-### [PRINCIPLE_4_NAME]
-<!-- Example: IV. Integration Testing -->
-[PRINCIPLE_4_DESCRIPTION]
-<!-- Example: Focus areas requiring integration tests: New library contract tests, Contract changes, Inter-service communication, Shared schemas -->
+### II. Everyone Can Use It
 
-### [PRINCIPLE_5_NAME]
-<!-- Example: V. Observability, VI. Versioning & Breaking Changes, VII. Simplicity -->
-[PRINCIPLE_5_DESCRIPTION]
-<!-- Example: Text I/O ensures debuggability; Structured logging required; Or: MAJOR.MINOR.BUILD format; Or: Start simple, YAGNI principles -->
+- Every page shall meet WCAG 2.2 level AA: the menu (`/`), the staff page (`/staff`), the
+  tracking page (`/track/{token}`) and any page a feature adds.
+- Everything shall work with only a keyboard. The tab order makes sense, focus is always
+  visible, focus never gets stuck, and nothing needs a mouse, hover or drag.
+- Every page shall work with a screen reader: real HTML elements first, a label on every
+  control, headings in order, `lang="en"`, and text for every image that means something.
+- When something changes without a page load, the screen reader shall say it, through an ARIA
+  live region or by moving focus. For example: the cart total, the Copy link result, the order
+  status, the "updates unavailable" warning, a conflict message, or a new order in the queue.
+- Text contrast shall be at least 4.5:1, or 3:1 for large text and controls. Color shall not be
+  the only way to show meaning. Animations shall follow `prefers-reduced-motion`.
+- Each feature shall record a keyboard-only pass for every page it touches, next to the
+  automated checks. The screen reader pass (VoiceOver) is done once per page before the hand-in.
 
-## [SECTION_2_NAME]
-<!-- Example: Additional Constraints, Security Requirements, Performance Standards, etc. -->
+Why: customers and staff use phones, tablets and computers in a hurry, and nobody should be
+left out.
 
-[SECTION_2_CONTENT]
-<!-- Example: Technology stack requirements, compliance standards, deployment policies, etc. -->
+### III. Customer Privacy
 
-## [SECTION_3_NAME]
-<!-- Example: Development Workflow, Review Process, Quality Gates, etc. -->
+- The system shall not ask customers for their name, phone number, email, address or anything
+  else that says who they are, and shall not store it. Customers order as guests, with no
+  accounts.
+- Tracking tokens shall come from `node:crypto` with at least 128 bits of randomness. The token
+  is the only key to an order. An order number alone shall open nothing, and a missing or wrong
+  token shall show no order data.
+- Tracking links shall stay private. Responses for `/track/{token}` shall send
+  `Referrer-Policy: no-referrer` and `Cache-Control: no-store`. These pages shall not load
+  anything from other sites (scripts, fonts, images or analytics), and tokens shall never be
+  written to logs.
+- The tracking page shall not show staff names or anything more than C1 to C3 need.
+- Staff passwords shall be saved only as salted hashes, using `scrypt` from `node:crypto`.
+  Staff sessions use HttpOnly cookies.
 
-[SECTION_3_CONTENT]
-<!-- Example: Code review requirements, testing gates, deployment approval process, etc. -->
+Why: the private link is the customer's only protection, so nothing can leak it.
+
+### IV. Simple Stack
+
+- The app uses Node 24 and its built-in modules only: `node:http` for the server,
+  `node:sqlite` for one SQLite file, `node:crypto` for tokens and hashes, and `node:test` with
+  `node:assert` for tests. Pages are plain HTML, CSS and JavaScript, with no build step.
+- The app shall have zero npm dependencies at runtime. No frameworks, no ORMs and no CSS
+  frameworks.
+- A tool used only during development may be added only when nothing built in can do the job.
+  The plan shall explain why in its Complexity Tracking table, and I approve it first.
+- No outside services: no payments, email, SMS, push notifications or hosted analytics. The
+  staff page and the tracking page check the server every 2 seconds, like in Project 2.
+
+Why: every library is code I did not write, and I would still have to trust it, update it and
+explain it.
+
+### V. A Good Look, Desktop First
+
+- The design counts as much as the features. A feature that works but looks unfinished is not
+  done.
+- Each page shall be designed and built for desktop first (1280 px wide), and then adapted to
+  mobile (390 px wide). Both shall ship, with no sideways scrolling, no cut-off text, and touch
+  targets of at least 44 × 44 px on mobile.
+- Colors, text sizes and spacing shall come from one shared set of CSS custom properties, so
+  every page looks like the same product. Fonts shall be system fonts or self-hosted (see III).
+- Every spec shall describe each screen's states, not only when everything goes right: empty,
+  loading, error, closed, stale, conflict, Ready and Cancelled, when they apply.
+- Each feature shall be checked in screenshots at both widths before it is called done.
+
+Why: people judge a restaurant on care, and the ordering page is the first thing customers see.
+
+## Product Baseline and Requirements
+
+- **Baseline.** The starting point is `docs/project2/`: the 12 diagrams and their
+  `diagrams/README.md` (including every **Not drawn** item), the one-pagers A, B and C, and the
+  design choices in `docs/project2/README.md`. Everything promised there is a requirement.
+- **Nothing dropped quietly.** A feature may add to the baseline. It shall not remove or weaken
+  anything the baseline promises unless I approve it. Each change I approve shall be listed in
+  the spec under "Baseline changes", with my approval and the reason.
+- **Approved additions for Project 3.** I approved these on 2026-11-28. They add to the
+  baseline, so the specs do not need to ask again:
+  - menu search by dish name and by ingredient (searching "chicken" finds the cordon bleu);
+  - tags on dishes (vegan, vegetarian, gluten free, spicy, nuts) and a tag filter, where a dish
+    shows only if it has every tag picked;
+  - 1 to 99 of each dish in a cart, and never more than are left in stock;
+  - a stock count for each dish, set by hand by staff; at 0 the dish shows as sold out;
+  - an end date for seasonal dishes; after that date customers no longer see the dish;
+  - a menu admin page for staff: sold out, stock, end date, a dish's name and price, and new
+    dishes;
+  - the staff board in columns by status; the Collected, Cancelled and All filters show the
+    newest first, and the active queue stays oldest first;
+  - staff sign-in lasts 8 hours, and a command takes an employee off the staff;
+  - an "I got it" tap for the customer, which only confirms; staff still mark the order
+    Collected;
+  - problem notes: a customer can send one once the order is Ready or Collected; staff see a
+    problems list with a badge and mark each note handled.
+- **Scope.** One restaurant, pickup only, guest ordering, and payment at pickup. Staff accounts
+  come from setup, and there is no sign-up. Left for later: coupons, a light and dark switch,
+  and a second restaurant.
+- **How requirements are written.** Each requirement is one sentence that starts with "The
+  system shall" or "The system shall not". It has its own ID and it can be tested. Each one
+  points to a baseline story (A1 to C3) or is marked as new.
+- **Language.** The app is in English only. Every text, message and label is in English. There
+  is no translation layer and no language switch.
+
+## How Each Feature Is Built
+
+1. **Specify.** The spec lists the "shall" requirements with their IDs, the screen states (see
+   V), and any baseline changes.
+2. **Plan.** The plan passes the Constitution Check against principles I to V before the design
+   starts, and again after. Any exception goes in Complexity Tracking with its reason.
+3. **Tasks.** For each requirement, the test task comes before the code task.
+4. **Implement.** Red, green, refactor, one requirement at a time.
+5. **Done gate.** A feature is merged only when all of this is true:
+   - every requirement ID has at least one passing test, and the whole test suite passes;
+   - a keyboard pass is recorded for each page it touches (the screen reader pass comes once
+     per page before the hand-in);
+   - no form or API asks customers for personal data, and the tracking privacy rules hold;
+   - there are still zero runtime dependencies, and any new development tool was approved;
+   - the desktop and mobile screenshots were checked;
+   - nothing the baseline promises was dropped without my approval.
 
 ## Governance
-<!-- Example: Constitution supersedes all other practices; Amendments require documentation, approval, migration plan -->
 
-[GOVERNANCE_RULES]
-<!-- Example: All PRs/reviews must verify compliance; Complexity must be justified; Use [GUIDANCE_FILE] for runtime development guidance -->
+- This constitution comes before any other practice, template or prompt in this repository.
+- Only I, Ian Hu Pacheco, can change this constitution. Each change is written down in this
+  file with a Sync Impact Report and committed on its own.
+- Version numbers follow semantic versioning: MAJOR when a principle is removed or redefined,
+  MINOR when a principle or section is added or the guidance grows in a real way, and PATCH for
+  wording fixes.
+- Every plan's Constitution Check and the done gate check these rules before a merge. If a
+  check fails, the merge waits until it is fixed or I approve a change to this constitution.
 
-**Version**: [CONSTITUTION_VERSION] | **Ratified**: [RATIFICATION_DATE] | **Last Amended**: [LAST_AMENDED_DATE]
-<!-- Example: Version: 2.1.1 | Ratified: 2025-06-13 | Last Amended: 2025-07-16 -->
+**Version**: 1.1.1 | **Ratified**: 2026-11-28 | **Last Amended**: 2026-11-28
