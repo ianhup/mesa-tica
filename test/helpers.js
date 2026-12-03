@@ -196,3 +196,44 @@ export async function assertStaffOnly(server, { method = 'GET', path: urlPath, b
   }
   assert.deepStrictEqual(savedState(server.dataDir), before, `${method} ${urlPath} changed saved data`);
 }
+
+// --- Tracking (003 research R11) ---
+
+// The demo cart: 1 × M1, 1 × S2, 2 × D2 (₡7,900).
+export const DEMO_CART = [
+  { dishCode: 'M1', quantity: 1 },
+  { dishCode: 'S2', quantity: 1 },
+  { dishCode: 'D2', quantity: 2 },
+];
+
+// Places an order with a fresh submissionId and returns { number, token }, the token cut from trackingLink.
+export async function placeTracked(server, items = DEMO_CART) {
+  const { number, trackingLink } = await placeOrder(server, items);
+  return { number, token: trackingLink.slice('/track/'.length) };
+}
+
+// Moves an order through each step, a status or ['Cancelled', reason], on the version it reads
+// first. Throws on anything but 200.
+export async function moveOrder(server, cookie, number, ...steps) {
+  for (const step of steps) {
+    const [to, reason] = [step].flat();
+    const read = await staffFetch(server, `/api/staff/orders/${number}`, { cookie });
+    if (read.status !== 200) throw new Error(`reading #${number} got ${read.status}`);
+    const { version } = await read.json();
+    const body = reason === undefined ? { version, to } : { version, to, reason };
+    const res = await staffFetch(server, `/api/staff/orders/${number}/status`, { method: 'POST', cookie, body });
+    if (res.status !== 200) throw new Error(`moving #${number} to ${to} got ${res.status}: ${await res.text()}`);
+  }
+}
+
+// /api/track/<path> with no cookie. body is parsed when the answer is JSON.
+export async function trackFetch(server, urlPath, { method = 'GET', body } = {}) {
+  const res = await fetch(`${server.baseUrl}/api/track/${urlPath}`, {
+    method,
+    headers: body === undefined ? {} : { 'Content-Type': 'application/json' },
+    body: body === undefined ? undefined : typeof body === 'string' ? body : JSON.stringify(body),
+  });
+  const text = await res.text();
+  const isJson = (res.headers.get('content-type') ?? '').includes('application/json');
+  return { status: res.status, headers: res.headers, body: isJson && text ? JSON.parse(text) : text };
+}

@@ -28,5 +28,10 @@ export function timeLabel(at, now, zone) {
   return `${dMon} ${hhmm}`;
 }
 
+// "11:20:04" in zone: "Last checked" on the tracking page (003 research R4).
+export const secondsLabel = (zone, at) =>
+  new Intl.DateTimeFormat('en-GB', { timeZone: zone, hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' })
+    .format(new Date(at));
+
 // A Time as the staff API sends it (contracts/staff-api.md).
 export const time = (at, now, zone) => ({ at: new Date(at).toISOString(), label: timeLabel(at, now, zone) });

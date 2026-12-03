@@ -212,6 +212,24 @@ p { margin: 0 0 var(--space-3); }
 .status[data-status="Collected"] { --st: var(--status-collected); --st-bg: var(--status-collected-bg); }
 .status[data-status="Cancelled"] { --st: var(--status-cancelled); --st-bg: var(--status-cancelled-bg); }
 
+/* Steps (tracking). The step icons come with 005's public/img/. */
+ol.steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+ol.steps li[data-step="done"] { color: var(--color-text); }
+ol.steps li[data-step="current"] {
+  color: var(--color-highlight);
+  font-weight: 700;
+  text-decoration: underline var(--border-thick);
+  text-underline-offset: var(--space-1);
+}
+ol.steps li[data-step="todo"] { color: var(--color-muted); }
+
 /* Dish label */
 .dish-label {
   display: inline-block;

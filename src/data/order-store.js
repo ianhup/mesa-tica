@@ -57,6 +57,49 @@ export class OrderStore {
     return confirmation(order);
   }
 
+  // The order behind a tracking token, or null (003 research R3). Matches the whole token and reads
+  // only what the tracking page may see: never a staff field, the token, the version or a price.
+  findByToken(token) {
+    const order = this.db
+      .prepare(
+        `SELECT number, status, submittedAt, total, cancellationReason, customerConfirmedAt
+         FROM "Order" WHERE trackingToken = ?`,
+      )
+      .get(token);
+    if (!order) return null;
+    const lines = this.db
+      .prepare('SELECT dishName, quantity FROM OrderLine WHERE orderNumber = ? ORDER BY id')
+      .all(order.number);
+    const change = this.db
+      .prepare('SELECT changedAt FROM StatusChange WHERE orderNumber = ? ORDER BY id DESC LIMIT 1')
+      .get(order.number);
+    const note = this.db.prepare('SELECT text, sentAt, handled FROM ProblemNote WHERE orderNumber = ?').get(order.number);
+    return {
+      number: order.number,
+      status: order.status,
+      submittedAt: order.submittedAt,
+      total: order.total,
+      cancellationReason: order.cancellationReason,
+      customerConfirmedAt: order.customerConfirmedAt,
+      lines: lines.map((l) => ({ dishName: l.dishName, quantity: l.quantity })),
+      statusChangedAt: change?.changedAt ?? null,
+      note: note ? { text: note.text, sentAt: note.sentAt, handled: note.handled === 1 } : null,
+    };
+  }
+
+  // The customer's "I got it" (003 research R6): set once, only while Ready. Never touches status or version.
+  saveConfirmation(number, at) {
+    this.db
+      .prepare(`UPDATE "Order" SET customerConfirmedAt = ? WHERE number = ? AND status = 'Ready' AND customerConfirmedAt IS NULL`)
+      .run(at.toISOString(), number);
+  }
+
+  // The customer's one problem note (003 research R7). text is already trimmed and 1 to 200 characters;
+  // the table's UNIQUE and CHECK are 002's backstops. handled keeps its default.
+  saveNote(number, text, at) {
+    this.db.prepare('INSERT INTO ProblemNote (orderNumber, text, sentAt) VALUES (?, ?, ?)').run(number, text, at.toISOString());
+  }
+
   // The board (002 research R7). statusFilter is { statuses, placedSince, newestFirst, orActive }:
   // (status in statuses AND placed since placedSince) OR (orActive AND still active).
   // Lines come from a second query, grouped here. openProblems is the badge count (FR-B4-03).

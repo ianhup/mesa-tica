@@ -9,6 +9,7 @@ import { OrderStore } from './data/order-store.js';
 import { OrderingController } from './ordering/ordering-controller.js';
 import { StaffStore } from './data/staff-store.js';
 import { StaffController, STATUSES } from './staff/staff-controller.js';
+import { TrackingController } from './tracking/tracking-controller.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PUBLIC = path.join(ROOT, 'public');
@@ -49,7 +50,7 @@ for (const entry of fs.readdirSync(PUBLIC, { recursive: true, withFileTypes: tru
   if (!entry.isFile() || !type || entry.name.startsWith('.')) continue;
   const abs = path.join(entry.parentPath, entry.name);
   const urlPath = '/' + path.relative(PUBLIC, abs).split(path.sep).join('/');
-  const served = { '/index.html': '/', '/staff.html': '/staff' }[urlPath] ?? urlPath;
+  const served = { '/index.html': '/', '/staff.html': '/staff', '/track.html': '/track' }[urlPath] ?? urlPath;
   files.set(served, { type, body: fs.readFileSync(abs) });
 }
 
@@ -62,6 +63,7 @@ const orderStore = new OrderStore(db);
 const staffStore = new StaffStore(db);
 const ordering = new OrderingController({ restaurantStore, orderStore, now });
 const staff = new StaffController({ orderStore, staffStore, now, timeZone: restaurantStore.readRestaurant().timeZone });
+const tracking = new TrackingController({ orderStore, restaurantStore, now });
 
 const isObject = (v) => typeof v === 'object' && v !== null && !Array.isArray(v);
 
@@ -168,7 +170,33 @@ function liveSession(req) {
   return session && session.endsAt > now().toISOString() ? session : null;
 }
 
+// --- Tracking (003 contracts/tracking-api.md). Every miss is the router's own 404 body. ---
+
+const NOT_FOUND = { status: 404, json: { reason: 'not_found' } };
+
+function getTracking({ params }) {
+  const out = tracking.getTracking(params.token);
+  return out.reason ? NOT_FOUND : { json: out };
+}
+
+// No body is read (contracts/tracking-api.md "POST /api/track/{token}/got-it").
+function postGotIt({ params }) {
+  const out = tracking.confirmPickup(params.token);
+  if (out.reason === 'not_found') return NOT_FOUND;
+  return out.reason ? { status: 422, json: out } : { json: out.tracking };
+}
+
+// Only text is passed on; any other field in the body is never read (FR-C5-10).
+function postNote({ params, body }) {
+  if (!isObject(body)) return { status: 400, json: { reason: 'bad_request' } };
+  const out = tracking.sendNote(params.token, body.text);
+  if (out.reason === 'not_found') return NOT_FOUND;
+  if (out.reason === 'bad_request') return { status: 400, json: { reason: 'bad_request' } };
+  return out.reason ? { status: 422, json: out } : { json: out.tracking };
+}
+
 // signedIn: the route needs a live session, which the handler gets as session.
+// raw: the :name segments are taken as sent, with no decoding (the tracking token, research R1).
 const routes = [
   { method: 'GET', pattern: '/api/menu', handler: () => ({ json: ordering.getMenu() }) },
   { method: 'POST', pattern: '/api/orders', handler: postOrder },
@@ -179,9 +207,12 @@ const routes = [
   { method: 'POST', pattern: '/api/staff/orders/:number/status', handler: postStatus, signedIn: true },
   { method: 'GET', pattern: '/api/staff/problems', handler: getProblems, signedIn: true },
   { method: 'POST', pattern: '/api/staff/problems/:id/handled', handler: postHandled, signedIn: true },
+  { method: 'GET', pattern: '/api/track/:token', handler: getTracking, raw: true },
+  { method: 'POST', pattern: '/api/track/:token/got-it', handler: postGotIt, raw: true },
+  { method: 'POST', pattern: '/api/track/:token/note', handler: postNote, raw: true },
 ];
 
-function match(pattern, urlPath) {
+function match(pattern, urlPath, raw = false) {
   const want = pattern.split('/');
   const got = urlPath.split('/');
   if (want.length !== got.length) return null;
@@ -189,6 +220,10 @@ function match(pattern, urlPath) {
   for (let i = 0; i < want.length; i++) {
     if (want[i].startsWith(':')) {
       if (!got[i]) return null;
+      if (raw) {
+        params[want[i].slice(1)] = got[i];
+        continue;
+      }
       try {
         params[want[i].slice(1)] = decodeURIComponent(got[i]);
       } catch {
@@ -243,16 +278,18 @@ async function handle(req, res) {
       return json(403, { reason: 'cross_site' });
     }
 
-    const file = files.get(urlPath);
+    // Every /track path is the same page, never kept by the browser (003 research R1, R2).
+    const trackPage = urlPath === '/track' || urlPath.startsWith('/track/');
+    const file = files.get(trackPage ? '/track' : urlPath);
     if (file) {
-      pattern = urlPath;
+      pattern = trackPage ? '/track/*' : urlPath;
       if (method !== 'GET') return json(405, { reason: 'method_not_allowed' });
-      return send(200, file.body, file.type);
+      return send(200, file.body, file.type, trackPage ? { 'Cache-Control': 'no-store' } : {});
     }
 
     let pathMatched = false;
     for (const route of routes) {
-      const params = match(route.pattern, urlPath);
+      const params = match(route.pattern, urlPath, route.raw);
       if (!params) continue;
       pathMatched = true;
       pattern = route.pattern;
