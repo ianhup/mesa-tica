@@ -59,14 +59,6 @@ main {
 .value dt { color: var(--color-muted); font-size: var(--text-sm); font-weight: 700; }
 .value dd { margin: 0; }
 
-/* Phone: one card per dish, the values stacked. */
-@media (width < 60em) {
-  main { padding: 0 var(--space-4) var(--space-6); }
-  .staff-nav { width: 100%; }
-  .admin-head .fresh { margin-left: 0; order: 1; width: 100%; }
-  .dish-admin, .values { grid-template-columns: minmax(0, 1fr); }
-}
-
 /* M2: the sold-out toggle, the stock field with Save, the Back in stock step and the messages
    (layouts.md "Menu admin", state notes). */
 .row-msg { grid-column: 1 / -1; margin: 0; }
@@ -143,3 +135,12 @@ body:has(> dialog.panel[open]) > :not(dialog, #announce, #alert) { visibility: h
 body:has(> dialog.confirm[open]) > dialog.panel { visibility: hidden; }
 .dish-form .field { min-width: 0; }
 .dish-form .field input, .dish-form .field textarea { width: 100%; min-width: 0; }
+
+/* Phone: one card per dish, the values stacked, the actions in a wrapping row (.row-actions);
+   the panels are full screen (parts.css). */
+@media (width < 60em) {
+  main { padding: 0 var(--space-4) var(--space-6); }
+  .staff-nav { width: 100%; }
+  .admin-head .fresh { margin-left: 0; order: 1; width: 100%; }
+  .dish-admin, .values { grid-template-columns: minmax(0, 1fr); }
+}

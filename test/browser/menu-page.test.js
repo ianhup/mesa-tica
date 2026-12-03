@@ -1,10 +1,10 @@
 // Every menu state at 1280 and 390 through checkState (005 contracts/browser-checks.md,
-// "How a page test uses them"). The long-text set joins when 004 adds POST /api/staff/menu.
+// "How a page test uses them") with the demo set and the long-text set, then the story checks.
 import { test, expect } from '@playwright/test';
-import { makeDataDir, runSetup, startServer } from '../helpers.js';
+import { makeDataDir, runSetup, startServer, openDb } from '../helpers.js';
 import { STATES, WIDTHS, MOMENT, CLOSED_MOMENT } from './states.js';
 import { checkState, guardRequests } from './checks.js';
-import { demoSet } from './data-sets.js';
+import { demoSet, longTextSet } from './data-sets.js';
 
 const MENU_STATES = STATES.filter((s) => s.page === 'menu');
 const CART_KEY = 'mesa-tica.cart';
@@ -12,6 +12,8 @@ const CART_KEY = 'mesa-tica.cart';
 let open; // server at MOMENT, with the demo set
 let closed; // server at CLOSED_MOMENT, seed menu only
 let roles;
+// The long-text set's pair: { open, closed, roles }, both servers running longTextSet.
+const long = {};
 
 async function serverAt(now) {
   const dataDir = makeDataDir();
@@ -24,13 +26,25 @@ test.beforeAll(async () => {
   // Only the open server gets the demo set: from 002 on demoSet places orders, which the
   // closed server refuses. The closed states need only the seed menu.
   roles = await demoSet(open);
+  // The long set places orders too, so its closed server is filled at MOMENT and then moved
+  // to CLOSED_MOMENT. The 99 × plain cart is placed by Confirmed, Last order kept and Copy
+  // failed at both widths; plain's stock is raised so it never runs out (it shows no label).
+  [long.open, long.closed] = await Promise.all([serverAt(MOMENT), serverAt(MOMENT)]);
+  [long.roles] = await Promise.all([longTextSet(long.open), longTextSet(long.closed)]);
+  await long.closed.clock.set(CLOSED_MOMENT);
+  for (const s of [long.open, long.closed]) {
+    const db = openDb(s.dataDir);
+    db.prepare('UPDATE Dish SET stock = 99999 WHERE code = ?').run(long.roles.dishes.plain.code);
+    db.close();
+  }
 });
 
 test.afterAll(async () => {
-  await Promise.all([open?.close(), closed?.close()]);
-  // A state with no setup can never be checked. (Each failing state also fails its own test.)
+  await Promise.all([open, closed, long.open, long.closed].map((s) => s?.close()));
+  // Every state runs at both widths with both sets; a state with no setup can never be checked.
+  // (Each failing state also fails its own test.)
   const missing = MENU_STATES.filter(({ state }) => !reach[state]).map(({ state }) => state);
-  if (missing.length) throw new Error(`menu states never checked: ${missing.join(', ')}`);
+  if (missing.length) throw new Error(`menu states never checked at 1280 and 390 with the demo and long sets: ${missing.join(', ')}`);
 });
 
 // --- Helpers shared by the reach entries and the story checks ---
@@ -188,7 +202,7 @@ const reach = {
       route.fulfill({ response: res, json: { ...(await res.json()), dishes: [] } });
     });
     await page.goto(open.baseUrl + '/');
-    await expect(page.locator('.block[data-kind="empty"]')).toContainText('No dishes available right now');
+    await expect(page.locator('#dishes .block[data-kind="empty"]')).toContainText('No dishes available right now');
   },
   async Open(page, { open }) {
     await gotoMenu(page, open);
@@ -203,7 +217,7 @@ const reach = {
   async 'No matches'(page, { open }) {
     await gotoMenu(page, open);
     await page.getByLabel('Search the menu').fill('pizza');
-    await expect(page.locator('.block[data-kind="empty"]')).toContainText('No dishes match');
+    await expect(page.locator('#dishes .block[data-kind="empty"]')).toContainText('No dishes match');
   },
   async 'Contains nuts'(page, { open, roles }) {
     await gotoMenu(page, open);
@@ -217,18 +231,21 @@ const reach = {
   },
 };
 
-for (const { state } of MENU_STATES) {
-  for (const width of WIDTHS) {
-    test(`${state} at ${width}`, async ({ page }) => {
-      guardRequests(page, [open.baseUrl, closed.baseUrl]);
-      await page.clock.setFixedTime(new Date(MOMENT));
-      await page.setViewportSize({ width, height: 900 });
-      if (!reach[state]) throw new Error(`no setup yet for menu state "${state}"`);
-      await reach[state](page, { open, closed, roles });
-      // A message fades in; axe would measure its contrast half-way.
-      await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'));
-      await checkState(page, { page: 'menu', state, width, set: 'demo' });
-    });
+for (const set of ['demo', 'long']) {
+  for (const { state } of MENU_STATES) {
+    for (const width of WIDTHS) {
+      test(`${state} at ${width}${set === 'demo' ? '' : ' (long text)'}`, async ({ page }) => {
+        const servers = set === 'demo' ? { open, closed, roles } : long;
+        guardRequests(page, [servers.open.baseUrl, servers.closed.baseUrl]);
+        await page.clock.setFixedTime(new Date(MOMENT));
+        await page.setViewportSize({ width, height: 900 });
+        if (!reach[state]) throw new Error(`no setup yet for menu state "${state}"`);
+        await reach[state](page, servers);
+        // A message fades in; axe would measure its contrast half-way.
+        await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'));
+        await checkState(page, { page: 'menu', state, width, set });
+      });
+    }
   }
 }
 
@@ -536,7 +553,7 @@ test('FR-A4-06 "No dishes match" and Clear search and tags empties the search an
   await filter(page, 'vegan').click();
   await expect(filter(page, 'vegan')).toHaveAttribute('aria-pressed', 'true');
   await search(page).fill('pizza');
-  const block = page.locator('.block[data-kind="empty"]');
+  const block = page.locator('#dishes .block[data-kind="empty"]');
   await expect(block).toContainText('No dishes match');
   await expect(page.locator('article.dish')).toHaveCount(0);
   await block.getByRole('button', { name: 'Clear search and tags' }).click();

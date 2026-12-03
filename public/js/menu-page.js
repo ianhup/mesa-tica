@@ -67,7 +67,7 @@ function renderStatus() {
 
 function dishCard(d) {
   const low = !d.soldOut && stockLabel(d.stock);
-  const add = el('button', { class: 'btn btn-secondary add', type: 'button', 'data-code': d.code }, 'Add', vh(` ${d.name}`));
+  const add = el('button', { class: 'btn btn-primary add', type: 'button', 'data-code': d.code }, 'Add', vh(` ${d.name}`));
   // A refused Add shows here, on the card: at phone width the cart is closed (FR-A5-02).
   const refused = el('p', { class: 'field-error', hidden: true });
   add.addEventListener('click', () => {
@@ -178,6 +178,9 @@ function showLineError(dishCode, text) {
   if (!error) return;
   error.textContent = text;
   error.hidden = !text;
+  // The refused field gets the error border while its problem shows (005 FR-D2-07).
+  if (text) $(`qty-${dishCode}`).setAttribute('aria-invalid', 'true');
+  else $(`qty-${dishCode}`).removeAttribute('aria-invalid');
   if (text) announce(text);
 }
 
@@ -199,6 +202,9 @@ function updateTotals() {
   $('cart-total-row').hidden = empty;
   $('cart-total').textContent = total;
   const n = cart.count();
+  // The cart count: the number of units, in the shared badge (005 FR-D2-21).
+  $('cart-count').textContent = empty ? '' : String(n);
+  $('cart-count').hidden = empty;
   $('bar-summary').textContent = empty ? 'Your cart is empty' : `${n} ${n === 1 ? 'item' : 'items'} · ${total}`;
   renderControls();
 }
@@ -236,6 +242,8 @@ function renderControls() {
   $('place-reason').hidden = !(closed && !empty);
   if (closed && !empty) $('place-reason').textContent = closedText(menu);
   place.disabled = submitting || empty || closed;
+  // Busy: "Placing your order…" in the same box (005 FR-D2-04, research R5).
+  place.toggleAttribute('data-busy', submitting);
   setDescribedBy(place, submitting ? 'cart-locked' : empty ? 'cart-empty' : closed ? 'place-reason' : null);
 }
 
@@ -338,16 +346,18 @@ function confirmationParts(conf, prefix) {
   const fieldId = `${prefix}-link`;
   const field = el('textarea', { id: fieldId, class: 'tracking-link', readonly: true, rows: 1, spellcheck: 'false' });
   field.value = location.origin + conf.trackingLink;
-  const result = el('p', { class: 'copy-result', hidden: true });
+  const result = el('p', { class: 'msg copy-result', hidden: true });
   const copy = el('button', { class: 'btn btn-secondary', type: 'button' }, 'Copy link');
   copy.addEventListener('click', async () => {
     try {
       await navigator.clipboard.writeText(field.value);
       result.textContent = 'Link copied';
+      result.dataset.kind = 'success';
     } catch {
       field.focus();
       field.select();
       result.textContent = 'Copy the link by hand';
+      result.dataset.kind = 'info';
     }
     result.hidden = false;
     announce(result.textContent);

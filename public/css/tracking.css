@@ -8,6 +8,8 @@ main.track {
   max-width: var(--read-max);
   margin: 0 auto;
   padding: 0 var(--space-5) var(--space-7);
+  /* The long reason, the note and the order lines wrap, even a word longer than the column. */
+  overflow-wrap: anywhere;
 }
 
 /* From the top: the stale warning when it shows, the status area and the order, then the

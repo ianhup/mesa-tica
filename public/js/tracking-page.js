@@ -30,6 +30,7 @@ let sentAt = null; // Date.now() when the check in flight started; null when non
 let stopped = false; // after a 404
 let timer = null;
 let stale = false;
+let drawnStatus = null; // the status on screen, so only a real change fades the label in
 
 function showBlock(kind, ...children) {
   const role = kind === 'loading' ? 'status' : 'alert';
@@ -48,14 +49,18 @@ const STATUS = {
   Cancelled: { words: 'The restaurant cancelled your order', since: (o) => `Cancelled at ${o.statusTime.label}` },
 };
 const STEPS = ['Received', 'Preparing', 'Ready', 'Collected'];
+const STEP_STATE = { done: 'done', current: 'current step', todo: 'to come' };
 
-// Received to Collected, none on Cancelled; every step done once Collected.
+// Received to Collected, none on Cancelled; every step done once Collected. A screen reader reads
+// "Step 2 of 4: Preparing, current step"; the word beside the icon is for the eye only.
 function steps(status) {
   const at = STEPS.indexOf(status);
   if (at < 0) return null;
   return el('ol', { class: 'steps', 'aria-label': 'Progress' }, ...STEPS.map((name, i) => {
     const step = status === 'Collected' || i < at ? 'done' : i === at ? 'current' : 'todo';
-    return el('li', { 'data-step': step, 'aria-current': step === 'current' && 'step' }, name);
+    return el('li', { 'data-step': step, 'aria-current': step === 'current' && 'step' },
+      el('span', { class: 'vh' }, `Step ${i + 1} of 4: ${name}, ${STEP_STATE[step]}`),
+      el('span', { 'aria-hidden': 'true' }, name));
   }));
 }
 
@@ -118,7 +123,7 @@ function noteCard(o) {
     parts.push(
       el('p', { class: 'note-text' }, o.note.text),
       el('p', { class: 'sent' }, `Sent ${o.note.sent.label}`),
-      el('p', { class: 'msg note-msg', 'data-kind': o.note.seen ? 'success' : 'info', tabindex: '-1', 'data-keep': 'note-msg' },
+      el('p', { class: 'msg note-msg', 'data-kind': o.note.seen ? 'info' : 'success', tabindex: '-1', 'data-keep': 'note-msg' },
         o.note.seen ? SEEN_MSG : SENT_MSG));
   } else if (o.noteOpen) {
     noteForm ??= makeNoteForm();
@@ -152,6 +157,9 @@ function render(o, force = false) {
   if (key === drawn && !force) return;
   drawn = key;
   const keep = document.activeElement?.dataset?.keep;
+  // The label fades in only when the status really changed (005 research R7).
+  const changed = drawnStatus !== null && drawnStatus !== o.status;
+  drawnStatus = o.status;
 
   const { words, since } = STATUS[o.status] ?? { words: '', since: () => '' };
   const ready = o.status === 'Ready' && [
@@ -166,7 +174,7 @@ function render(o, force = false) {
   const status = el('section', { class: 'card status-area', 'data-status': o.status, 'aria-labelledby': 'status-heading' },
     el('h2', { id: 'status-heading' },
       el('span', { class: 'vh' }, 'Status: '),
-      el('span', { class: 'status status-lg', 'data-status': o.status }, o.status)),
+      el('span', { class: 'status status-lg', 'data-status': o.status, 'data-changed': changed }, o.status)),
     el('p', { class: 'out-of-date', hidden: !stale }, 'May be out of date'),
     el('p', { class: 'explain' }, words),
     el('p', { class: 'since' }, since(o)),

@@ -59,7 +59,9 @@ test('no http:, https: or // URL in any file in public/', () => {
   const files = filesIn('public');
   assert.ok(files.length > 0, 'public/ has files');
   for (const file of files) {
-    const text = fs.readFileSync(file, 'utf8');
+    let text = fs.readFileSync(file, 'utf8');
+    // 005 FR-D1-08: an SVG file's namespace names no site and loads nothing, so it is the one exception.
+    if (file.endsWith('.svg')) text = text.replace(/\sxmlns="http:\/\/www\.w3\.org\/2000\/svg"/, '');
     assert.doesNotMatch(text, /https?:/i, `${path.relative(ROOT, file)} has an http(s) URL`);
     assert.doesNotMatch(text, /(?:["'(=]\s*)\/\/[^\s/]/, `${path.relative(ROOT, file)} has a // URL`);
   }

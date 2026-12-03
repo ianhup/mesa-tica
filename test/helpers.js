@@ -62,21 +62,31 @@ export function startServer({ dataDir, now, env: extra = {} } = {}) {
       const m = out.match(/listening on http:\/\/0\.0\.0\.0:(\d+)/);
       if (m && timer) {
         clearTimeout(timer);
+        // The server's clock is TEST_NOW plus the time since it started plus every advance.
+        // ponytail: "since it started" is taken from when it said it was listening, so set()
+        // lands a few ms late; add a { set } message to src/server.js if that ever matters.
+        const listening = Date.now();
+        let moved = 0;
+        const advance = (ms) =>
+          new Promise((done, fail) => {
+            const t = setTimeout(() => fail(new Error('the server did not answer clock.advance')), 5000);
+            child.once('message', (m) => {
+              clearTimeout(t);
+              if (m?.ok) {
+                moved += ms;
+                done();
+              } else fail(new Error(`clock.advance got ${JSON.stringify(m)}`));
+            });
+            child.send({ advance: ms });
+          });
         resolve({
           baseUrl: `http://127.0.0.1:${m[1]}`,
           dataDir,
           output: () => out,
           clock: {
-            advance: (ms) =>
-              new Promise((done, fail) => {
-                const t = setTimeout(() => fail(new Error('the server did not answer clock.advance')), 5000);
-                child.once('message', (m) => {
-                  clearTimeout(t);
-                  if (m?.ok) done();
-                  else fail(new Error(`clock.advance got ${JSON.stringify(m)}`));
-                });
-                child.send({ advance: ms });
-              }),
+            advance,
+            // Moves the clock to the moment iso, through advance (005 research R8).
+            set: (iso) => advance(Date.parse(iso) - (Date.parse(now) + (Date.now() - listening) + moved)),
           },
           close: () =>
             new Promise((done) => {

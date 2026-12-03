@@ -1,24 +1,31 @@
 // Every staff state at 1280 and 390 through checkState (005 contracts/browser-checks.md,
-// "How a page test uses them"), then the story checks. The long-text set joins with 004.
+// "How a page test uses them") with the demo set and the long-text set, then the story checks.
 import { test, expect } from '@playwright/test';
 import { makeDataDir, runSetup, startServer, signIn, staffFetch, placeOrder, openDb, STAFF } from '../helpers.js';
 import { STATES, WIDTHS, MOMENT } from './states.js';
 import { checkState, guardRequests } from './checks.js';
-import { demoSet, NOTE } from './data-sets.js';
+import { demoSet, longTextSet, NOTE } from './data-sets.js';
 
 const STAFF_STATES = STATES.filter((s) => s.page === 'staff');
+const SETS = { demo: demoSet, long: longTextSet };
 
-let server; // at MOMENT, with the demo set
+// The server, roles and cookie of the set in use: the demo set, except in the long pass.
+let server; // at MOMENT
 let roles;
 let apiCookie; // for reading the server clock
+const shared = {}; // set → { server, roles, apiCookie }
+const use = (set) => ({ server, roles, apiCookie } = shared[set]);
 
 test.beforeAll(async () => {
-  const dataDir = makeDataDir();
-  runSetup(dataDir);
-  server = await startServer({ dataDir, now: MOMENT });
-  roles = await demoSet(server);
-  apiCookie = await signIn(server, 'luis');
+  for (const [set, fill] of Object.entries(SETS)) {
+    const dataDir = makeDataDir();
+    runSetup(dataDir);
+    const s = await startServer({ dataDir, now: MOMENT });
+    shared[set] = { server: s, roles: await fill(s), apiCookie: await signIn(s, 'luis') };
+  }
+  use('demo');
 });
+test.beforeEach(() => use('demo'));
 
 // The server clock keeps running from MOMENT; set it back so every time label on a screenshot
 // reads as at MOMENT (005 data-model.md, Demo set: server clock 2026-11-30T17:30:00Z).
@@ -28,10 +35,11 @@ async function resetServerClock() {
 }
 
 test.afterAll(async () => {
-  await server?.close();
-  // A state with no setup can never be checked. (Each failing state also fails its own test.)
+  for (const { server: s } of Object.values(shared)) await s.close();
+  // Every state runs at both widths with both sets; a state with no setup can never be checked.
+  // (Each failing state also fails its own test.)
   const missing = STAFF_STATES.filter(({ state }) => !reach[state]).map(({ state }) => state);
-  if (missing.length) throw new Error(`staff states never checked: ${missing.join(', ')}`);
+  if (missing.length) throw new Error(`staff states never checked at 1280 and 390 with the demo and long sets: ${missing.join(', ')}`);
 });
 
 // --- Helpers shared by the reach entries and the story checks ---
@@ -137,9 +145,11 @@ const reach = {
     await fillSignIn(page);
     await expect(page.locator('#orders .block[data-kind="loading"]')).toBeVisible();
   },
-  async Board(page, { roles }) {
+  async Board(page, { roles, set }) {
     await signInPage(page);
     await expect(card(page, roles.orders.received)).toBeVisible();
+    // The long set's 50 Received orders, all in the one column.
+    if (set === 'long') await expect(column(page, 'Received').locator('article.order-card')).toHaveCount(50);
   },
   async 'Empty column'(page, { roles }) {
     await editOrders(page, (body) => ({ ...body, orders: body.orders.filter((o) => o.number === roles.orders.received) }));
@@ -160,18 +170,23 @@ const reach = {
   },
 };
 
-for (const { state } of STAFF_STATES) {
-  for (const width of WIDTHS) {
-    test(`${state} at ${width}`, async ({ page }) => {
-      guardRequests(page, server.baseUrl);
-      await page.clock.setFixedTime(new Date(MOMENT));
-      await page.setViewportSize({ width, height: 900 });
-      if (!reach[state]) throw new Error(`no setup yet for staff state "${state}"`);
-      await resetServerClock();
-      await reach[state](page, { server, roles });
-      await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'));
-      await checkState(page, { page: 'staff', state, width, set: 'demo' });
-    });
+// In the long pass the reach entries and their helpers run on the long server and its roles:
+// 50 Received orders, Ready #99999 with 99 × plain, the 200-character reason and note.
+for (const set of Object.keys(SETS)) {
+  for (const { state } of STAFF_STATES) {
+    for (const width of WIDTHS) {
+      test(`${state} at ${width}${set === 'demo' ? '' : ' (long text)'}`, async ({ page }) => {
+        use(set);
+        guardRequests(page, server.baseUrl);
+        await page.clock.setFixedTime(new Date(MOMENT));
+        await page.setViewportSize({ width, height: 900 });
+        if (!reach[state]) throw new Error(`no setup yet for staff state "${state}"`);
+        await resetServerClock();
+        await reach[state](page, { server, roles, set });
+        await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'));
+        await checkState(page, { page: 'staff', state, width, set });
+      });
+    }
   }
 }
 
@@ -457,19 +472,21 @@ reach.Collected = async (page, { roles }) => {
 reach.Cancelled = async (page, { roles }) => {
   await signInPage(page);
   await openFrom(page, 'Cancelled', roles.orders.cancelled);
-  await expect(panel(page).locator('blockquote.reason')).toHaveText(RICE);
+  await expect(panel(page).locator('blockquote.reason')).toHaveText(roles.reason);
 };
 reach['Collect confirm'] = async (page, { roles }) => {
   await reach.Ready(page, { roles });
   await moveButton(page, 'Mark collected').click();
   await expect(confirmDialog(page)).toBeVisible();
 };
-reach['Cancel form'] = async (page, { roles }) => {
+reach['Cancel form'] = async (page, { roles, set }) => {
   await signInPage(page);
   await openOrder(page, roles.orders.received);
   await moveButton(page, 'Cancel').click();
-  await reasonField(page).fill('Out of rice');
-  await expect(panel(page).locator('.count')).toHaveText('11 / 200');
+  // The long pass fills all 200 characters, with the 60-character word.
+  const reason = set === 'long' ? roles.reason : 'Out of rice';
+  await reasonField(page).fill(reason);
+  await expect(panel(page).locator('.count')).toHaveText(`${reason.length} / 200`);
 };
 reach['Change refused'] = async (page, { roles }) => {
   await signInPage(page);
@@ -781,7 +798,7 @@ reach['Problems list'] = async (page, { roles }) => {
   await signInPage(page);
   await expect(badge(page)).toHaveText('1');
   await openProblems(page);
-  await expect(noteRow(page, roles.orders.collected)).toContainText(NOTE.text);
+  await expect(noteRow(page, roles.orders.collected)).toContainText(roles.note);
 };
 reach['No problems'] = async (page) => {
   await editOrders(page, (body) => ({ ...body, openProblems: 0 }));
