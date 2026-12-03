@@ -46,7 +46,8 @@ database:
 - `price` 1 to 999,999 (FR-M4-07). `stock` 0 to 999 (FR-M2-04).
 - `tags` distinct, from the five tags, stored in the order vegan, vegetarian, gluten free, spicy, nut free (FR-M4-08); `vegan` only with `vegetarian` (FR-M4-18). The seed already follows this.
 - `endDate` is `NULL` or a day; it can only be set or moved to today or later (FR-M3-01, -02). An end date that has passed stays as it is until someone changes it.
-- `available = 1` needs `stock >= 1` when a save sets it (FR-M2-03).
+- `available = 1` needs `stock >= 1` when a save sets it (FR-M2-03): a save that sends `available: true` on a dish whose stock after the save is 0 gets `stock_required`. A save that only sets the stock, including to 0 on a dish on sale, is saved, and the dish shows as sold out (FR-M2-04, -06, SC-007).
+- A new dish may start with stock 0 (FR-M2-04). It is added on sale with `available = 1` and shows as sold out until its stock is raised; `stock_required` is never given on an add.
 
 ### DishChange (new)
 
@@ -79,7 +80,7 @@ All in one `OrderStore.transaction`, after the checks in [research R4](research.
 | Set the stock | `stock = n`, `version + 1`; `available` unchanged (FR-M2-07) | 1: `stock` |
 | Set, move or remove the end date | `endDate`, `version + 1` | 1: `endDate` |
 | Edit form | only the changed columns, `version + 1` | 1 per changed field (FR-M5-01, M5 scenario 8) |
-| Add dish | a new row: code `N<rowid>`, `available = 1`, `version = 1` (FR-M4-03) | 1: `added` |
+| Add dish | a new row: code `N<rowid>`, `available = 1`, `version = 1` (FR-M4-03), `stock` 0 to 999 (0 makes it sold out from the start) | 1: `added` |
 | Save with nothing changed | nothing (FR-M5-14) | none |
 | Any refused save | nothing | none |
 

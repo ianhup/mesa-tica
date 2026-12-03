@@ -11,8 +11,8 @@ every path, and it asks `GET /api/track/{token}`. `TrackingController.getTrackin
 order only with `OrderStore.findByToken(token)`, which matches the whole 128-bit token and reads
 only the columns the page may see. Every token that matches nothing gets the same 404, so no
 answer says which orders exist, and no staff name is ever read. The page checks every 2 seconds,
-gives up on a check after 5 seconds, and says "Updates unavailable" when a check fails or the last
-good one is more than 5 seconds old, as in `C2-follow-status.mmd`. Ready shows the pickup
+gives up on a check after 5 seconds, and says "Updates unavailable" when a check fails or is late, or, when the page comes back into view,
+when the last good one is more than 5 seconds old (research R5), as in `C2-follow-status.mmd`. Ready shows the pickup
 instructions and "Pay at pickup", Cancelled the reason and the contact (`C3-ready-or-cancelled.mmd`).
 "I got it" sets `Order.customerConfirmedAt` once, and a problem note adds one `ProblemNote` row,
 each in one `OrderStore.transaction` (`C4-confirm-pickup.mmd`, `C5-send-note.mmd`). This feature builds on 001 and 002: the same server, SQLite

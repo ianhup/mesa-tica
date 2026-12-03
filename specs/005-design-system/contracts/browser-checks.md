@@ -48,7 +48,8 @@ Each page test fails in `afterAll` if a state of its page in `STATES` was never 
 
 ## `checkState(page, { page, state, width, set })`
 
-Throws with the state, width and set in the message at the first failure. In order:
+Throws with the state, width and set in the message at the first failure. In order (001 T019
+writes checks 1 to 12; 005 T260 adds check 13):
 
 | # | Check | Requirement |
 |---|---|---|
@@ -64,6 +65,7 @@ Throws with the state, width and set in the message at the first failure. In ord
 | 10 | The request guard set up when the page opened saw no request to another origin and no font (`resourceType() === 'font'`) | FR-D1-07, FR-D1-08, SC-006 |
 | 11 | Demo set only: `page.screenshot({ path: 'test/browser/screenshots/<page>/<state>-<width>.png', fullPage: true, animations: 'disabled', mask })`, where `mask` holds the tracking link and its field when they show | FR-D6-07, FR-D6-11 |
 | 12 | Demo set and a key state only: `expect(page).toHaveScreenshot(`<state>-<width>.png`, { fullPage: true, mask })` | FR-D6-08, SC-009 |
+| 13 | No blank page: `main` is visible and has at least one visible text leaf or control; every visible `.msg` has a `data-kind` of `info`, `success`, `warning` or `error`, a non-empty text and a `::before` `mask-image`; every visible `.block` has a `data-kind` of `loading`, `empty` or `error` and a non-empty text; and each one's border and background are not the browser defaults (not `none` and not `rgba(0, 0, 0, 0)`) | FR-D5-02 |
 
 File names use the state in lower case with spaces as `-`, for example `ready-tapped-390.png`.
 

@@ -20,11 +20,12 @@ cards across at 1280), and the cart column `--cart-width` on the right. The cart
 sticky` at the top of the window, at most `--size-screen` tall minus the header and a spacing step;
 its heading is at the top, its lines scroll inside it, and the total, the off reason and Place
 order stay at its bottom (FR-D3-08). The dish card: name (`--text-lg`, bold), price, description,
-tags, then the warning and dish labels, then the quantity field and Add at the bottom of the card,
-so the Add buttons of a row line up.
+tags, then the warning and dish labels, then Add at the bottom of the card, so the Add buttons of a
+row line up. A dish card has no quantity field; only the cart lines have one.
 
 **Under 60em.** One column: the message, search, filters, dish cards one per row (two at tablet
-width through the same grid). The cart bar is fixed to the bottom: "2 items · ₡6,500" and View cart,
+width through the same grid). The cart bar is fixed to the bottom: "{n} items · {total}" (the count
+is in units, so 1 × M2 and 1 × S3 shows "2 items · ₡6,500") and View cart,
 or "Your cart is empty", `--bar-height` tall, with a thick top border. The page keeps
 `--bar-height` free at its end and sets `scroll-padding-bottom`, so the last Add and any focused
 control are never under the bar (FR-D3-11). View cart opens the cart as a modal `<dialog>`
@@ -50,7 +51,7 @@ so the header is one line and the status area has no top message above it unless
 
 **State notes.** Ready: the status area takes the Ready look (success background, thick green
 border), with "Your order is ready for pickup", the order number `--text-3xl`, the pickup
-instructions, "Pay at pickup: ₡7,900" and "I got it" (or its success message) inside it, then the
+instructions, "Pay at pickup: ₡2,800" (the demo `ready` order #3, 2 × S2) and "I got it" (or its success message) inside it, then the
 steps. Collected: all four steps done. Cancelled: the Cancelled look (error background and border),
 the quoted reason and the contact; no steps. Stale: warning message above the status area and
 "May be out of date" under the status label in muted text. Loading, Can't load and Link not valid:
