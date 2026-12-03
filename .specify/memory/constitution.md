@@ -1,17 +1,18 @@
 <!--
 Sync Impact Report
-- Version change: 1.1.0 → 1.1.1 (PATCH: wording only)
-- Changed: every section rewritten in plainer words, with the same rules and the same numbers.
-  Principle titles: I. Tests First, II. Everyone Can Use It, III. Customer Privacy,
-  IV. Simple Stack, V. A Good Look, Desktop First. "Development Workflow and Quality Gates"
-  is now "How Each Feature Is Built".
+- Version change: 1.1.1 → 1.2.0 (MINOR: new guidance in the approved additions)
+- Changed: the "nuts" tag is now a "nut free" filter tag, and dishes with nuts get a "Contains
+  nuts" warning that is not a filter. Found in /speckit-clarify for customer ordering: with
+  the "every tag picked" rule, a "nuts" filter showed a nut-allergic customer only the dishes
+  they must avoid.
 - Added sections: none
 - Removed sections: none
 - Templates: not modified.
 - Follow-up TODOs: none.
 
-Earlier: 1.0.0 → 1.1.0 shall wording, one owner, the screen reader pass once per page, and the
-approved Project 3 additions. Template → 1.0.0, the first version from /speckit-constitution.
+Earlier: 1.1.0 → 1.1.1 every section in plainer words, same rules and numbers. 1.0.0 → 1.1.0
+shall wording, one owner, the screen reader pass once per page, and the approved Project 3
+additions. Template → 1.0.0, the first version from /speckit-constitution.
 -->
 # Mesa Tica Constitution
 
@@ -113,8 +114,9 @@ Why: people judge a restaurant on care, and the ordering page is the first thing
 - **Approved additions for Project 3.** I approved these on 2026-11-28. They add to the
   baseline, so the specs do not need to ask again:
   - menu search by dish name and by ingredient (searching "chicken" finds the cordon bleu);
-  - tags on dishes (vegan, vegetarian, gluten free, spicy, nuts) and a tag filter, where a dish
-    shows only if it has every tag picked;
+  - tags on dishes (vegan, vegetarian, gluten free, spicy, nut free) and a tag filter, where a
+    dish shows only if it has every tag picked, plus a "Contains nuts" warning on every dish
+    with nuts, which is not a filter;
   - 1 to 99 of each dish in a cart, and never more than are left in stock;
   - a stock count for each dish, set by hand by staff; at 0 the dish shows as sold out;
   - an end date for seasonal dishes; after that date customers no longer see the dish;
@@ -164,4 +166,4 @@ Why: people judge a restaurant on care, and the ordering page is the first thing
 - Every plan's Constitution Check and the done gate check these rules before a merge. If a
   check fails, the merge waits until it is fixed or I approve a change to this constitution.
 
-**Version**: 1.1.1 | **Ratified**: 2026-11-28 | **Last Amended**: 2026-11-28
+**Version**: 1.2.0 | **Ratified**: 2026-11-28 | **Last Amended**: 2026-11-29

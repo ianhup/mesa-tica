@@ -34,3 +34,61 @@ What I changed after the default:
 | `57f2707` | Moved the one-pagers to `docs/project2/context/one-pagers/` | The Project 2 README paths now work as they are. |
 | `a57d8b6` | Class diagram: new fields and ProblemNote | The additions need fields Project 2 did not have. |
 | `dcfd910` | Version 1.1.1: rewritten in my own words | Same rules and numbers, plainer words. |
+| `0ef7a40` | Version 1.2.0: "nut free" filter tag and a "Contains nuts" warning | Clarify for customer ordering showed that a "nuts" filter would show a nut-allergic customer only the dishes they must avoid. |
+
+## 2. Specify
+
+### 2.1 Customer ordering
+
+Branch: `02-spec-ordering`. Output: `specs/001-customer-ordering/spec.md`.
+
+```text
+/speckit-specify Customer ordering for Mesa Tica. This is one-pager A (docs/project2/context/one-pagers/A.md) and stories A1 to A5. A customer opens the menu, finds what they want, builds a cart and places a pickup order without an account. What I want:
+- The menu shows each dish's name, description, price in colones and tags.
+- Customers can search by dish name or by ingredient. Searching "chicken" finds the cordon bleu.
+- Customers can filter by tags. A dish shows only if it has every tag picked.
+- Sold-out dishes stay on the menu, marked, and cannot be added. Seasonal dishes disappear after their end date.
+- The page says if the restaurant is open. When it is closed, it says the next opening day and time, and ordering is off.
+- Customers pick 1 to 99 of each dish, and never more than are left.
+- The cart shows each line's subtotal and the total, with no extra fees.
+- An order is accepted only when the restaurant is open and the cart matches the current menu and prices. If something changed, the customer sees what changed before ordering.
+- Each order gets a unique number and a private tracking link. The customer pays at pickup.
+- Pressing the button twice or retrying never makes two orders.
+- We never ask for the customer's name, phone or email, and an order cannot be changed or cancelled by the customer after it is placed.
+Write every requirement as "The system shall" or "The system shall not".
+```
+
+Context: one-pager A from Project 1, the A1 to A3 diagrams with their Not drawn lists, the Project 2 build brief (seed menu, check values, retry rules), and the Project 3 additions in the constitution. I listed what I wanted in plain words so the spec starts from my decisions, not only from Project 1.
+
+Default output (`eba9130`): 59 requirements in five stories. A1 to A3 come from one-pager A, and A4 (search and tags) and A5 (stock and seasonal dishes) are new. It asked one question: does an accepted order lower the stock?
+
+What I changed after the default (`18159f0`):
+
+| Change | Why |
+|---|---|
+| Q1: an accepted order lowers the stock, and a cancel does not give it back (FR-A5-04, new FR-A5-09) | "Never more than are left" has to hold while orders come in. Staff fix the count by hand on the menu admin page. |
+| FR-A1-02: the price shown is the final price, no taxes or fees added | The default said prices include taxes, but my Project 2 brief says "No taxes or fees". |
+| User Story 2, scenario 3 ends at ₡6,500 | "The total is recalculated" cannot be tested. ₡6,500 is the check value in the brief. |
+| FR-A3-17: the tracking token has at least 128 bits of randomness | "Cannot be guessed" cannot be tested. The constitution gives the number. |
+
+## 3. Clarify
+
+### 3.1 Customer ordering
+
+Branch: `02-spec-ordering`, same Claude Code session as the spec.
+
+```text
+/speckit-clarify Look for anything in the customer ordering spec that is still unclear and would change what we store, what the customer sees, or the tests we write.
+```
+
+It asked five questions, one at a time, each with a recommended answer. I picked the answer every time (`d8e0cc2`).
+
+| # | Question | Recommended | My answer | Why |
+|---|---|---|---|---|
+| 1 | Can the cart be edited while an order is "Not confirmed yet"? | A: lock it | A | If the first try was accepted, the confirmation has to match the cart on screen. |
+| 2 | What does the "nuts" tag mean? | B: rename it "nut free" | **C**: a "nut free" filter tag and a "Contains nuts" warning | With only the filter, a dish with nuts has no warning for someone who never uses the filter. This also changed the constitution (1.2.0). |
+| 3 | Is the confirmation kept after a reload? | A: keep it until Dismiss | A | One reload before copying the link would lose the order for good. |
+| 4 | Is the stock count shown? | A: "Only {n} left" at 5 or fewer | A | Customers see it before they hit a refusal, and the menu stays clean. |
+| 5 | Do dish cards list ingredients? | A: yes | A | A search for "chicken" has to show why the cordon bleu came up. |
+
+Result: 66 requirements, no open markers, checklist 16 of 16.
