@@ -16,7 +16,13 @@ function el(tag, attrs = {}, ...children) {
   return e;
 }
 
-const announce = (text) => ($('announce').textContent = text);
+const toRegions = (id, selector) => (text) => {
+  $(id).textContent = text;
+  const inDialog = document.querySelector(`dialog[open] > ${selector}`);
+  if (inDialog) inDialog.textContent = text;
+};
+const quiet = (dialog) => dialog.querySelectorAll(':scope > [aria-live], :scope > [role="alert"]').forEach((r) => (r.textContent = ''));
+const announce = toRegions('announce', '[aria-live]');
 
 // A refused field: its problem under it and the error border, or neither (005 FR-D2-07).
 function fieldError(field, text) {
@@ -40,7 +46,7 @@ function keepFocusIn(dialog) {
     }
   });
 }
-const alertText = (text) => ($('alert').textContent = text);
+const alertText = toRegions('alert', '[role="alert"]');
 
 const TIMEOUT_MS = 5000; // a save with no answer by then has failed (research R9); polls are in poll.js
 const COLUMNS = ['Received', 'Preparing', 'Ready'];
@@ -298,6 +304,7 @@ $('panel').addEventListener('close', () => {
   const number = opened;
   opened = null;
   stopOrder();
+  quiet($('panel'));
   // The typed reason is kept only while the order stays open (FR-B3-12).
   cancelling = false;
   $('cancel-form').hidden = true;
@@ -505,6 +512,7 @@ $('problems').addEventListener('click', () => {
 $('problems-back').addEventListener('click', () => $('problems-panel').close());
 $('problems-panel').addEventListener('close', () => {
   stopProblems();
+  quiet($('problems-panel'));
   takenFirst.clear();
   if (!$('board').hidden) $('problems').focus();
 });

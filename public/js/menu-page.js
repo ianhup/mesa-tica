@@ -18,7 +18,11 @@ function el(tag, attrs = {}, ...children) {
 }
 
 const vh = (text) => el('span', { class: 'vh' }, text);
-const announce = (text) => ($('announce').textContent = text);
+const announce = (text) => {
+  $('announce').textContent = text;
+  const inDialog = document.querySelector('dialog[open] > [aria-live]');
+  if (inDialog) inDialog.textContent = text;
+};
 
 const LAST_KEY = 'mesa-tica.lastConfirmation';
 const WHOLE_NUMBER = 'Enter a whole number from 1 to 99';
@@ -429,6 +433,7 @@ $('view-cart').addEventListener('click', () => {
 });
 $('cart-close').addEventListener('click', () => dialog.close());
 dialog.addEventListener('close', () => {
+  dialog.querySelector(':scope > [aria-live]').textContent = '';
   document.querySelector('.menu-layout').append($('cart'));
   $('view-cart').focus();
 });
