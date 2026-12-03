@@ -1297,3 +1297,36 @@ THE TWO ISSUES (from an automated screen-reader check today; full details, eleme
 The requirements were already there (001 FR-AX-02, 002 FR-AX-02, 004 FR-AX-03 and constitution II), so no requirement changed. For issue 1 the run added tasks T339 and T340 in 001, T341 and T342 in 002, and T343 and T344 in 004, each test task before its code task, and one sentence in research R10 of 001 and R13 of 002 and 004.
 
 Issue 2 stopped before any task was written. The run first tried the fix on the side: on `/`, focus back on Place order, or on the cart heading when Place order is off; on `/staff`, focus back on the reason field, the pressed button, or the order heading when that button is gone. Then it ran the 12 refused states of the screenshot set. 8 of their review screenshots changed, each by the focus ring where focus now goes back: Not confirmed yet, Menu changed (conflict), Refused: closed and Refused: too many orders at 390, and staff Change refused and Conflict at 1280 and 390. `checkState` puts focus back where it was after its Tab walk, so a focused control always shows its ring in the screenshot, and a fix that leaves focus on the page body is no fix. The prompt says to stop when a screenshot can't stay the same, so the trial was taken out, and this branch has nothing for issue 2.
+
+What the run did for issue 1:
+
+| Step | What it did | Tests |
+|---|---|---|
+| Tasks | T339 to T344 and the three research sentences, all unticked. | — |
+| Tests first | Four browser tests, one per dialog, with the names in T339, T341 and T343. Each reads Chrome's accessibility tree over CDP (`Accessibility.getFullAXTree`) while its dialog is open. T339, T341 and T343 ticked. | Red: 4 of 4 fail. Each found no live region at all at its first step: "Cart total ₡8,000", "Order #6 is now Preparing", "Note on #4 marked handled" and "Enter a name". |
+| The code | A polite region (`div.vh`) in the phone cart, and a polite and a `role="alert"` region in the order panel, the problems list and the dish form. `announce` and `alertText` still write to `#announce` and `#alert`, and also to the region in the open dialog. A dialog's regions are emptied when it closes. No CSS changed. T340, T342 and T344 ticked. | Green: 4 of 4 pass. |
+
+Both suites, before and after:
+
+| Suite | Before (`744ea4d`) | After |
+|---|---|---|
+| `npm test` | 332 of 333. FR-D6-07 fails: screenshots wait for my review. | 332 of 333, the same failure. |
+| `npm run test:browser` | 555 pass and 15 fail, in two runs. All 15 fail check 12 (FR-D6-08, matches the reference image). | 559 pass and 15 fail. The 4 new tests pass. The same 15 fail check 12, with the same sizes and pixel counts. |
+
+No reference image changed, and no snapshot was updated. The 171 review screenshots don't come out the same twice, even on the old code: six runs of the dish form states on `744ea4d` drew 12 of them in two versions each. So the run counted a screenshot as the same when the old code also draws it. In the full run after the fix, 169 of 171 screenshots are pixel for pixel one the old code drew. The other 2, Add form at 1280 and 390, differ from one by 7 and 22 pixels, each by 1 or 2 steps of 255, on the rounded corners of input fields. Six more runs of the dish form with the fix were the same: every new version is within 43 pixels and 4 steps of an old one. Nothing visible changed.
+
+Where the run went past the prompt:
+
+| Change | Why |
+|---|---|
+| A screenshot counts as the same when the old code also draws it | The old code doesn't draw the same pixels twice. |
+| The commit script stages the first versions of the task files and this log from two patches next to it | So each commit has the tasks ticked as they were at that step. |
+| The history and confirm dialogs on `/staff/menu` got no regions | The check lists no message in them. |
+
+What is left for me:
+
+| Task | What is left |
+|---|---|
+| Commit and push | Nothing is committed. I read the diff, then run `commit-iteration-3.sh` from the report folder. It makes four commits and pushes `15-accessibility-fix`. |
+| Issue 2 | I decide: leave focus as it is, or let the focus fix change the 8 screenshots and review them again (FR-D6-07). |
+| T275a | The VoiceOver pass is still open. It should listen to the cart, the panels and the dish form too. |
