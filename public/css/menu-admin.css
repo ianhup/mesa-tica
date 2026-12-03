@@ -1,0 +1,145 @@
+/* Menu admin /staff/menu (005 contracts/layouts.md "Menu admin /staff/menu"). Only var(--…) values. 1280 first. */
+
+/* A display rule below must never show an element the page has hidden. */
+[hidden] { display: none !important; }
+
+main {
+  max-width: var(--page-max);
+  margin: 0 auto;
+  padding: 0 var(--space-5) var(--space-6);
+}
+
+/* One row: the heading, the freshness line, Add dish. */
+.admin-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3) var(--space-5);
+  margin-bottom: var(--space-4);
+}
+.admin-head h1 { margin: 0; }
+.admin-head .fresh { margin-left: auto; }
+#stale { margin-bottom: var(--space-4); }
+
+/* One row per dish: name and labels, then the labelled values. */
+.dish-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-3);
+}
+.dish-admin {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 3fr);
+  gap: var(--space-3) var(--space-5);
+  overflow-wrap: anywhere;
+}
+.dish-main { display: grid; gap: var(--space-2); align-content: start; }
+.dish-main > * { margin: 0; }
+.dish-name { font-size: var(--text-lg); }
+.tags {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+.labels { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+
+.values {
+  margin: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 3fr) minmax(0, 1fr) minmax(0, 3fr) minmax(0, 2fr);
+  gap: var(--space-3) var(--space-4);
+  align-items: start;
+}
+.value { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-1); align-content: start; }
+.value dt { color: var(--color-muted); font-size: var(--text-sm); font-weight: 700; }
+.value dd { margin: 0; }
+
+/* Phone: one card per dish, the values stacked. */
+@media (width < 60em) {
+  main { padding: 0 var(--space-4) var(--space-6); }
+  .staff-nav { width: 100%; }
+  .admin-head .fresh { margin-left: 0; order: 1; width: 100%; }
+  .dish-admin, .values { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* M2: the sold-out toggle, the stock field with Save, the Back in stock step and the messages
+   (layouts.md "Menu admin", state notes). */
+.row-msg { grid-column: 1 / -1; margin: 0; }
+.row-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.stock-form { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.stock-form input {
+  flex: 1 1 var(--target-min);
+  width: 0; /* no intrinsic width: Save wraps under it when the cell is narrow */
+  min-width: var(--target-min);
+  min-height: var(--target-min);
+  padding: 0 var(--space-2);
+  border: var(--border-thin) solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+}
+.stock-form input[aria-invalid="true"] { border: var(--border-thick) solid var(--color-error); }
+.value .field-error, .stock-note { margin: var(--space-1) 0 0; }
+.step {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: var(--border-thin) solid var(--color-border);
+}
+.step .actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.step .field { flex: 1 1 calc(var(--target-min) * 4); min-width: 0; }
+.step .field input { width: 100%; }
+
+/* M5: the conflict at the top of the row, each change on its own line, and the history list in
+   the panel, newest first (layouts.md "Menu admin", state notes). */
+.history-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  overflow-wrap: anywhere;
+}
+.history-list li {
+  padding: var(--space-2) 0;
+  border-bottom: var(--border-thin) solid var(--color-border);
+}
+.history-list li:last-child { border-bottom: 0; }
+/* The list behind a modal panel is inert, so it is not drawn (as staff.css does for the board). */
+body:has(> dialog.panel[open]) > :not(dialog, #announce, #alert) { visibility: hidden; }
+
+/* M3: the end date, its actions and the date field in the row (layouts.md "Menu admin"). */
+.end-text { margin: 0 0 var(--space-2); }
+.end-actions, .end-form .actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.end-form { display: grid; gap: var(--space-1); }
+.end-form label { font-weight: 700; }
+.end-form input {
+  min-height: var(--target-min);
+  max-width: 100%;
+  padding: 0 var(--space-2);
+  border: var(--border-thin) solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+}
+.end-form input[aria-invalid="true"] { border: var(--border-thick) solid var(--color-error); }
+.end-form .field-error { margin: 0; }
+
+/* M4: the edit and add form in the panel, one field per row at both widths, the counts, Save and
+   Cancel at the bottom, and a conflict at the top (layouts.md "Menu admin", state notes). */
+.dish-form { display: grid; gap: var(--space-4); }
+.dish-form .actions { display: flex; flex-wrap: wrap; gap: var(--space-3); }
+#editor-message:empty { display: none; }
+#editor-message .msg { margin: 0; }
+/* The panel under a confirm question, which names the dish itself. */
+body:has(> dialog.confirm[open]) > dialog.panel { visibility: hidden; }
+.dish-form .field { min-width: 0; }
+.dish-form .field input, .dish-form .field textarea { width: 100%; min-width: 0; }

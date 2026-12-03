@@ -56,7 +56,7 @@ export class OrderingController {
     const today = new Intl.DateTimeFormat('en-CA', { timeZone: this.restaurantStore.readRestaurant().timeZone }).format(now);
     return this.restaurantStore.readMenu()
       .filter((d) => d.endDate === null || d.endDate >= today)
-      .map((d) => ({ ...d, soldOut: !d.available || d.stock === 0 }));
+      .map(({ version, ...d }) => ({ ...d, soldOut: !d.available || d.stock === 0 })); // no version for customers (004 R12)
   }
 
   getMenu() {

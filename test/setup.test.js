@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeDataDir, runSetup, openDb } from './helpers.js';
+import { makeDataDir, runSetup, openDb, startServer, placeOrder } from './helpers.js';
 import { RestaurantStore } from '../src/data/restaurant-store.js';
 
 const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
@@ -16,7 +16,7 @@ const RESTAURANT = {
 };
 
 const dish = (code, name, description, price, available, ingredients, tags, containsNuts, stock, endDate = null) => ({
-  code, name, description, price, available, ingredients, tags, containsNuts, stock, endDate,
+  code, name, description, price, available, ingredients, tags, containsNuts, stock, endDate, version: 1,
 });
 
 // data-model.md, Seed data, in rowid order.
@@ -35,19 +35,20 @@ const MENU = [
   dish('D3', 'Piña natural', 'Fresh pineapple drink, 350 mL.', 1500, true, ['piña', 'water'], ['vegan', 'vegetarian', 'gluten free', 'nut free'], false, 20, '2026-12-31'),
 ];
 
-test('setup migrates to version 2 and seeds the restaurant and the 12 dishes', () => {
+test('setup migrates to version 3 and seeds the restaurant and the 12 dishes', () => {
   const dataDir = makeDataDir();
   runSetup(dataDir);
   const db = openDb(dataDir);
   try {
-    assert.equal(db.prepare('PRAGMA user_version').get().user_version, 2);
+    assert.equal(db.prepare('PRAGMA user_version').get().user_version, 3);
     const tables = db.prepare("SELECT name FROM sqlite_schema WHERE type = 'table'").all().map((t) => t.name);
-    for (const t of ['Employee', 'Session', 'RefusedSignIn', 'StatusChange', 'ProblemNote']) {
+    for (const t of ['Employee', 'Session', 'RefusedSignIn', 'StatusChange', 'ProblemNote', 'DishChange']) {
       assert.ok(tables.includes(t), `table ${t} exists`);
     }
     const store = new RestaurantStore(db);
     assert.deepStrictEqual(store.readRestaurant(), RESTAURANT);
     assert.deepStrictEqual(store.readMenu(), MENU);
+    assert.deepStrictEqual(db.prepare('SELECT DISTINCT version FROM Dish').all().map((r) => r.version), [1]);
   } finally {
     db.close();
   }
@@ -69,7 +70,45 @@ test('setup run a second time changes nothing', () => {
     assert.equal(menu[0].price, 9999);
     assert.deepStrictEqual(store.readRestaurant(), RESTAURANT);
     assert.equal(db.prepare('SELECT count(*) AS n FROM Restaurant').get().n, 1);
-    assert.equal(db.prepare('PRAGMA user_version').get().user_version, 2);
+    assert.equal(db.prepare('PRAGMA user_version').get().user_version, 3);
+    assert.deepStrictEqual(menu.map((d) => d.version), Array(12).fill(1));
+  } finally {
+    db.close();
+  }
+});
+
+// Puts a set-up file back at migration step 2: no DishChange, no Dish.version.
+function backToStep2(dataDir) {
+  const db = openDb(dataDir);
+  db.exec('DROP TABLE IF EXISTS DishChange; PRAGMA user_version = 2;');
+  if (db.prepare("SELECT 1 FROM pragma_table_info('Dish') WHERE name = 'version'").get()) db.exec('ALTER TABLE Dish DROP COLUMN version');
+  db.close();
+}
+
+test('migration step 3 keeps a step-2 file\'s orders and dishes', async () => {
+  const dataDir = makeDataDir();
+  runSetup(dataDir);
+  backToStep2(dataDir);
+  const server = await startServer({ dataDir, now: '2026-11-30T17:30:00Z' });
+  let order;
+  try {
+    order = await placeOrder(server, [{ dishCode: 'M1', quantity: 2 }]);
+  } finally {
+    await server.close();
+  }
+  let db = openDb(dataDir);
+  const rows = (sql) => db.prepare(sql).all().map((r) => ({ ...r }));
+  const before = { orders: rows('SELECT * FROM "Order"'), lines: rows('SELECT * FROM OrderLine'), dishes: rows('SELECT * FROM Dish ORDER BY rowid') };
+  db.close();
+  runSetup(dataDir);
+  db = openDb(dataDir);
+  try {
+    assert.equal(db.prepare('PRAGMA user_version').get().user_version, 3);
+    assert.equal(before.orders[0].number, order.number);
+    assert.equal(before.dishes[0].stock, 38);
+    assert.deepStrictEqual(rows('SELECT * FROM "Order"'), before.orders);
+    assert.deepStrictEqual(rows('SELECT * FROM OrderLine'), before.lines);
+    assert.deepStrictEqual(rows('SELECT * FROM Dish ORDER BY rowid'), before.dishes.map((d) => ({ ...d, version: 1 })));
   } finally {
     db.close();
   }

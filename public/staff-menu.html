@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mesa Tica menu admin</title>
+  <link rel="stylesheet" href="/css/tokens.css">
+  <link rel="stylesheet" href="/css/parts.css">
+  <link rel="stylesheet" href="/css/menu-admin.css">
+  <script type="module" src="/js/menu-admin-page.js"></script>
+</head>
+<body>
+  <header class="site-header">
+    <a class="brand" href="/">Mesa Tica</a>
+    <nav class="staff-nav" aria-label="Staff">
+      <a href="/staff">Board</a>
+      <a href="/staff/menu" aria-current="page">Menu</a>
+      <button id="sign-out" class="btn btn-secondary" type="button">Sign out</button>
+    </nav>
+  </header>
+  <main>
+    <div class="admin-head">
+      <h1 id="heading" tabindex="-1">Menu admin</h1>
+      <p id="fresh" class="fresh" hidden></p>
+      <button id="add-dish" class="btn btn-primary" type="button">Add dish</button>
+    </div>
+    <div id="stale" class="msg" data-kind="warning" hidden></div>
+    <div id="dishes"></div>
+  </main>
+  <dialog id="history" class="panel" aria-labelledby="history-heading">
+    <header>
+      <h2 id="history-heading" tabindex="-1">History</h2>
+      <button id="history-close" class="btn btn-secondary" type="button">Close</button>
+    </header>
+    <div id="history-list"></div>
+  </dialog>
+  <dialog id="editor" class="panel" aria-labelledby="editor-heading">
+    <header>
+      <h2 id="editor-heading" tabindex="-1">Edit</h2>
+    </header>
+    <div id="editor-body"></div>
+  </dialog>
+  <dialog id="confirm" class="confirm" aria-labelledby="confirm-heading">
+    <form method="dialog">
+      <h2 id="confirm-heading"></h2>
+      <div class="actions">
+        <button id="confirm-safe" class="btn btn-secondary" value="safe" autofocus></button>
+        <button id="confirm-go" class="btn btn-primary" value="confirm"></button>
+      </div>
+    </form>
+  </dialog>
+  <div id="announce" class="vh" aria-live="polite"></div>
+  <div id="alert" class="vh" role="alert"></div>
+</body>
+</html>

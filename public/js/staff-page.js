@@ -1,6 +1,7 @@
 // StaffPage: the only staff module that touches document and fetch (002 plan, Class to module map).
 // Text always goes in as text nodes, never as HTML.
 import { formatColones } from './format.js';
+import { poll } from './poll.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -18,8 +19,7 @@ function el(tag, attrs = {}, ...children) {
 const announce = (text) => ($('announce').textContent = text);
 const alertText = (text) => ($('alert').textContent = text);
 
-const POLL_MS = 2000;
-const TIMEOUT_MS = 5000; // a poll or a save with no answer by then has failed (research R9)
+const TIMEOUT_MS = 5000; // a save with no answer by then has failed (research R9); polls are in poll.js
 const COLUMNS = ['Received', 'Preparing', 'Ready'];
 
 const WRONG = 'Wrong username or password';
@@ -29,8 +29,7 @@ const SIGNED_OUT = 'You signed out.';
 const NOT_SAVED = 'Not saved. Check the connection.';
 
 let filter = 'active';
-let generation = 0; // bumped by every new poll and by sign-out; older answers are dropped
-let timer = null;
+let stopBoard = () => {}; // the board loop, restarted by a filter change, stopped by sign-out
 let lastLabel = null; // "Last update" of the last good answer
 let stale = false;
 let known = null; // order numbers in the last answer for this filter, to announce new ones
@@ -38,8 +37,7 @@ let known = null; // order numbers in the last answer for this filter, to announ
 // --- Sign in and out ---
 
 function showSignIn(text, kind) {
-  generation++;
-  clearTimeout(timer);
+  stopBoard();
   if ($('panel').open) $('panel').close();
   if ($('problems-panel').open) $('problems-panel').close();
   $('board').hidden = true;
@@ -65,7 +63,7 @@ function showBoard() {
   openProblems = null;
   setFilter('active');
   $('orders').replaceChildren(el('div', { class: 'block', 'data-kind': 'loading', role: 'status' }, 'Loading orders…'));
-  poll();
+  pollBoard();
 }
 
 let signingIn = false;
@@ -91,6 +89,8 @@ $('sign-in-form').addEventListener('submit', async (event) => {
     });
     if (res.status === 200) {
       $('password').value = '';
+      // Sent here by menu admin's 401: back to it (004 research R1).
+      if (location.hash.startsWith('#menu')) return location.assign('/staff/menu');
       $('sign-in-message').hidden = true;
       showBoard();
       $('board-heading').focus();
@@ -135,36 +135,26 @@ for (const b of document.querySelectorAll('.board-tools .filter')) {
     if (filter === b.dataset.filter) return;
     setFilter(b.dataset.filter);
     known = null;
-    poll();
+    pollBoard();
   });
 }
 
 // --- Polling (research R9): every 2 s after the last answer, kept board when one fails ---
 
-async function poll() {
-  clearTimeout(timer);
-  const mine = ++generation;
-  const asked = filter;
-  let board = null;
-  let signedOut = false;
-  try {
-    const res = await fetch(`/api/staff/orders?filter=${asked}`, { signal: AbortSignal.timeout(TIMEOUT_MS) });
-    if (res.status === 401) signedOut = true;
-    else if (res.ok) board = await res.json();
-  } catch {
-    board = null;
-  }
-  if (mine !== generation) return; // a newer poll or a sign-out took over
-  if (signedOut) return showSignIn(ENDED, 'info');
-  if (board) showOrders(board);
-  else if (!stale) {
-    stale = true;
-    const text = lastLabel ? `Updates stopped. Last update ${lastLabel}` : 'Updates stopped.';
-    $('stale').textContent = text;
-    $('stale').hidden = false;
-    announce(text);
-  }
-  timer = setTimeout(poll, POLL_MS);
+function pollBoard() {
+  stopBoard();
+  stopBoard = poll(`/api/staff/orders?filter=${filter}`, {
+    onData: showOrders,
+    onStale: () => {
+      if (stale) return;
+      stale = true;
+      const text = lastLabel ? `Updates stopped. Last update ${lastLabel}` : 'Updates stopped.';
+      $('stale').textContent = text;
+      $('stale').hidden = false;
+      announce(text);
+    },
+    onSignedOut: () => showSignIn(ENDED, 'info'),
+  });
 }
 
 function showOrders(board) {
@@ -240,8 +230,7 @@ function list(board) {
 
 let opened = null; // number of the open order
 let shown = null; // the order answer on screen
-let panelTimer = null;
-let panelGeneration = 0;
+let stopOrder = () => {};
 
 $('orders').addEventListener('click', (event) => {
   const button = event.target.closest('.open-order');
@@ -266,8 +255,7 @@ $('panel-back').addEventListener('click', () => $('panel').close());
 $('panel').addEventListener('close', () => {
   const number = opened;
   opened = null;
-  panelGeneration++;
-  clearTimeout(panelTimer);
+  stopOrder();
   // The typed reason is kept only while the order stays open (FR-B3-12).
   cancelling = false;
   $('cancel-form').hidden = true;
@@ -278,22 +266,13 @@ $('panel').addEventListener('close', () => {
   else opener(number)?.focus();
 });
 
-async function pollOrder() {
-  clearTimeout(panelTimer);
-  const mine = ++panelGeneration;
-  let order = null;
-  let signedOut = false;
-  try {
-    const res = await fetch(`/api/staff/orders/${opened}`, { signal: AbortSignal.timeout(TIMEOUT_MS) });
-    if (res.status === 401) signedOut = true;
-    else if (res.ok) order = await res.json();
-  } catch {
-    // Kept as shown; the board's own poll says when updates stopped.
-  }
-  if (mine !== panelGeneration) return; // closed, or a newer request took over
-  if (signedOut) return showSignIn(ENDED, 'info');
-  if (order && !sending) showOrder(order); // a move on its way draws its own answer
-  panelTimer = setTimeout(pollOrder, POLL_MS);
+// A failed poll keeps the order as shown; the board's own poll says when updates stopped.
+function pollOrder() {
+  stopOrder();
+  stopOrder = poll(`/api/staff/orders/${opened}`, {
+    onData: (order) => !sending && showOrder(order), // a move on its way draws its own answer
+    onSignedOut: () => showSignIn(ENDED, 'info'),
+  });
 }
 
 // Draws the order only when it changed, so a poll with nothing new leaves the panel alone.
@@ -451,8 +430,7 @@ async function send(to, button) {
 let openProblems = null; // the badge count in the last board answer
 let problemNotes = []; // the server's unhandled notes on screen
 let problemsDrawn = null; // what was drawn, so a poll with nothing new leaves the list alone
-let problemsTimer = null;
-let problemsGeneration = 0;
+let stopProblems = () => {};
 let marking = false; // a Mark handled is on its way: one at a time
 const takenFirst = new Map(); // note id → { note, text }: "already handled" stays by its note until the list closes
 
@@ -478,28 +456,18 @@ $('problems').addEventListener('click', () => {
 });
 $('problems-back').addEventListener('click', () => $('problems-panel').close());
 $('problems-panel').addEventListener('close', () => {
-  problemsGeneration++;
-  clearTimeout(problemsTimer);
+  stopProblems();
   takenFirst.clear();
   if (!$('board').hidden) $('problems').focus();
 });
 
-async function pollProblems() {
-  clearTimeout(problemsTimer);
-  const mine = ++problemsGeneration;
-  let list = null;
-  let signedOut = false;
-  try {
-    const res = await fetch('/api/staff/problems', { signal: AbortSignal.timeout(TIMEOUT_MS) });
-    if (res.status === 401) signedOut = true;
-    else if (res.ok) list = await res.json();
-  } catch {
-    // Kept as shown; the board's own poll says when updates stopped.
-  }
-  if (mine !== problemsGeneration) return; // closed, or a newer request took over
-  if (signedOut) return showSignIn(ENDED, 'info');
-  if (list && !marking) showProblems(list.notes);
-  problemsTimer = setTimeout(pollProblems, POLL_MS);
+// A failed poll keeps the list as shown; the board's own poll says when updates stopped.
+function pollProblems() {
+  stopProblems();
+  stopProblems = poll('/api/staff/problems', {
+    onData: (list) => !marking && showProblems(list.notes),
+    onSignedOut: () => showSignIn(ENDED, 'info'),
+  });
 }
 
 // Draws the notes, oldest first, with any "already handled" note kept in its place.
@@ -582,6 +550,7 @@ async function markHandled(id, button) {
 
 // --- Start: a live sign-in goes straight to the board ---
 
+if (location.hash === '#menu-ended') showSignIn(ENDED, 'info');
 (async () => {
   try {
     const res = await fetch('/api/staff/orders?filter=active', { signal: AbortSignal.timeout(TIMEOUT_MS) });
