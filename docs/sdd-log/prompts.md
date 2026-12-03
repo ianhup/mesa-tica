@@ -443,3 +443,32 @@ Sample of 10 tasks:
 | T052 | Tests for two orders racing for the last stock |
 | T056 | Stock is lowered inside the order |
 | T061 | Reference images only after I approve them |
+
+### 5.2 Staff order management
+
+Branch: `04-tasks-staff`, a new Claude Code session.
+
+```text
+/speckit-tasks Make the tasks for staff orders (specs/002-staff-orders). It is built after customer ordering, so it starts where specs/001-customer-ordering/tasks.md ends and does not repeat the project setup. Every requirement's test comes before its code, as the constitution says. Group the tasks by story with the labels B1 to B5, so each story can be built and checked on its own, and mark the tasks that can run in parallel.
+```
+
+Context: the staff orders plan, research, data model, contracts and quickstart, and the customer ordering tasks it continues.
+
+Default output (`7498ace`): `tasks.md` with 60 tasks, T065 to T124: 1 to check the starting point, 14 for the shared base, then B1 (11), B2 (7), B3 (10), B4 (8), B5 (3) and 6 for polish. 34 can run in parallel. Every FR and SC in the spec appears in a task.
+
+What I changed after the default: nothing. Its six open choices made sense: the test clock is moved by a message only a test can send, later stories add their fields so their tests fail first, the demo orders wait for B3 to move them, the long-text checks wait for menu admin, the Menu link waits for menu admin, and the old setup test now expects database version 2.
+
+Sample of 10 tasks:
+
+| Task | What it shows |
+|---|---|
+| T072 | A test clock that only tests can move |
+| T073 | Migration step 2, added after step 1 |
+| T074 | Passwords stored as scrypt hashes |
+| T080 | Sign-in tests first: the same message for a wrong user or a wrong password |
+| T085 | Sessions and the wrong sign-in limit |
+| T088 | The router checks the session and the website for every staff route |
+| T098 | 100 pairs of changes sent at the same moment |
+| T103 | The version check and the history inside one transaction |
+| T111 | A note is marked handled only once |
+| T118 | The command that takes an employee off the staff |
