@@ -120,16 +120,15 @@ export function openDb(dataDir) {
 
 // Places an order through POST /api/orders as the menu page would, with the seen fields from
 // GET /api/menu. lines is [{ dishCode, quantity }]. Returns the confirmation; throws unless 200.
-// address is sent as X-Forwarded-For; submissionId defaults to a new one. raw: returns
-// { status, body } for any answer instead.
-export async function placeOrder(server, lines, { address, submissionId = randomUUID(), raw = false } = {}) {
+// address is sent as X-Real-IP (001 research R24), forwardedFor as a fake X-Forwarded-For;
+// submissionId defaults to a new one. raw: returns { status, body } for any answer instead.
+export async function placeOrder(server, lines, { address, forwardedFor, submissionId = randomUUID(), raw = false } = {}) {
   const { dishes } = await (await fetch(`${server.baseUrl}/api/menu`)).json();
   const items = lines.map(({ dishCode, quantity }) => {
     const d = dishes.find((x) => x.code === dishCode);
     return { dishCode, quantity, price: d.price, name: d.name, containsNuts: d.containsNuts, tags: d.tags };
   });
-  const headers = { 'Content-Type': 'application/json' };
-  if (address) headers['X-Forwarded-For'] = address;
+  const headers = { 'Content-Type': 'application/json', ...addressHeaders(address, forwardedFor) };
   const res = await fetch(`${server.baseUrl}/api/orders`, {
     method: 'POST',
     headers,
@@ -140,11 +139,19 @@ export async function placeOrder(server, lines, { address, submissionId = random
   return res.json();
 }
 
+// The X-Real-IP header Railway sets, and a fake X-Forwarded-For a client could send.
+export function addressHeaders(address, forwardedFor) {
+  const headers = {};
+  if (address) headers['X-Real-IP'] = address;
+  if (forwardedFor) headers['X-Forwarded-For'] = forwardedFor;
+  return headers;
+}
+
 // Signs in through the API and returns the "mesa_staff=…" cookie. user is a STAFF key.
-export async function signIn(server, user, { address } = {}) {
+// address and forwardedFor as in placeOrder.
+export async function signIn(server, user, { address, forwardedFor } = {}) {
   const { password } = STAFF[user];
-  const headers = { 'Content-Type': 'application/json', Origin: server.baseUrl };
-  if (address) headers['X-Forwarded-For'] = address;
+  const headers = { 'Content-Type': 'application/json', Origin: server.baseUrl, ...addressHeaders(address, forwardedFor) };
   const res = await fetch(`${server.baseUrl}/api/staff/sign-in`, {
     method: 'POST',
     headers,

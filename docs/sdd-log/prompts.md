@@ -701,3 +701,570 @@ What I changed after the default: nothing yet. T060 to T064 are still open. The 
 | T062 | The keyboard-only pass at 1280 and 390, recorded in `status.md` with SC-002 "not measured" |
 | T063 | Quickstart sections 1 and 2 by hand, from a fresh clone |
 | T064 | Check that every FR and SC ID has a test in this feature's own test files |
+
+### 7.2 Review fixes and staff orders
+
+Branches: `07-review-fixes` and `08-implement-staff`, headless Claude Code runs (`claude -p`) from one script, `run-build.sh`, while I was away. The script made one branch per step, ran each prompt, committed after each run, and ran `npm test` after each feature. It stopped at the first failed run or the first red `npm test`. It stopped twice during staff orders, so I started it again twice, with `run-build-resume.sh` and `run-build-resume2.sh`. The second resume went on to build 7.3 to 7.5.
+
+Before the script, I closed T060 to T064 of customer ordering by hand (`5bd31a8`): the menu screenshots reviewed, Open approved, the keyboard pass done and the quickstart fixed. The script checked that the tree was clean and started from there on 2026-11-30 at 16:14.
+
+Every implement prompt in 7.2 to 7.5 ends with the same rules, which the script keeps in `$RULES`:
+
+```text
+Work in order, write each test before its code and see it fail, and tick each task in tasks.md when it is done. Some tasks may already be done from an earlier attempt that lost its connection: check the ticks in tasks.md and the files, and go on from there. Run npm install and npx playwright install chromium when you need them. Skip every task that needs Ian: approving screenshots or writing reference images, the keyboard-only pass, running the quickstart by hand, and the VoiceOver pass. Leave those unticked. Never write Ian as the reviewer or approver of anything, and never change an approved row in screenshot-review.md. Don't run git. If a task can't be done, leave it unticked, say why at the end, and go on. End with which tasks are done, which tests pass, and which fail.
+```
+
+The first attempt at staff run 1 had the same rules without the second sentence. I added it after the internet dropped.
+
+#### Review fixes
+
+Before building staff orders, we reviewed customer ordering at 1280 and 390. The spec and the plan were right, so I put the fixes in the tasks (`52eb4d0`, 16:14 to 16:18):
+
+```text
+We ran a review of customer ordering at 1280 and 390 before building staff orders. The spec and the plan are right, so I want the fixes in the tasks, not in the plan. Fix these:
+1. Customer ordering, FR-A5-02. At 390, when the customer presses Add past the stock left or past 99, nothing shows on the screen. "Only 3 left" only goes to the screen reader. Add a task to specs/001-customer-ordering/tasks.md: a browser test at 390 that fails now, then the fix, so the message shows on the dish card next to Add.
+2. Staff orders, T092. It checks cancelled order #5, but order #5 only exists after T101. Move T092 after T101, or let T092 make its own cancelled order.
+3. Staff orders, failed save. No task tests "Mark handled" when the connection fails. Add a test task next to T109 that expects "Not saved. Check the connection."
+4. Design system. Rows 1 and 4 of specs/005-design-system/contracts/browser-checks.md still describe the old checks. Change them to match the browser tests we have now.
+5. Customer ordering, keyboard. After Place order by keyboard, focus drops to the page body, so nothing shows where you are. Add a task to specs/001-customer-ordering/tasks.md: a browser test that fails now, then the fix, so focus moves to the confirmation, the way Remove and Dismiss already move focus.
+Keep every task ID; a new task takes the ID before it plus a letter. Then do tasks 1 and 5, test first. Run npm test and npm run test:browser and tell me what fails. Don't change spec.md or plan.md. Don't run git.
+```
+
+All five are done. The three new browser tests failed first, for the reasons the review found.
+
+| # | What the run did |
+|---|---|
+| 1 | New T059a (test) and T059b (fix). A refused Add shows its message on the dish card at every width, and still announces it. The test checks "Only 3 left" on the Beef empanada and "Enter a whole number from 1 to 99" on a line at 99. |
+| 2 | T092 cancels #5 itself through `openDb` and puts it back afterwards. The run chose this over moving T092, so the order panel checks don't wait for T101. |
+| 3 | New T109a. A failed Mark handled expects "Not saved. Check the connection.", the note still unhandled and the badge still "1". |
+| 4 | Rows 1 and 4 of `browser-checks.md` match the tests: axe-core runs with `page.evaluate`, and the overlap check skips fixed boxes whenever the page is taller than the window. |
+| 5 | New T045a (test) and T045b (fix). After Place order by keyboard, focus moves to "Order #n" at 1280 and 390. |
+
+`npm test`: 77 of 77 pass. Browser tests: 68 of 68 pass, with the approved Open images. Left: T019 still says axe-core loads with `page.addScriptTag`. The prompt only named rows 1 and 4, so the run left it.
+
+#### Staff orders
+
+Run 1, first attempt (16:18 to 16:33):
+
+```text
+/speckit-implement Build staff orders (specs/002-staff-orders), tasks T065 to T090 only: setup, the shared base and story B1. Customer ordering (001) is built. $RULES
+```
+
+The internet dropped at 16:33, in the middle of this run, and the script stopped. Its work stayed in the tree, not committed. Its log was overwritten by the second attempt. I started `run-build-resume.sh` at 19:16. It starts on `08-implement-staff` with that partial work, and a run that loses the connection waits 2 minutes and tries again, up to 3 times.
+
+Run 1, second attempt (`2b0b467`, 19:16 to 19:26):
+
+```text
+/speckit-implement Build staff orders (specs/002-staff-orders), tasks T065 to T090 only: setup, the shared base and story B1. Customer ordering (001) is built. An earlier run did part of this before the internet dropped. $RULES
+```
+
+Run 2, stories B2 and B3 (`a5a38dd`, 19:26 to 20:02):
+
+```text
+/speckit-implement Build staff orders (specs/002-staff-orders), tasks T091 to T107 only: stories B2 and B3. T065 to T090 are done. $RULES
+```
+
+Run 3, stories B4 and B5 and polish (`26d4b87`, 20:02 to 20:18):
+
+```text
+/speckit-implement Build staff orders (specs/002-staff-orders), tasks T108 to T124 only: stories B4 and B5 and the polish phase. T065 to T107 are done. $RULES
+```
+
+Then `npm test` failed at 20:19, only on the SC-001 load test from customer ordering. The staff runs had already seen it fail now and then with ECONNRESET, and run 1 showed it failed without their changes too. I wrote a fix and started `run-build-resume2.sh` at 20:26. Its first step fixed the test (`3bc1fdc`, 20:26 to 20:28):
+
+```text
+The SC-001 load test in test/sc-load.test.js fails now and then with ECONNRESET. Each of the 100 loads asks for /, the CSS, the JS and /api/menu all at once, so the test opens about 400 connections together, and macOS only queues 128 (kern.ipc.somaxconn). The reset comes from my Mac, not from the app. Change the test so each of the 100 users loads /, the CSS, the JS and /api/menu one after another on one kept-alive connection, like a browser does. Keep the SC-001 target: p95 under 2 s for 100 users at once. Check test/sc-staff-load.test.js for the same problem and fix it the same way if it has it. Run npm test three times and tell me the results. Don't change spec.md or plan.md. Don't run git.
+```
+
+The load test is fixed. Each user now has one kept-alive connection, so the test opens 100 connections at once, not about 400. It fails if a request does not reuse its user's connection. The target is the same. `sc-staff-load.test.js` never comes near 128 connections, so it stayed as it was.
+
+| Run | Tasks done | `npm test` | Browser tests |
+|---|---|---|---|
+| 1 | T065 to T090, all 26. The first attempt had done T065 to T079, and written T080 to T083 without ticking them. | 115 of 115 pass | 95 pass, 25 fail: Board at both widths on check 12 only (no reference image until T120), the 11 B2 to B4 states at both widths, and the "states never checked" error |
+| 2 | T091 to T107, all 17 | 133 tests. SC-001 failed in 3 of 4 full runs. | 122 of 135 pass. 13 fail: Board, Ready and Cancelled on check 12, the three B4 states at both widths, and the "states never checked" error |
+| 3 | T108 to T118, the new T109a, and T124. T119 to T123 left. | 150 of 151 pass. SC-001 failed. | 136 of 142 pass. 6 fail: Board, Ready and Cancelled on check 12 only |
+| Load test fix | — | 151 of 151 pass, three times. SC-001 takes about 270 ms. | — |
+
+Where the build went past the tasks, from the runs' own reports:
+
+| Change | Why |
+|---|---|
+| `saveStatus(number, version, from, to, reason, employee, at)` takes the version and the old status | The task's signature had no way to give the version check or the history row's old status. |
+| T098 tests 6 allowed moves, not 7 | The lifecycle table has three forward moves and three cancels. |
+| While an order is open, the board behind it is not drawn | Checks 4 and 6 count the layers underneath as covering the dialog. |
+| The empty All filter says "No orders today" | The spec's pattern would give "No All orders". |
+| The Ready state shows the pickup line | The spec's screen table asks for it. |
+
+Left for me after staff orders: T119 (review all 42 staff screenshots; run 3 looked only at the six B4 changed), T120 (approve and write the reference images), T121 (keyboard pass), T122 (quickstart by hand) and T123 (Railway). Run 3 saw one thing for the review: Ready at 390 shows a cream band above the panel in the full-page screenshot.
+
+### 7.3 Order tracking
+
+Branch: `09-implement-tracking`, two headless runs from `run-build-resume2.sh`.
+
+Run 1, setup, base, C1 and C2 (`4d4ebf4`, 20:28 to 20:50):
+
+```text
+/speckit-implement Build order tracking (specs/003-order-tracking), tasks T125 to T145 only: setup, the shared base and stories C1 and C2. Features 001 and 002 are built. $RULES
+```
+
+Run 2, C3, C4, C5 and polish (`07d42dd`, 20:50 to 21:30):
+
+```text
+/speckit-implement Build order tracking (specs/003-order-tracking), tasks T146 to T171 only: stories C3, C4 and C5 and the polish phase. T125 to T145 are done. $RULES
+```
+
+| Run | Tasks done | `npm test` | Browser tests |
+|---|---|---|---|
+| 1 | T126 to T145. T125 left: the staff reference images did not exist yet. | 169 of 169 pass | 161 pass, 31 fail: 6 staff images and tracking Received at both widths on check 12, the 11 states C3 to C5 set up at both widths, and the "states never checked" error |
+| 2 | T146 to T166 and T171. T167 to T170 left. | 199 of 199 pass | 204 pass, 12 fail: the 6 tracking and 6 staff key states, on check 12 only |
+
+After run 2, `npm test` passed 199 of 199. Two C1 tests passed before any tracking code existed (SC-004 and SC-005), because the router's 404 and the token code from 001 already did it. They stay as guards.
+
+Where the build went past the tasks:
+
+| Change | Why |
+|---|---|
+| The tracking route takes the token exactly as sent, not decoded. SC-004 also tries a percent-encoded token. | The router decoded every path segment, so a percent-encoded token could have opened a real order. |
+| The status label wraps on a 390 px phone at 200% text | It pushed the page sideways, and shrinking the text would defeat the zoom. |
+| The page redraws only when the order changes, and gives focus back | Redrawing every 2 s took focus off "I got it" and would wipe a half-typed note. |
+| `canSendNote(order, now, zone)` takes the zone | It can't stay pure without it. The field and the server's check use the same function. |
+| The 100-pair tests send their pairs 25 at a time | 200 connections at once overflow the 128 that macOS queues, as in the load test. |
+
+Left for me: T125 (the starting point, once the staff images exist), T167 (approve the tracking images), T168 (keyboard pass), T169 (quickstart by hand), T170 (Railway). The SC-003 procedure is in `specs/003-order-tracking/usability-procedure.md`, marked "not measured".
+
+### 7.4 Menu admin
+
+Branch: `10-implement-menu-admin`, two headless runs from `run-build-resume2.sh`.
+
+Run 1, setup, base, M1 and M2 (`d10e5dd`, 21:31 to 22:03):
+
+```text
+/speckit-implement Build menu admin (specs/004-menu-admin), tasks T172 to T197 only: setup, the shared base and stories M1 and M2. Features 001 to 003 are built. $RULES
+```
+
+Run 2, M5, M3, M4 and polish (`53864c0`, 22:03 to 22:48):
+
+```text
+/speckit-implement Build menu admin (specs/004-menu-admin), tasks T198 to T228 only: stories M5, M3 and M4 and the polish phase. T172 to T197 are done. $RULES
+```
+
+| Run | Tasks done | `npm test` | Browser tests |
+|---|---|---|---|
+| 1 | T173 to T197, it said. T172 left: the staff and tracking images were missing. | 232 of 232 pass | 252 pass, 27 fail: 12 staff and tracking images, List at both widths (T224), the 6 M3 to M5 states at both widths, and the "states never checked" error |
+| 2 | T198 to T223 and T228. T224, T224a and T225 to T227 left. | 284 of 284 pass | 328 pass, 14 fail, all on missing reference images: List (2), staff (6), tracking (6) |
+
+After run 2, `npm test` passed 284 of 284. Run 1 said it ticked T173 to T197, but it left T177 unticked. I ticked it on 2026-12-01 (`0e5ef54`).
+
+Where the build went past the tasks:
+
+| Change | Why |
+|---|---|
+| The customer menu answer strips the dish `version` | Adding `version` to `readMenu()` would have sent it to customers. |
+| 002's remove-staff test also undoes step 3 and expects `user_version` 3 | Migration step 3 broke it. |
+| The FR-M2-07 test sends "25", not "20" | M3 already has 20 in stock, so "20" would save nothing. |
+| Name and Ingredients are two-row text boxes. Enter in Name still saves. | The long-text set showed a 60-character name cut off on a phone. |
+| The "sign-in ends during a save" check ends the session in the database | A faked 401 left the session live. |
+
+The run chose three things the spec left open: the History panel's field labels ("Status", "Stock", "Nuts warning"), the price in the edit form as plain digits (`4500`), and Escape closing the end date field like Cancel.
+
+Left for me: T172 (the starting point), T224 (approve List), T224a (approve the staff images again, with the Menu link), T225 (keyboard pass), T226 (quickstart by hand), T227 (Railway).
+
+### 7.5 Design system
+
+Branch: `11-implement-design`, three headless runs from `run-build-resume2.sh`.
+
+Run 1, setup, base, D1 and D2 (`f089eb9`, 22:49 to 23:19):
+
+```text
+/speckit-implement Build the design system (specs/005-design-system), tasks T229 to T245 only: setup, the shared base and stories D1 and D2. Features 001 to 004 are built. $RULES
+```
+
+Run 2, D3 and D4 (`5ddd2dd`, 23:19 to 23:56):
+
+```text
+/speckit-implement Build the design system (specs/005-design-system), tasks T246 to T258 only: stories D3 and D4. T229 to T245 are done. $RULES
+```
+
+Run 3, D5, D6 and polish (`40c60bd`, 23:56 to 00:24 on 2026-12-01):
+
+```text
+/speckit-implement Build the design system (specs/005-design-system), tasks T259 to T277 only: stories D5 and D6 and the polish phase. T229 to T258 are done. $RULES
+```
+
+Most new design tests passed on their first run, because 001 to 004 had already built that part. For each one, the runs took out the rule it checks, saw the test fail and put the rule back.
+
+| Run | Tasks done | `npm test` | Browser tests |
+|---|---|---|---|
+| 1 | T230 to T245. T229 left: 14 of the 16 reference images did not exist, and the review file had 36 rows, not 156. | 294 of 294 pass | 354 of 370 pass. 16 fail on check 12: 14 images not written yet, and menu Open, which no longer matched because the band and the green Add buttons changed the page. |
+| 2 | T246 to T258, all 13 | 294 of 294 pass | 486 pass, 17 fail of 503: the 16 images, and 003's step test, which T258 broke. The run fixed that test and ran it alone, but not the whole suite again. |
+| 3 | T259 to T272 and T277. T273 to T276 and T275a left. | 298 of 299 pass. FR-D6-07 fails: it needs 156 review rows. | 501 pass, 16 fail, all on the 16 key images |
+
+The browser run grew to 503 tests because the menu, tracking and staff pages now check every state with the long-text set too.
+
+`npm test` failed at 00:25 on FR-D6-07, which waits for my review. The gate stopped on any red test, so the script ended there, after the last commit, and the final browser run did not happen. In iteration 2 the gate lets FR-D6-07 through.
+
+Where the build went past the tasks:
+
+| Change | Why |
+|---|---|
+| The header and the band are full width | The band is the window's width at every size. |
+| Menu admin has Problems with its badge, linking to `/staff#problems` | FR-D1-12 asks for it on both staff pages. |
+| Staff sign-in shows "Enter your username" or "Enter your password" under an empty field | FR-D2-07 needs a refused field, and the browser's own pop-up covered it. |
+| A refused cancel reason shows twice: under the field and in the panel message | FR-D2-07 puts it under the field, and 002's tests put it in the panel. The run left the choice to me. |
+| The privacy test accepts the SVG `xmlns` line | FR-D1-08 names it as the one exception. It still fails on any real outside link. |
+| The FR-D3-10 test uses `page.ariaSnapshot()` | Playwright 1.65 no longer has `page.accessibility.snapshot()`. |
+| Hover does not animate, panels fade and slide, and a status label fades only on a real change. Reduced motion is the last rule in `parts.css`. | The D6 motion rules. |
+| Check 13 looks at the open dialog when one covers the page | The page behind a dialog is hidden on purpose. |
+
+Four build runs (staff 3, tracking 2, menu admin 2 and design 1) ran one read-only `git status` before they noticed "Don't run git". Nothing was written.
+
+### 7.6 My screenshot review
+
+On 2026-12-01 at 17:31 I looked at all 156 screenshots and the grayscale strip of the status labels in a review page. They came from commit `0e5ef54`. Everything looked good. Claude Code wrote the 156 review rows from my words, and I approved the 16 key screenshots, so their reference images were written (`ae51988`). That closed T119, T120, T167, T224, T224a, T273 and T274.
+
+| What | Result |
+|---|---|
+| Review rows in `specs/005-design-system/screenshot-review.md` | 156, all pass, reviewer Ian, 2026-12-01 |
+| Approved rows | 16: menu Open, tracking Received, Ready and Cancelled, staff Board, Ready and Cancelled, and menu admin List, each at 1280 and 390, each with the image's hash |
+| Reference images | 15 are byte for byte the screenshots I reviewed. Staff Ready at 390 differs in 24 of 459,030 pixels, the corners of the focus ring on "Back to board". |
+| Menu Open | I had approved it on 2026-11-30 at 15:55 and said it needed a little work on design later. The 2026-12-01 rows replace those. |
+
+What was left after the review:
+
+| Task | What is left |
+|---|---|
+| T121, T168, T225, T275 | The keyboard-only passes for staff, tracking, menu admin and all four pages |
+| T275a | The VoiceOver pass on the four pages |
+| T122, T169, T226, T276 | The quickstarts by hand from a fresh clone |
+| T123, T170, T227 | The Railway runs |
+| T125, T172, T229 | The starting-point checks, which failed while the reference images were missing |
+
+## 8. Iteration 2
+
+Everything passed my review, but I wanted more. Three things started iteration 2:
+
+| Reason | Where it came from |
+|---|---|
+| The look was too plain | My screenshot review on 2026-12-01. On 2026-11-30 I had already said the menu needed more work on design. |
+| I wanted dish photos | The menu looked too plain without them. |
+| Anyone could send many fake orders, and the restaurant would cook food nobody picks up | Another team showed it in the peer review on 2026-11-30. |
+
+Branches: `12-iteration-2-specs` for the constitution, the specs and analyze, `13-implement-iteration-2` for the build, and `14-iteration-2-fixes` for the fixes. Two scripts ran them as headless runs: `run-iteration-2.sh` from 18:57 to 20:53, and `run-fixes.sh` from 21:12. They work like the build script: they commit after each run, wait and try again when the connection drops, and run `npm test` after each build. The gate now lets FR-D6-07 through, because new screens wait for my review. Any other red test stops the script.
+
+The iteration 2 prompts use three shared texts:
+
+`$NOGIT`:
+
+```text
+Never write Ian as the reviewer or approver of anything, and never change an approved row in screenshot-review.md. Don't run git.
+```
+
+`$NEWIDS`:
+
+```text
+New tasks take IDs after the highest task ID in any specs/*/tasks.md, written before the code they test. Keep every existing task ID.
+```
+
+`$RULES`:
+
+```text
+Work in order, write each test before its code and see it fail, and tick each task in tasks.md when it is done. Run npm install and npx playwright install chromium when you need them. Skip every task that needs Ian: approving screenshots or writing reference images, the keyboard-only pass, running the quickstart by hand, and the VoiceOver pass. Leave those unticked. $NOGIT If a task can't be done, leave it unticked, say why at the end, and go on. End with which tasks are done, which tests pass, and which fail.
+```
+
+### 8.1 Constitution 1.5.0
+
+Branch: `12-iteration-2-specs`, from `ae51988`.
+
+```text
+/speckit-constitution One change, as version 1.5.0. Staff may add one photo to each dish in menu admin. Photos are kept by our own server with the rest of the data, never loaded from another site. There is still no runtime library: the browser makes the photo smaller before it is sent. Every photo has text for screen readers, the dish name. Change nothing else.
+```
+
+Result (`9ad2889`, 18:57): version 1.5.0, a minor bump. The approved additions have one new item, the dish photo, approved on 2026-12-01. Principles I to V, the scope, the done gate and governance did not change.
+
+### 8.2 The three spec changes
+
+Menu admin (`954a4b2`, 18:57 to 19:06):
+
+```text
+In specs/004-menu-admin/spec.md, dish photos are no longer out of scope (keep categories and dish order out of scope). Add these requirements, with acceptance scenarios and their screen states in the screen states table:
+1. Staff can add, replace or remove one photo per dish from the dish's edit form.
+2. The photo can be JPEG, PNG or WebP. The browser makes it at most 1200 px wide before sending it, and the server refuses anything over 1 MB or not one of those types with 'Use a JPEG, PNG or WebP photo under 1 MB.'
+3. A photo change is saved like any other dish change: one history entry, the dish version goes up, and a save on an old version gets the same conflict as other fields.
+4. The customer menu shows the new photo after the next refresh.
+Write every requirement as 'The system shall' or 'The system shall not'. Then add the tests and code to plan.md, research.md, data-model.md, contracts/ and tasks.md. $NEWIDS $NOGIT
+```
+
+Customer ordering (`884052b`, 19:06 to 19:16):
+
+```text
+Two changes to specs/001-customer-ordering/spec.md, with acceptance scenarios and their screen states:
+1. Photos. Each dish card shows the dish photo when it has one, with the dish name as its screen reader text, and a designed placeholder when it has none. Photos load lazily and the menu still meets SC-001.
+2. Order limit. This came from the peer review on 2026-11-30: another team showed that anyone can send many fake orders and the restaurant cooks food nobody picks up. The system shall accept at most 5 orders from one network address in 15 minutes, and refuse the next with 'Too many orders from this connection. Try again in a few minutes.' A retry of the same submission is not a new order and does not count. The count is kept in memory only. The system shall not store the address in the database, in the order or in any log, and the count is gone after a restart. Behind Railway's proxy the address is the first X-Forwarded-For address; locally it is the connection's address.
+Write every requirement as 'The system shall' or 'The system shall not'. Then add the tests and code to plan.md, research.md, data-model.md, contracts/ and tasks.md. $NEWIDS $NOGIT
+```
+
+Design (`d515d0c`, 19:16 to 19:25):
+
+```text
+I reviewed all 156 screenshots on 2026-12-01. Everything passes, but the look is too plain. Change specs/005-design-system/spec.md for a warmer look, like a real soda menu:
+1. Dish cards have the photo on top, or the placeholder from customer ordering, the same size, so the grid stays even.
+2. Dish names and prices are bigger and bolder.
+3. Deep green and terracotta are used as fills (the header, primary buttons, picked filters), not only as borders.
+4. The header is stronger, with the oxcart band bigger.
+5. More space between cards and sections.
+Keep WCAG 2.2 AA contrast, system fonts, the same design tokens (change values, not names, where you can) and calm motion. Remove 'There are no dish photos'. Add the new screens from customer ordering and menu admin (photos, refused photo, too many orders) to the screen states tables, and update the states count and the registry where the specs and tests use it. The 16 reference images will need my approval again (FR-D6-09); leave them. Then update plan.md, data-model.md, contracts/ and tasks.md. $NEWIDS $NOGIT
+```
+
+| Spec | What the run added |
+|---|---|
+| 004 Menu admin | Story M6 (P3): FR-M6-01 to FR-M6-13, 11 scenarios, SC-012 and SC-013. New states Photo, Preparing photo, Photo not saved yet and Photo refused, and Dish with photo on the menu. A photo is saved through the existing save route as one more field. A new `DishPhoto` table, and a public `GET /photos/{id}`. The server reads the file's first bytes to tell the type and refuses more than 1,048,576 bytes. The browser shrinks the photo on a canvas. Research R16 to R21. Tasks T278 to T297. |
+| 001 Customer ordering | Photos: FR-A1-11 to FR-A1-14. SC-001 now counts the page, its styles and scripts and the menu data, and still holds while every photo loads. Order limit: FR-A3-28 to FR-A3-34 and SC-010. The check runs inside the order transaction after the retry lookup, so a retry is never counted, and a refused order does not count either. A 6th order gets `429 too_many_orders` and the cart stays. New states Dish without photo and Refused: too many orders. Tasks T298 to T315. |
+| 005 Design | A 4:3 photo frame at the top of every card (FR-D3-21, FR-D3-22, FR-D2-23, SC-010). Dish names 24 px bold and card prices 20 px bold (FR-D2-24). The header filled deep green, with the name in light text at 7.8:1 (FR-D1-15, FR-D1-16). The band at least 24 px tall (FR-D1-13). 24 px between cards and 32 px between sections (FR-D1-17). Only token values changed. 85 states and 170 screenshots. Tasks T316 to T332. |
+
+The runs raised these questions. Analyze picked them up as findings:
+
+| Run | Question |
+|---|---|
+| 004 | The screenshot test accepts only `Ian` as the reviewer. 001's `ordering-api.md` does not list the new `photo` field. |
+| 001 | The first X-Forwarded-For address can be faked. Staff sign-in uses the last one for that reason. The placeholder goes against 004, which said a dish with no photo shows nothing. The order limit needs my approval in Baseline Changes. |
+| 005 | 004's T282 and 001's T299 would add the registry rows a second time. |
+
+Two spec runs ran read-only git commands before they noticed "Don't run git": the 001 run one `git diff --stat`, and the 005 run two `git show`. Nothing was written.
+
+### 8.3 Analyze
+
+```text
+/speckit-analyze Check only the iteration 2 changes in specs/001-customer-ordering, specs/004-menu-admin and specs/005-design-system: the new requirements and every task after T277. Look for requirements with no task, tasks with no requirement, contradictions between the three specs and with constitution 1.5.0, and anything that breaks the privacy or no-library rules. Write the report to docs/sdd-log/analyze/iteration-2.md. Change no other file. Don't run git.
+```
+
+Result (`09cfebd`, 19:25 to 19:30): `docs/sdd-log/analyze/iteration-2.md`. All 46 new or changed requirements have a task, across the 55 tasks from T278 to T332. FR-D2-23 is only partly covered. 18 findings: 3 critical, 5 high, 4 medium and 6 low.
+
+| Finding | What it found | What happened |
+|---|---|---|
+| C1 | The order limit weakens one-pager A, and its Baseline Changes row says "Not recorded yet" | Fixed in the spec (8.5) |
+| C2 | The limit keeps a raw network address in memory, and the constitution says nothing that identifies a customer is stored | I allowed it in constitution 1.6.0 (8.5) |
+| C3 | T292 and T310 use mermaid-cli, which no plan lists | I approved it in constitution 1.6.0 (8.5) |
+| H1 | The first X-Forwarded-For entry can be faked to get around the limit | Fixed in the spec and the code (8.5) |
+| H2 | T298 misses 004's `plan.md` and `data-model.md` | The build had mostly fixed it. The fix run added both files to T298 and fixed 004 research R16. |
+| H3 | T282, T294 and T299 would add the registry rows again and lower the counts | The build did T282 and T299 as checks. The fix run set T294 to 21 menu states and 170 screenshots. |
+| H4 | FR-D2-23 puts a placeholder in the edit form, but the state tables show "No photo" | FR-D2-23 now covers the menu card only. New T335 checks the edit form. |
+| H5 | T285 does not cite `DishChange.field` | T285 now cites it. The code already had it. |
+| M1 to M4, D1, L1 to L5 | Medium and low | Left as they are |
+
+### 8.4 The build
+
+Branch: `13-implement-iteration-2`, three headless runs from `run-iteration-2.sh`. Analyze's critical findings were still open, so each prompt told the run to read the report first.
+
+Menu admin photos (`4cc4c72`, 19:30 to 20:13):
+
+```text
+/speckit-implement Build only the iteration 2 tasks in specs/004-menu-admin/tasks.md (the ones after T277): dish photos in menu admin. Read docs/sdd-log/analyze/iteration-2.md first and fix any critical finding that blocks these tasks. Store photos under the data folder so Railway's volume keeps them. Dishes in the demo data have no photo. $RULES
+```
+
+Customer ordering photos and the order limit (`5f22b64`, 20:13 to 20:37):
+
+```text
+/speckit-implement Build only the iteration 2 tasks in specs/001-customer-ordering/tasks.md (the ones after T277): photos on the dish cards and the order limit. Menu admin photos are built. Read docs/sdd-log/analyze/iteration-2.md first. $RULES
+```
+
+The fresher look (`72ec569`, 20:37 to 20:49):
+
+```text
+/speckit-implement Build only the iteration 2 tasks in specs/005-design-system/tasks.md (the ones after T277): the fresher look on all four pages. Photos and the order limit are built. Read docs/sdd-log/analyze/iteration-2.md first. $RULES
+```
+
+| Run | Tasks done | `npm test` | Browser tests |
+|---|---|---|---|
+| 004 photos | T278 to T291, T293 and T296. T282 was done as a check, because of H3. T292, T294, T295 and T297 left. | 320 of 321 pass. FR-D6-07 fails. | 543 pass, 9 fail: the two new 001 states, which had no setup yet, and the "states never checked" error |
+| 001 photos and limit | T298 to T309, T311 and T314. T299 was done as a check. T310, T312, T313 and T315 left. | 331 of 332 pass. FR-D6-07 fails: 14 new screenshots have no review row. | 559 of 561 pass. Menu Open fails at both widths: the cards now show placeholders. |
+| 005 fresher look | T316 to T328 and T332. T329 to T331 left. | 332 of 333 pass. FR-D6-07 fails. | 554 pass, 16 fail: 15 key images differ because of the new header, and FR-A1-13, which the run fixed and passed three times alone |
+
+At the end the script ran the whole browser suite (20:53): 555 pass and 15 fail, all on the key images that wait for my approval. Staff Cancelled at 1280 still matches, because its open panel hides the header. The tree was clean.
+
+Where the build went past the tasks:
+
+| Change | Why |
+|---|---|
+| After a conflict in the edit form, untouched fields take the current values | Save sent back the old value of every field, which undid the other person's change. The photo conflict test found this bug from before iteration 2. |
+| A WebP the browser can't save as WebP is saved as JPEG, and the unsaved preview has the dish name as its alt text | Low findings L4 and L5 from analyze |
+| T298 also updated 004's `plan.md` and `data-model.md` | Finding H2 |
+| The load test gives each user one connection for its photos | 100 users with 12 photo connections each overflowed the macOS queue. |
+| A new plate, fork and knife icon, `dish.svg`, for the placeholder | The placeholder needed a shape of our own. |
+| Tracking cards are 24 px apart | T327 says 24 px, while `layouts.md` says 32 px. The run followed the task. |
+
+T292 and T310 drew no diagrams: the runs updated the `.mmd` text but did not render it, because mermaid-cli was not approved yet (C3).
+
+### 8.5 The fixes
+
+Branch: `14-iteration-2-fixes`, from `72ec569`, four headless runs from `run-fixes.sh`. I said yes to all three critical findings. The fix prompts use their own `$RULES`:
+
+```text
+Write each test before its code and see it fail, and tick each task in tasks.md when it is done. New tasks take IDs after the highest task ID in any specs/*/tasks.md. Skip every task that needs Ian (screenshot approvals, keyboard pass, quickstart by hand, VoiceOver) and leave it unticked. $NOGIT End with what you changed, which tests pass and which fail.
+```
+
+Constitution 1.6.0, C2 and C3 (`52c67d8`, 21:12):
+
+```text
+/speckit-constitution Two changes, as version 1.6.0. Both come from docs/sdd-log/analyze/iteration-2.md and I approve both.
+1. C2, Principle III. The order limit keeps a network address in memory only, for at most 15 minutes, to count orders. That doesn't count as storing personal data. It is never written to the database, an order or a log, and it is gone after a restart.
+2. C3, Principle IV. I approve mermaid-cli as a development tool, only to draw the diagrams from the .mmd files. It never runs in the app and adds no runtime dependency.
+Change nothing else.
+```
+
+Customer ordering spec, C1 and H1 (`d505f5b`, 21:12 to 21:14):
+
+```text
+Two fixes in specs/001-customer-ordering from docs/sdd-log/analyze/iteration-2.md.
+1. C1. Add the order limit to the Baseline Changes table: one-pager A promised guest ordering with no limit, and I approved the limit on 2026-12-01 because of the peer review on 2026-11-30 (fake orders the restaurant cooks and nobody picks up).
+2. H1. FR-A3-31 is wrong: a customer can send their own X-Forwarded-For and get around the limit with a fake first entry. On Railway the limit shall use the last X-Forwarded-For entry, the one Railway's edge adds, the same way staff sign-in does (002 research R3). Locally it stays the connection's address. Fix the requirement, research R24, plan.md, data-model.md if it says it, and tasks.md: add a test task that sends a fake first entry and still gets refused on the 6th order, then the code task.
+Don't change other requirements. $NOGIT
+```
+
+Build H1 (`b045f34`, 21:14 to 21:16):
+
+```text
+/speckit-implement Build only the new H1 tasks in specs/001-customer-ordering/tasks.md: the order limit uses the last X-Forwarded-For entry on Railway, like staff sign-in. Test first: a fake first entry must still be refused on the 6th order. Use the same helper as staff sign-in if you can, so both read the address the same way. $RULES
+```
+
+The open high findings (`04a1ce4`, 21:17 to 21:24):
+
+```text
+Read docs/sdd-log/analyze/iteration-2.md. For each HIGH finding (H2 to H5), check if the iteration 2 build already fixed it. Fix the ones still open in the specs, plans, tasks and code, test first when code changes, and don't change behaviour beyond what the finding asks. Leave the medium and low findings as they are. At the end, add a short 'What happened to each finding' list to the bottom of docs/sdd-log/analyze/iteration-2.md: C1 to C3 and H1 are fixed by this run's earlier commits; say for H2 to H5 what you did, and for M1 to L5 that they are left. $RULES
+```
+
+| Run | What it did | Tests |
+|---|---|---|
+| Constitution 1.6.0 | Principle III: the order limit may keep an address in memory only, for at most 15 minutes. It is never written to the database, an order or a log. Principle IV: mermaid-cli is approved, only to draw the diagrams. A minor bump. | — |
+| C1 and H1 in the spec | The Baseline Changes row's Approved cell says "The spec's owner, 2026-12-01, after the peer review of 2026-11-30", with no name, because `$NOGIT` says never to write me as approver. FR-A3-31 now uses the last X-Forwarded-For entry. A clarification of 2026-12-01 records it. R24 is rewritten: orders use `clientAddress(req)`, like staff sign-in. The plan, data model and `ordering-api.md` match. New T333 (test) and T334 (code). | — |
+| Build H1 | T333 failed first: a 6th order with a new fake first entry got `200`. T334 deletes `orderAddress` and passes `clientAddress(req)`. SC-010 now sends `10.0.0.1, {address}`. | `a3-order-limit`: 11 of 11. `npm test`: 332 of 333. FR-D6-07 fails. |
+| H2 to H5 | As in the table in 8.3. No app code changed. The new H4 check (T335) passed on its first run, because the edit form already worked that way. The list "What happened to each finding" is at the end of the analyze report. | `npm test`: 332 of 333. FR-D6-07 fails. Browser tests: 555 pass, 15 fail, all on the key images. |
+
+### 8.6 This log and what is left
+
+The last step of `run-fixes.sh` writes this log, sections 7.2 to 8:
+
+```text
+Update docs/sdd-log/prompts.md. Keep sections 1 to 6 and 7.1 as they are and write the rest in the same voice and shape: short plain sentences in first person (I), the exact prompts quoted in full in text blocks, a table of what each run did, test numbers, and what was left for me. Add:
+- 7.2 to 7.5: the review fixes and the builds of staff orders, order tracking, menu admin and the design system, from $RUNLOGS/2026-11-30/run-build.sh, run-build-resume.sh, run-build-resume2.sh and $RUNLOGS/2026-11-30/build-run/ (the internet dropped once at 16:33 and the flaky load test was fixed; say so).
+- My screenshot review on 2026-12-01: all 156 reviewed and 16 key images approved (specs/005-design-system/screenshot-review.md).
+- 8. Iteration 2: why (my review said the look was too plain, I wanted dish photos, and the peer review on 2026-11-30 showed fake orders), the constitution 1.5.0 and 1.6.0 changes, the three spec changes, the analyze report and the fixes, and the builds, from $RUNLOGS/2026-12-01/run-iteration-2.sh, $RUNLOGS/2026-12-01/iteration-run/, $RUNLOGS/2026-12-01/run-fixes.sh and $LOGS/.
+Use only what the scripts, logs and git log say. Use the commit hashes from git log (reading git is fine). Change no other file. Don't run any git command that writes.
+```
+
+The script commits it and then runs the browser tests.
+
+What is left for me:
+
+| Task | What is left |
+|---|---|
+| T294, T312, T329 | Review the 14 new screenshots, 170 in all, and write their rows. The test accepts only rows with me as reviewer. |
+| T330 | Approve the 16 key images again. 15 of them fail now, because of the new header and the placeholders. |
+| T292, T310 | Draw the diagrams with mermaid-cli and check that no lines cross. Principle IV still wants a Complexity Tracking row for it in the plans, and 004's plan says it adds no development tools. |
+| Baseline Changes | The order limit's Approved cell has no name. The done gate checks that table for my approval, so a later analyze may flag it. |
+| T295, T313, T331 | The keyboard passes for the photo field, the photo cards and the new header, with T121, T168, T225 and T275 from 7.6 |
+| T275a | The VoiceOver pass |
+| T122, T169, T226, T276 | The quickstarts by hand |
+| T123, T170, T227, T297, T315 | The Railway runs. T315 also checks on Railway that a fake first X-Forwarded-For entry is still refused. |
+| T125, T172, T229 | The starting-point checks |
+| 7.5 | Pick one place for a refused cancel reason: under the field or in the panel message |
+| M1 to M4, D1, L1 to L5 | The medium and low findings from analyze |
+
+### 8.7 The address on Railway
+
+On 2026-12-02 I ran the Railway checks for both limits, on deployment `9a38a8e5` (commit `42ed05d`). Both failed:
+
+| Check | What happened |
+|---|---|
+| T315, the order limit (`specs/001-customer-ordering/status.md`), 13:35 to 13:39 | From one computer, 7 orders with no header of mine were all accepted. An 8th with a fake `X-Forwarded-For: 192.0.2.1` got `200` too. Railway's HTTP log shows the same source address for every one of them. |
+| T123, the sign-in limit (`specs/002-staff-orders/status.md`), 13:34 to 13:39 | 10 wrong sign-ins each got `401`. The 11th got `401`, not `429`, and a correct sign-in right after got `200`. Nobody was blocked. |
+
+So on Railway the last X-Forwarded-For entry is not one fixed address per computer. It changes from one request to the next, and no count ever reaches the limit. The H1 fix in 8.5 read the wrong entry, for orders and for sign-in.
+
+What Railway says, as I read it on 2026-12-02 (research R24):
+
+| Source | What it says |
+|---|---|
+| The docs, [Specs and limits](https://docs.railway.com/networking/public-networking/specs-and-limits) | Under Request Headers: "X-Real-IP for identifying client's remote IP." Nothing about X-Forwarded-For, and nothing on whether a value the client sends is replaced. |
+| The docs, [Edge networking](https://docs.railway.com/networking/edge-networking) | The edge proxy "adds headers", then traffic goes over Railway's internal network to the app. So there are more hops after the edge. |
+| The forum, not the docs, [a question from 2026-09-14](https://station.railway.com/questions/supported-way-to-obtain-a-trusted-client-e09bae3b) | A user's test found a sent X-Real-IP replaced with the real client address, a sent X-Forwarded-For replaced with two entries, and the connection's own address changing within `100.64.0.0/10`. A moderator says X-Real-IP is overwritten at the edge. |
+
+I chose X-Real-IP. On Railway both limits read it. Without Railway, or when it is missing or empty, they use the connection's address. X-Forwarded-For isn't read at all. The docs don't promise that a client can't fake X-Real-IP, so the live check after the deploy is the proof.
+
+Branch: `14-iteration-2-fixes`, at `57a76e4`. One headless script, `run-railway-address.sh`, ran it from 15:02. It waits and tries again when the connection drops, like `run-fixes.sh`, but it makes no commits: I read the diff and commit myself. It is test first. After the tests step it runs the two test files and stops unless FR-A3-31 and FR-B1-19 fail. Then it saves a checksum of the test files and stops if the code step changes one. After the code it runs `npm test`, and only FR-D6-07 may fail. `$NOGIT` is the same text as in 8. `$RUNLOGS` is my run log folder, and `$LOGS` is `$RUNLOGS/2026-12-02/address-run`.
+
+Research R24 and 002's R3 (15:02 to 15:03):
+
+```text
+The live check on Railway today failed for both limits (specs/001-customer-ordering/status.md, T315, and specs/002-staff-orders/status.md, T123). From one computer, 8 orders in a row were accepted, the 8th with a fake X-Forwarded-For, and the 11th wrong sign-in got 401, not 429. Railway's HTTP log had the same source address for every request. So the last X-Forwarded-For entry isn't one Railway adds for the customer. It changes from one request to the next.
+This is what Railway says, as I read it on 2026-12-02:
+- Their docs, https://docs.railway.com/networking/public-networking/specs-and-limits, under Request Headers: "X-Real-IP for identifying client's remote IP." The page doesn't mention X-Forwarded-For, and doesn't say if a value the client sends is replaced.
+- Their docs, https://docs.railway.com/networking/edge-networking: "The edge proxy (tcp-proxy) terminates TLS, adds headers, and looks up routing information", then "Traffic is forwarded over Railway's internal network to your deployment." So there are more hops after the edge.
+- Their forum, not the docs, https://station.railway.com/questions/supported-way-to-obtain-a-trusted-client-e09bae3b (2026-09-14): a user's test found a sent X-Real-IP replaced with the real client address, a sent X-Forwarded-For replaced with two entries, the client and another proxy hop, and the connection's own address changing within 100.64.0.0/10. A moderator there says X-Real-IP is overwritten at the edge.
+I choose X-Real-IP. Rewrite research R24 in specs/001-customer-ordering/research.md and the address part of R3 in specs/002-staff-orders/research.md with this evidence and the links. The decision for both: on Railway the address is the X-Real-IP header, trimmed; without Railway, or when the header is missing or empty, the connection's address. X-Forwarded-For isn't read at all. One helper, clientAddress(req), for both limits. Say plainly that the docs don't promise a client can't fake X-Real-IP, so the live check after the deploy is the proof: every order and every wrong sign-in sends a different fake X-Real-IP and X-Forwarded-For, and the 6th order and the 11th sign-in still get 429. Under alternatives, add the last X-Forwarded-For entry (the decision from 2026-12-01 until this live check, and why it failed) and the connection's address on Railway (an internal address that changes), and keep the first entry. Nothing else changes: the order count stays in memory only, for 15 minutes, and the address is never stored or logged (R22, R23, constitution 1.6.0 Principle III), and R3's RefusedSignIn table stays as it is. Change only R24 and R3. $NOGIT
+```
+
+The specs and tasks (15:03 to 15:05):
+
+```text
+Research R24 and 002's R3 now say the address on Railway is X-Real-IP. Change the specs and tasks to match.
+In specs/001-customer-ordering:
+1. FR-A3-31 becomes: 'The system shall, behind Railway's proxy, take the network address from the X-Real-IP header, the one Railway's proxy sets, and otherwise from the connection.' Add a Session 2026-12-02 under Clarifications: the live check showed the last X-Forwarded-For entry changes on every request on Railway, so the limit uses X-Real-IP and doesn't read X-Forwarded-For. It replaces the 2026-12-01 answer.
+2. Make plan.md, data-model.md, contracts/ordering-api.md and quickstart.md say the same.
+3. In tasks.md, add a section 'X-Real-IP, the address Railway sets (live check 2026-12-02)' after the H1 section, with two tasks. T336, the test first: in test/helpers.js, placeOrder and signIn send address as X-Real-IP, and a new forwardedFor option sends a fake X-Forwarded-For. In test/a3-order-limit.test.js, FR-A3-31 behind Railway: 5 orders with the same X-Real-IP and a different fake X-Forwarded-For each time get 200, a 6th with another fake gets 429 too_many_orders, and another X-Real-IP gets 200. Without Railway, 5 orders each with a different fake X-Real-IP and X-Forwarded-For get 200 and the 6th gets 429, because only the connection counts. SC-010 sends its 3 addresses as X-Real-IP with a fake X-Forwarded-For. FR-A3-33 still finds neither address in the database files or the server output. Run it and see it fail. T338, the code: clientAddress(req) in src/server.js reads X-Real-IP on Railway, else the connection's address, for both limits. Nothing else changes.
+4. Rewrite T315's Railway check the same way: every order sends a different fake X-Real-IP and X-Forwarded-For, the 6th still gets 429, and so does a 7th with no header. Keep the rest of T315 and leave it unticked.
+In specs/002-staff-orders:
+5. In tasks.md, under the same heading, T337, the test first: in test/b1-sign-in.test.js, FR-B1-19 on the Railway server: 10 wrong sign-ins with the same X-Real-IP and a different fake X-Forwarded-For each time get 401, the 11th gets 429, and a correct sign-in from another X-Real-IP gets 200. Its code task is T338 in 001.
+6. Quickstart section 6 step 3 and T123's text: 10 wrong sign-ins, each with a different fake X-Real-IP and X-Forwarded-For, then the 11th gets 429. Leave T123 unticked. The 002 spec doesn't name a header, so leave it.
+T335 is the highest task ID now, so T336 to T338 are free. Don't change other requirements or other tasks. $NOGIT
+```
+
+The tests first, T336 and T337 (15:05 to 15:07):
+
+```text
+/speckit-implement Build only T336 in specs/001-customer-ordering/tasks.md and T337 in specs/002-staff-orders/tasks.md: the X-Real-IP tests, before the code. Don't touch anything in src/. Run test/a3-order-limit.test.js and test/b1-sign-in.test.js and see the new tests fail, because the code still reads the last X-Forwarded-For entry. Tick T336 and T337 when they're written and fail for that reason. Leave T338 for the next step. $NOGIT End with which tests fail and why.
+```
+
+The code, T338 (15:07 to 15:10):
+
+```text
+/speckit-implement Build only T338 in specs/001-customer-ordering/tasks.md: clientAddress(req) in src/server.js reads X-Real-IP on Railway, trimmed, else the connection's address, and doesn't read X-Forwarded-For. Fix its comment too. The order limit and staff sign-in both use it. Nothing else changes: the order limit keeps the address in memory only, and nothing new writes or logs it. Don't change any test: T336 and T337 were written first and are right. If one looks wrong, stop and say why. Run npm test, and tick T338 when it passes. $NOGIT End with what you changed, which tests pass and which fail.
+```
+
+This log (from 15:10):
+
+```text
+Add section 8.7 to docs/sdd-log/prompts.md, after 8.6: the address on Railway. Keep everything above it as it is, and use the same voice and shape: short plain sentences in first person (I), the exact prompts quoted in full in text blocks, a table of what each run did with test numbers, and what is left for me. Say why: the live checks on 2026-12-02 failed (specs/001-customer-ordering/status.md, T315, and specs/002-staff-orders/status.md, T123), what Railway's docs say (research R24), and that I chose X-Real-IP. Quote every prompt in $RUNLOGS/2026-12-02/run-railway-address.sh in order, the last one too, though it runs after you. Take times and test numbers from $LOGS/ only. Nothing is committed yet, I commit after the run, so give no commit hash for this part. What is left for me: commit and push, check that Railway deploys it, and run T315 and T123 again on Railway with fake X-Real-IP and X-Forwarded-For headers. Change no other file. Don't run any git command that writes.
+```
+
+The notes on the start checks, after this log:
+
+```text
+The start checks for T125 in specs/003-order-tracking/tasks.md, T172 in specs/004-menu-admin/tasks.md and T229 in specs/005-design-system/tasks.md ran on 2026-12-02. npm test passed every time: T125 151 tests, T172 199, T229 284. npm run test:browser failed every time: T125 6 tests, T172 12, T229 14, all on check 12 in test/browser/checks.js (FR-D6-08, matches the reference image), because the reference images only came in ae51988. So the three checks didn't pass as written. Add one short note under each of the three tasks with its own numbers and that reason. Don't tick them, and change nothing else. $NOGIT
+```
+
+| Run | What it did | Tests |
+|---|---|---|
+| Research | R24 is rewritten: the decision, the three sources with their links, why the last entry failed, that the docs don't promise X-Real-IP can't be faked, and the alternatives (the last entry, the connection's address on Railway, the first entry). It also says FR-A3-31 has to change before the code. 002's R3 has the same rule and points to R24. The `RefusedSignIn` table is the same. | — |
+| Specs and tasks | FR-A3-31 now names X-Real-IP. A Session 2026-12-02 clarification replaces the 2026-12-01 answer. `plan.md`, `data-model.md`, `ordering-api.md` and both quickstarts say the same. New T336 and T338 in 001, and T337 in 002, all unticked. T315 and T123 are rewritten with fake X-Real-IP and X-Forwarded-For headers, and stay unticked. | — |
+| Tests first | `placeOrder` and `signIn` in `test/helpers.js` send the address as X-Real-IP, and a new `forwardedFor` option sends a fake X-Forwarded-For. FR-A3-31, SC-010 and FR-B1-19 are rewritten. T336 and T337 ticked. | Red: 31 tests, 28 pass and 3 fail. FR-A3-31: the 6th order got `200`, not `429`. SC-010: the 3 addresses share one fake X-Forwarded-For, so the code counted them as one and got `429`, not `200`. FR-B1-19: the 11th wrong sign-in got `401`, not `429`. FR-A3-33 passes: no address in the database files or the server output. |
+| The code | `clientAddress(req)` in `src/server.js` reads X-Real-IP on Railway, trimmed, and otherwise the connection's address. It doesn't read X-Forwarded-For. Its comment is rewritten. No test changed. T338 ticked. | `npm test`: 332 of 333. FR-D6-07 fails: 14 screenshots wait for my review. |
+
+Where the runs went past the prompts:
+
+| Change | Why |
+|---|---|
+| 001's quickstart got a new step 5 in section 5 | Section 5 had no order limit check. |
+| T336 and T338 are also in 001's Dependencies order and the Iteration 2 file list | The run said these are order notes, not tasks. |
+| T337's heading in 002 comes after T090 | 002's tasks have no H1 section. |
+| T338 is ticked though its text says `npm test` still passes | FR-D6-07 still fails, but not because of this code. |
+
+The spec run ran one `git diff --stat` before it noticed "Don't run git". Nothing was written.
+
+What is left for me:
+
+| Task | What is left |
+|---|---|
+| Commit and push | Nothing is committed yet. I read the diff, then commit and push `14-iteration-2-fixes`. |
+| The deploy | Check that Railway deploys the new commit. |
+| T315 | Run it again on Railway: every order sends a different fake X-Real-IP and X-Forwarded-For, and the 6th and a 7th with no header must get `429`. |
+| T123 | Run step 3 again on Railway: 10 wrong sign-ins, each with a different fake X-Real-IP and X-Forwarded-For, and the 11th must get `429`. A `200` or `401` means X-Real-IP doesn't hold on Railway either. |

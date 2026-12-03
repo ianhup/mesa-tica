@@ -26,6 +26,7 @@ description: "Task list for 003 Order Tracking, built after 002 Staff Order Mana
 **Purpose**: Make sure 001 and 002 are really finished before anything is added to them.
 
 - [ ] T125 Check the starting point in `test/`: on this branch, `npm run setup` then `npm test` and `npm run test:browser` pass with 001's and 002's suites, and `PRAGMA user_version` in `data/mesa.sqlite` is 2. If anything fails, fix it under 001 or 002 first.
+  Run 2026-12-02: `npm test` passed (151 tests). `npm run test:browser` failed 6 tests, all on check 12 in `test/browser/checks.js` (FR-D6-08, matches the reference image), because the reference images only came in `ae51988`. Not passed as written.
 
 ---
 
@@ -168,7 +169,7 @@ description: "Task list for 003 Order Tracking, built after 002 Staff Order Mana
 - [X] T167 After Ian approves the Received, Ready and Cancelled screenshots, run `npx playwright test --update-snapshots` once to write their 1280 and 390 reference images in `test/browser/tracking-page.test.js-snapshots/`, commit them, and add the 6 "approved" rows and the 32 tracking review rows to `specs/005-design-system/screenshot-review.md` (columns in `../005-design-system/data-model.md` Review record). Run `npm run test:browser` again and see `toHaveScreenshot` pass.
 - [ ] T168 [P] Do the keyboard-only pass in quickstart section 4 at 1280 and 390, and write the date and result, plus SC-003 "not measured" (research R12), in `specs/003-order-tracking/status.md`, one line per story C1 to C5.
 - [ ] T169 [P] Run quickstart sections 1 to 5 by hand from a fresh clone (`npm test`, the curl tables, the browser with `/staff` beside it, `TEST_NOW` the next day) and fix any step in `specs/003-order-tracking/quickstart.md` that doesn't match.
-- [ ] T170 Run quickstart section 6 on Railway and write the results in `specs/003-order-tracking/status.md`: `Cache-Control: no-store` and `Referrer-Policy: no-referrer` on the live `/track/<token>`, the logs show `/api/track/:token` and never a token, and, optionally, `sc-tracking-load` against `BASE_URL`.
+- [X] T170 Run quickstart section 6 on Railway and write the results in `specs/003-order-tracking/status.md`: `Cache-Control: no-store` and `Referrer-Policy: no-referrer` on the live `/track/<token>`, the logs show `/api/track/:token` and never a token, and, optionally, `sc-tracking-load` against `BASE_URL`. Done 2026-12-02 on deployment `9a38a8e5` (`42ed05d`): both headers there, the app's log lines show `/api/track/:token` and no token; `sc-tracking-load` not run (it places orders). Railway's own HTTP log keeps full paths (status.md).
 - [X] T171 Check every FR and SC ID in `spec.md` (FR-C1-01 to FR-C1-15, FR-C2-01 to FR-C2-10, FR-C3-01 to FR-C3-06, FR-C4-01 to FR-C4-06, FR-C5-01 to FR-C5-11, FR-AX-01 to FR-AX-03, SC-001, SC-002 and SC-004 to SC-008) appears in at least one test name in this feature's own test files (`test/c1-open.test.js`, `c2-follow`, `c3-status`, `c4-got-it`, `c5-note`, `sc-tracking-load` and `test/browser/tracking-page.test.js`), list any gap with `grep`, and add the missing test. Only these files count, because the FR-AX and SC IDs repeat across features and a match in another feature's test proves nothing for this one. SC-003 is covered by `usability-procedure.md`.
 
 ---

@@ -43,6 +43,8 @@ description: "Task list for 005 Design, built last, after 004 Menu Admin"
 
   If anything fails, fix it under 001 to 004 first.
 
+  Run 2026-12-02: `npm test` passed (284 tests). `npm run test:browser` failed 14 tests, all on check 12 in `test/browser/checks.js` (FR-D6-08, matches the reference image), because the reference images only came in `ae51988`. Not passed as written.
+
 ---
 
 ## Phase 2: Foundational (blocking prerequisites)
@@ -520,6 +522,7 @@ The registry and the counts were brought in line with the spec when it changed, 
   4. Run `npm run test:browser` and `npm test` again and see `toHaveScreenshot` and `d6-screenshots` pass.
 - [ ] T331 [P] Do the keyboard-only pass of quickstart section 5 on the header of all four pages at 1280 and 390 (the light focus ring on the green, never under the cart bar), and on the dish cards (Tab skips photos and placeholders). Write the date and result as one more line in `specs/005-design-system/status.md`, for D1. If T275 is not done yet, do this as part of it.
 - [X] T332 Check that FR-D1-15 to FR-D1-17, FR-D2-23, FR-D2-24, FR-D3-21, FR-D3-22 and SC-010 each appear in at least one test name in this feature's own test files (T277's rule), list any gap with `grep`, and add the missing test.
+- [X] T335 [D2] FR-D2-23 narrowed (analyze H4): the menu admin edit form shows "No photo" with no frame for a dish with no photo, and the placeholder is on the menu card only. In `test/browser/design.test.js`'s `FR-D2-23` test, on the third server at 1280 and 390, D2's edit form has `.no-photo` with the text "No photo" and no `.dish-photo` or `.dish-photo-placeholder`. No code changes: 004 T289 already draws it this way, so the check passed when first run.
 
 **Checkpoint**: `npm test` passes `d1-tokens` and `d6-screenshots`. `npm run test:browser` passes all 85 states with both sets, and the 16 reference images match their new approved rows. No token was added or renamed, and no class was added (`03-class.mmd` unchanged, research R12).
 

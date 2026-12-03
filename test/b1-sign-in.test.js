@@ -72,7 +72,7 @@ test('constitution III each passwordHash is scrypt:<salt>:<key> and the SQLite f
 
 import { before, after } from 'node:test';
 import { randomUUID } from 'node:crypto';
-import { startServer, signIn, staffFetch, assertStaffOnly, placeOrder } from './helpers.js';
+import { startServer, signIn, staffFetch, assertStaffOnly, placeOrder, addressHeaders } from './helpers.js';
 import { hashPassword } from '../src/staff/password.js';
 
 const MOMENT = '2026-11-30T17:30:00Z'; // Monday 11:30 in Costa Rica, open
@@ -97,16 +97,17 @@ async function serverWithStaff(env) {
   return startServer({ dataDir, now: MOMENT, env });
 }
 
-const postSignIn = (server, body, { origin, address } = {}) =>
+// address is sent as X-Real-IP, forwardedFor as a fake X-Forwarded-For (research R3).
+const postSignIn = (server, body, { origin, address, forwardedFor } = {}) =>
   staffFetch(server, '/api/staff/sign-in', {
     method: 'POST',
     body,
     origin,
-    headers: address ? { 'X-Forwarded-For': address } : {},
+    headers: addressHeaders(address, forwardedFor),
   });
 
 before(async () => {
-  [main, railway] = await Promise.all([serverWithStaff(), serverWithStaff({ RAILWAY_ENVIRONMENT_NAME: 'production' })]);
+  [main, railway] = await Promise.all([serverWithStaff(), serverWithStaff({ RAILWAY_ENVIRONMENT_NAME: 'test' })]);
   await placeOrder(main, [{ dishCode: 'M1', quantity: 1 }]);
 });
 after(() => Promise.all([main?.close(), railway?.close()]));
@@ -221,37 +222,39 @@ test('FR-B1-17 sign-out answers 204, clears the cookie, and the same cookie then
   assert.equal((await staffFetch(main, '/api/staff/sign-out', { method: 'POST' })).status, 204);
 });
 
-test('FR-B1-19 FR-B1-20 SC-009 10 refusals from one address block it for 15 minutes, by the last X-Forwarded-For entry', async () => {
+test('FR-B1-19 FR-B1-20 SC-009 10 refusals from one address block it for 15 minutes, by the X-Real-IP header', async () => {
+  const A = '203.0.113.7';
+  const B = '198.51.100.9';
   const wrong = { username: 'luis', password: 'not-the-password' };
   const right = { username: 'luis', password: STAFF.luis.password };
-  const blocked = async (body, address) => {
-    const res = await postSignIn(railway, body, { address });
-    assert.equal(res.status, 429, `${address} ${body.password}`);
+  const blocked = async (body, address, forwardedFor) => {
+    const res = await postSignIn(railway, body, { address, forwardedFor });
+    assert.equal(res.status, 429, `X-Real-IP ${address}, X-Forwarded-For ${forwardedFor}, ${body.password}`);
     assert.equal(await res.text(), '{"reason":"too_many_tries"}');
   };
-  const status = async (body, address) => (await postSignIn(railway, body, { address })).status;
+  const status = async (body, address, forwardedFor) => (await postSignIn(railway, body, { address, forwardedFor })).status;
 
-  for (let i = 1; i <= 10; i++) assert.equal(await status(wrong, '1.2.3.4'), 401, `refusal ${i}`);
-  await blocked(wrong, '1.2.3.4');
-  await blocked(right, '1.2.3.4');
-  await blocked({ username: 'nobody', password: 'x' }, '1.2.3.4');
+  // A different fake X-Forwarded-For each time: only X-Real-IP, the one Railway sets, counts.
+  for (let i = 1; i <= 10; i++) assert.equal(await status(wrong, A, `192.0.2.${i}`), 401, `refusal ${i}`);
+  await blocked(wrong, A, '192.0.2.11');
+  await blocked(right, A, '192.0.2.12');
+  await blocked({ username: 'nobody', password: 'x' }, A);
   // FR-B1-20: luis is not locked, only the address.
-  assert.equal(await status(right, '5.6.7.8'), 200);
-  assert.equal(await status(right, '9.9.9.9, 5.6.7.8'), 200);
-  // The client writes the first entries; Railway adds the last one.
-  await blocked(right, '5.6.7.8, 1.2.3.4');
+  assert.equal(await status(right, B), 200);
+  assert.equal(await status(right, B, A), 200);
+  await blocked(right, A, B);
 
   // Successful sign-ins never count.
-  for (let i = 1; i <= 9; i++) assert.equal(await status(wrong, '7.7.7.7'), 401);
+  for (let i = 1; i <= 9; i++) assert.equal(await status(wrong, '7.7.7.7', `192.0.2.${i}`), 401);
   for (let i = 1; i <= 5; i++) assert.equal(await status(right, '7.7.7.7'), 200);
   assert.equal(await status(wrong, '7.7.7.7'), 401);
   await blocked(right, '7.7.7.7');
 
   // Exactly 15 minutes from the 10th refusal; blocked tries are not recorded.
   await railway.clock.advance(14 * 60e3);
-  await blocked(right, '1.2.3.4');
+  await blocked(right, A);
   await railway.clock.advance(60e3);
-  assert.equal(await status(right, '1.2.3.4'), 200);
+  assert.equal(await status(right, A), 200);
 });
 
 test('FR-B1-21 a sign-in with no Origin or another site\'s Origin gets 403 cross_site and no cookie', async () => {

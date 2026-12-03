@@ -84,7 +84,7 @@ comes from the current menu (FR-A3-14).
 1. The body is a JSON object and `submissionId` matches `^[A-Za-z0-9_-]{16,64}$`. If not: `400 {"reason":"bad_request"}`.
 2. `OrderStore.transaction` starts.
 3. `findBySubmission(submissionId)`. If found, return `200` with that order, whatever the items say, open or closed, and at the order limit or not. A retry is never counted (FR-A3-04, FR-A3-29).
-4. The order limit (iteration 2, research R22). If 5 orders were accepted from this request's network address in the last 15 minutes: `429 {"reason":"too_many_orders"}`, nothing is written and nothing is counted (FR-A3-28). The address is the first `X-Forwarded-For` entry when `RAILWAY_ENVIRONMENT_NAME` is set, else the connection's address (FR-A3-31, research R24). It is never stored or logged (FR-A3-33).
+4. The order limit (iteration 2, research R22). If 5 orders were accepted from this request's network address in the last 15 minutes: `429 {"reason":"too_many_orders"}`, nothing is written and nothing is counted (FR-A3-28). The address is the `X-Real-IP` header, the one Railway's proxy sets, when `RAILWAY_ENVIRONMENT_NAME` is set and the header isn't empty, else the connection's address; `X-Forwarded-For` isn't read (FR-A3-31, research R24). It is never stored or logged (FR-A3-33).
 5. `validate(items, now)`. The first failing check gives `422`, nothing is written, and nothing is counted (FR-A3-12, FR-A3-30):
 
 | Reason | When | Extra fields |

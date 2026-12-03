@@ -95,7 +95,7 @@ Map<address: string, acceptedAt: number[]>   // ms since epoch, oldest first, at
 
 | Rule | |
 |---|---|
-| Key | `orderAddress(req)`: the first `X-Forwarded-For` entry on Railway, else the connection's address (FR-A3-31, research R24) |
+| Key | `clientAddress(req)`: the `X-Real-IP` header on Railway, the one Railway's proxy sets, else the connection's address; `X-Forwarded-For` isn't read (FR-A3-31, research R24) |
 | A time counts | while `now - t < 15 × 60 × 1000` |
 | Allowed | fewer than 5 times count for the address (FR-A3-28) |
 | Written | one time per accepted order, in the order transaction after `createOrder`; never for a retry (found by `submissionId`) or a refusal (FR-A3-29, -30); taken back out if the `COMMIT` fails |

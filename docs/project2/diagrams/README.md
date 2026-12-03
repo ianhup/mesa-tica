@@ -43,16 +43,18 @@ How to read them:
 
 ## 03-class: class diagram
 
-**What it shows.** The 21 classes the sequences and the feature plans use, grouped by module:
+**What it shows.** The 23 classes the sequences and the feature plans use, grouped by module:
 
-- **A ordering.** `MenuPage`, `Cart` and `OrderingController`.
+- **A ordering.** `MenuPage`, `Cart`, `OrderingController` and `OrderLimit`.
 - **C tracking.** `TrackingPage` and `TrackingController`.
 - **B staff queue.** `StaffPage` and `StaffController`.
 - **M menu admin.** `MenuAdminPage` and `MenuAdminController`.
 - **Shared database handlers.** `RestaurantStore`, `OrderStore` and `StaffStore`.
-- **Saved data.** `Dish`, `DishChange`, `Order`, `OrderLine`, `StatusChange`, `ProblemNote`, `Employee`, `Session` and `RefusedSignIn`.
+- **Saved data.** `Dish`, `DishChange`, `DishPhoto`, `Order`, `OrderLine`, `StatusChange`, `ProblemNote`, `Employee`, `Session` and `RefusedSignIn`.
 
 Project 3 added fields for the approved additions in the constitution: `Dish` got `ingredients`, `tags`, `stock` and `endDate`, `Order` got `customerConfirmedAt` for the "I got it" tap, and `ProblemNote` is new. Their methods come from each feature's plan. The tracking plan (specs/003-order-tracking) added `TrackingController.confirmPickup(token)`, `sendNote(token, text)` and `canSendNote(order, now)`, and `OrderStore.saveConfirmation(number, at)` and `saveNote(number, text, at)`. The menu admin plan (specs/004-menu-admin) added the M group, `RestaurantStore.addDish(values, employee, at)`, `updateDish(code, version, values, employee, at)` and `readChanges(code)`, `Dish.version`, and `DishChange`. `RestaurantStore` now saves dishes as well as reading them.
+
+Iteration 2 added the order limit and dish photos. The order limit (specs/001-customer-ordering, research R25) added `OrderLimit` with `allows(address, now)`, `record(address, now)` and `forget(address, now)`, kept in memory only, and the `address` in `placeOrder(submissionId, items, address)`. Dish photos (specs/004-menu-admin, research R21) added `Dish.photoId`, `DishPhoto`, `RestaurantStore.readPhoto(id)` and `OrderingController.getPhoto(id)`.
 
 Each class lists the methods the sequences call, plus the ones a feature plan added. C sits between A and B, so the shared `OrderStore` is in the middle. M sits next to A, so both reach `RestaurantStore` on the right, and no lines cross.
 
@@ -74,6 +76,7 @@ Each class lists the methods the sequences call, plus the ones a feature plan ad
   - `TrackingController` also reads `RestaurantStore.readRestaurant()` (C3). That arrow is left out because it would cross `OrderingController → OrderStore`.
   - `MenuAdminController` also calls `OrderStore.transaction(work)` for every save. That arrow is left out for the same reason.
   - `DishChange` belongs to one `Dish` through `dishCode`, the way `StatusChange` belongs to an `Order`. It is drawn with a `saves` line from `RestaurantStore` instead of a `Dish *-- DishChange` line, because that line pushed a staff table to the right, where its line crossed two others.
+  - `DishPhoto` belongs to one `Dish` through `Dish.photoId`. It is drawn with a `saves` line from `RestaurantStore`, like `DishChange`, for the same reason.
 - **Menu admin (no sequence diagram).** The flows of specs/004-menu-admin, M1 to M5, with the names in this diagram:
   - **Sign in and the list (M1).** Luis opens `/staff/menu` from the Menu link on the board. Every request goes to `/api/staff/menu…`, so the server runs the same checks as for the board before `MenuAdminController`: a `POST` from another website gets 403, and no valid session gets 401 with no dish data. On 401 the page sends him to the board's sign-in screen, which brings him back after signing in. `listDishes()` calls `readMenu()` and returns every dish, sold out and ended ones too, in name order, with why it is sold out and whether its end date has passed. The page asks every 2 seconds, like the board (B1), gives up on a request after 5 seconds, and keeps the last list with "Updates stopped" when a request fails.
   - **One save (M2 to M5).** Mark sold out, Back in stock, a stock count, an end date and the edit form all send `saveDish(code, version, stockSeen, changes)`: the version Luis saw, the stock he saw, and only the fields he changed. The page sends nothing when nothing changed. In one transaction the server calls `readMenu()`. A different version gets one 409 with the current dish and the last save from `readChanges(code)`, which says who changed what and when, and the typed values stay in the form. Then `checkDish(dish, changes, today)` and the unique-name rule: problems get 422, each next to its field. Then, if the stock is among the changes and orders took some since Luis loaded it, 409 with how many were ordered and how many are left. Otherwise `updateDish` writes only the changed fields and `version + 1`, plus one `DishChange` per field with the same employee, time and version.

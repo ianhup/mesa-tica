@@ -1,18 +1,20 @@
 <!--
 Sync Impact Report
-- Version change: 1.4.0 → 1.5.0 (MINOR: one approved addition, a photo for each dish)
-- Modified principles: none
-- Changed sections: Product Baseline and Requirements, Approved additions for Project 3 (a new
-  item, approved on 2026-12-01: staff may add one photo to each dish in menu admin; photos are
-  kept by our own server, never loaded from another site; the browser makes the photo smaller
-  before it is sent, with no runtime library; every photo's screen reader text is the dish
-  name).
+- Version change: 1.5.0 → 1.6.0 (MINOR: two approved rulings from
+  docs/sdd-log/analyze/iteration-2.md, C2 and C3)
+- Modified principles:
+  - III. Customer Privacy: the order limit may keep a network address in memory only, for at
+    most 15 minutes, to count orders. That is not storing personal data. It is never written to
+    the database, an order or a log, and it is gone after a restart (C2).
+  - IV. Simple Stack: `mermaid-cli` is an approved development tool, only to draw the diagrams
+    from the `.mmd` files. It never runs in the app and adds no runtime dependency (C3).
+- Changed sections: none
 - Added sections: none
 - Removed sections: none
 - Templates: not modified.
 - Follow-up TODOs: none.
 
-Earlier: 1.3.0 → 1.4.0 a requirement may be tested with `playwright test` where it needs a real
+Earlier: 1.4.0 → 1.5.0 a photo for each dish joined the approved additions. 1.3.0 → 1.4.0 a requirement may be tested with `playwright test` where it needs a real
 browser, and a usability target with no test users yet counts as met by a written procedure,
 reported as not measured until it is run. 1.2.0 → 1.3.0 the approved additions grew to match
 the specs (menu admin edits, stock lowered by each accepted order). 1.1.1 → 1.2.0 the "nuts" tag
@@ -70,6 +72,9 @@ left out.
 - The system shall not ask customers for their name, phone number, email, address or anything
   else that says who they are, and shall not store it. Customers order as guests, with no
   accounts.
+- The order limit may keep a customer's network address in memory only, for at most 15
+  minutes, to count their orders. This does not count as storing personal data. The address
+  shall never be written to the database, an order or a log, and it is gone after a restart.
 - Tracking tokens shall come from `node:crypto` with at least 128 bits of randomness. The token
   is the only key to an order. An order number alone shall open nothing, and a missing or wrong
   token shall show no order data.
@@ -92,6 +97,8 @@ Why: the private link is the customer's only protection, so nothing can leak it.
   frameworks.
 - A tool used only during development may be added only when nothing built in can do the job.
   The plan shall explain why in its Complexity Tracking table, and I approve it first.
+- Approved development tool: `mermaid-cli`, only to draw the diagrams from the `.mmd` files. It
+  never runs in the app and adds no runtime dependency.
 - No outside services: no payments, email, SMS, push notifications or hosted analytics. The
   staff page and the tracking page check the server every 2 seconds, like in Project 2.
 
@@ -184,4 +191,4 @@ Why: people judge a restaurant on care, and the ordering page is the first thing
 - Every plan's Constitution Check and the done gate check these rules before a merge. If a
   check fails, the merge waits until it is fixed or I approve a change to this constitution.
 
-**Version**: 1.5.0 | **Ratified**: 2026-11-28 | **Last Amended**: 2026-12-01
+**Version**: 1.6.0 | **Ratified**: 2026-11-28 | **Last Amended**: 2026-12-01
