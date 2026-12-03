@@ -1,0 +1,82 @@
+# Quickstart: Customer Ordering
+
+These steps show the feature working end to end. The API shapes are in
+[contracts/ordering-api.md](contracts/ordering-api.md), and the data and seed menu are in
+[data-model.md](data-model.md).
+
+## Prerequisites
+
+- Node 24 (`node --version` shows v24.x).
+- For the browser checks only: `npm install` (devDependencies `@playwright/test` and `axe-core`), then `npx playwright install chromium` once. `npm test` doesn't need either.
+
+## 1. Setup and the offline test suite
+
+```sh
+npm run setup          # creates data/mesa.sqlite, adds the restaurant and 12 dishes if missing
+npm run setup          # run again: changes nothing (never overwrites)
+npm test               # node --test test/*.test.js, offline, temp DATA_DIR per file
+```
+
+Expected: every test passes, each named after its ID (`FR-A3-05 …`). This includes SC-003
+(100 mixed submissions, one order per accepted id) and SC-001 locally.
+
+## 2. Start the demo server with a fake clock
+
+`2026-11-30T16:00:00Z` is Monday 10:00 in Costa Rica, right at opening.
+
+```sh
+TEST_NOW=2026-11-30T16:00:00Z npm start      # listens on 0.0.0.0:3000
+```
+
+| Check | Command | Expected |
+|---|---|---|
+| Menu, open | `curl -s localhost:3000/api/menu` | `open: true`, `closesAt: "21:00"`, 12 dishes, M3 `soldOut: true`, S1 `stock: 3`, D1 `containsNuts: true` |
+| Place order | `curl -s -X POST localhost:3000/api/orders -H 'content-type: application/json' -d @order.json` where `order.json` has a fresh `submissionId` and M1×1, S2×1, D2×2 with the prices from the menu | `200`, `status: "Received"`, `total: 7900`, `trackingLink: "/track/<22 chars>"` |
+| Resend | the same command again | `200`, same `number` and `trackingLink` |
+| Stale price | a new `submissionId` with M1 `"price": 4000` | `422`, `reason: "menu_changed"`, a `price` change from 4000 to 4500 |
+| Too many | a new `submissionId` with S1 `"quantity": 4` | `422`, a `stock` change with `to: 3` |
+| Headers | `curl -sI localhost:3000/api/menu` | `Cache-Control: no-store`, `Referrer-Policy: no-referrer`, the CSP |
+
+Stop the server, then start it again with `TEST_NOW=2026-12-01T03:00:00Z` (Monday 21:00, exactly
+at closing):
+
+| Check | Expected |
+|---|---|
+| `GET /api/menu` | `open: false`, `nextOpening: { day: "tomorrow", time: "10:00" }` |
+| Resend the first `order.json` | `200`, the same order. The data survived the restart, and the retry works after closing. |
+| A new `submissionId` | `422`, `reason: "closed"`, with `nextOpening` |
+
+## 3. The menu page in a browser
+
+Open `http://localhost:3000/` at 1280 px wide, then at 390 px.
+
+- Search "chicken": Chicken casado and Cordon bleu show. Search "PINA": Piña natural shows.
+- Pick vegan and gluten free: only dishes with both tags show, and the count is announced.
+- Fish casado shows "Sold out" with Add off and its reason. Beef empanada shows "Only 3 left". Horchata shows "Contains nuts".
+- Add M1, S2 and D2×2: total ₡7,900. Type `1.5` in a quantity: the previous value stays, with "Enter a whole number from 1 to 99".
+- Place order: the confirmation, with the number, Received, the link, Copy link, the tip and "Pay at pickup". Reload: the "Last order kept" card shows, with Dismiss.
+- At 390 px: the bottom bar shows the item count and total, and View cart opens a full-screen cart. Focus can't reach the menu behind it, and Escape or Close returns focus to the bar.
+
+**Keyboard pass (recorded for the done gate):** do all of the above with Tab, Shift+Tab, Enter,
+Space and Escape only. Check that focus is always visible and never stuck, and write the date and
+result in the feature's story status.
+
+## 4. Automated browser checks
+
+```sh
+npm run test:browser   # playwright test (reads test/browser/ only)
+```
+
+Expected: for every menu Screen State at 1280 and 390 px, axe-core reports 0 violations, there is
+no sideways scroll, and the live-region texts are checked. A screenshot of each state is written
+to `test/browser/screenshots/` (git-ignored) for Ian's review against the 005 visual checklist.
+Menu Open at 1280 and 390 is compared with its committed reference image, and the run fails if it
+differs beyond the tolerance. After Ian approves a changed screenshot, replace the reference with
+`npx playwright test --update-snapshots` (005 FR-D6-09).
+
+## 5. Railway
+
+1. Create one service from the repo. `railway.json` sets the start command to `npm run setup && npm start`.
+2. Add a volume mounted at `/data`, and set `DATA_DIR=/data`. Don't set `TEST_NOW`.
+3. Deploy, then open the public HTTPS URL: the menu loads, and Copy link works (`navigator.clipboard` has HTTPS).
+4. Optional speed evidence: `BASE_URL=https://<app>.up.railway.app node --test test/sc-load.test.js`.
