@@ -401,6 +401,21 @@ test('FR-A3-18 the confirmation shows the number, Received, the link, Copy link,
   expect((await stored(page, CART_KEY)).lines).toEqual([]);
 });
 
+for (const width of WIDTHS) {
+  test(`FR-AX-01 at ${width} Place order by keyboard moves focus to the confirmation`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await gotoMenu(page, open);
+    await addDishes(page, roles.cart, roles);
+    await showCart(page);
+    await tabTo(page, page.locator('#place-order'));
+    await page.keyboard.press('Enter');
+    const c = page.locator('#cart .confirmation');
+    await expect(c).toContainText('Pay at pickup');
+    await expect(c.locator('.order-number')).toBeFocused();
+    expect(await page.evaluate(() => document.activeElement.matches(':focus-visible'))).toBe(true);
+  });
+}
+
 test('FR-A3-19 Copy link says "Link copied", and on failure selects the link with "Copy the link by hand"', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await confirmDemoOrder(page, open, roles);
@@ -588,4 +603,22 @@ test('FR-A5-02 typing 4 in the Beef empanada quantity keeps the previous value w
   await expect(field).toHaveValue('1');
   await expect(page.locator('#announce')).toHaveText('Only 3 left');
   await expect(page.locator('#cart-total')).toHaveText('₡1,500');
+});
+
+test('FR-A5-02 at 390 Add past the stock left or past 99 shows the limit on the dish card next to Add', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 900 });
+  const plain = roles.dishes.plain;
+  await storeCart(page, { lines: [{ dishCode: plain.code, quantity: 99, price: 4500, name: plain.name, containsNuts: false, tags: ['gluten free', 'nut free'], stock: 999 }], submissionId: null, locked: false });
+  await gotoMenu(page, open);
+  const low = roles.dishes.lowStock.name;
+  for (let i = 0; i < 4; i++) await addButton(page, low).click();
+  const lowError = dish(page, low).locator('.add-row .field-error');
+  await expect(lowError).toHaveText('Only 3 left');
+  await expect(lowError).toBeInViewport();
+  await addButton(page, plain.name).click();
+  const plainError = dish(page, plain.name).locator('.add-row .field-error');
+  await expect(plainError).toHaveText('Enter a whole number from 1 to 99');
+  await expect(plainError).toBeInViewport();
+  const lines = (await stored(page, CART_KEY)).lines;
+  expect(lines.map((l) => [l.dishCode, l.quantity])).toEqual([[plain.code, 99], [roles.dishes.lowStock.code, 3]]);
 });

@@ -53,10 +53,10 @@ writes checks 1 to 12; 005 T260 adds check 13):
 
 | # | Check | Requirement |
 |---|---|---|
-| 1 | axe-core, injected from `node_modules/axe-core/axe.min.js` with `page.addScriptTag({ path })`, run with tags `wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`, `wcag22aa`: 0 violations | FR-D6-10, SC-003 |
+| 1 | axe-core, read from `node_modules/axe-core/axe.min.js` and run in the page with `page.evaluate` once per page (the page's CSP blocks an added `<script>`), run with tags `wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`, `wcag22aa`: 0 violations | FR-D6-10, SC-003 |
 | 2 | `document.documentElement.scrollWidth <= innerWidth`, at this width, then after resizing in place to 1920 (from 1280) or to 320 and 768 (from 390); restored after | FR-D3-02, SC-002 |
 | 3 | No cut-off text, at the same widths: no visible element whose `overflow-x` or `overflow-y` is `hidden` or `clip` has `scrollWidth > clientWidth + 1` or `scrollHeight > clientHeight + 1`; no element has `text-overflow: ellipsis` or a `line-clamp`; no text box reaches past the window's right edge | FR-D3-03, SC-002 |
-| 4 | No overlap: the boxes of visible text leaves and controls don't intersect, except one inside the other, and except the fixed cart bar while the page is scrolled | FR-D3-03 |
+| 4 | No overlap: the boxes of visible text (each line of each text node) and of visible `button`, `a`, `input`, `select`, `textarea` and `summary` don't intersect by more than 1 px both ways, except one inside the other (text inside a control counts as inside); when the page is taller than the window, a box inside a fixed or sticky element is skipped, since content scrolls under the cart bar even at the top (check 6 covers the end of the page and the focused control) | FR-D3-03 |
 | 5 | At 390: every visible `button`, `a`, `input`, `select`, `textarea`, `summary` is at least 44 × 44; a checkbox or radio is measured by its `<label>`; an `a` inside a `<p>` is skipped | FR-D3-04, SC-004 |
 | 6 | Tab through every control: none is covered by a fixed or sticky element it is not inside; after scrolling to the end, the last content box ends above the cart bar | FR-D3-11 |
 | 7 | At most one visible `.btn-primary` inside each `.card`, `dialog`, `form`, `.cart` and status area | FR-D2-03 |

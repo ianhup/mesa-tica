@@ -76,6 +76,7 @@ main {
 
 /* The Add row sits at the bottom of the card, so a row's Add buttons line up. */
 .dish > .add-row { margin-top: auto; padding-top: var(--space-2); }
+.add-row > .field-error { margin-top: var(--space-2); }
 
 /* Cart column: sticky at the top of the window; lines scroll inside; total, off reason and
    Place order stay at its bottom. */
