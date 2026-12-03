@@ -71,6 +71,36 @@ What I changed after the default (`18159f0`):
 | User Story 2, scenario 3 ends at ₡6,500 | "The total is recalculated" cannot be tested. ₡6,500 is the check value in the brief. |
 | FR-A3-17: the tracking token has at least 128 bits of randomness | "Cannot be guessed" cannot be tested. The constitution gives the number. |
 
+### 2.2 Staff order management
+
+Branch: `02-spec-staff`. Output: `specs/002-staff-orders/spec.md`.
+
+```text
+/speckit-specify Staff order management for Mesa Tica. This is one-pager B (docs/project2/context/one-pagers/B.md) and stories B1 to B3. Staff sign in, see the orders, open one, and move it through its statuses. What I want:
+- Staff sign in with a username and password made at setup. There is no sign-up and only one kind of staff. A sign-in lasts 8 hours.
+- A wrong sign-in gives the same message whether the username exists or not.
+- The board shows the orders grouped by status. The active orders (Received, Preparing, Ready) go oldest first. The Collected, Cancelled and All filters go newest first.
+- New orders and changes from other staff show up on their own, with the time of the last update. If updates stop, the board says so.
+- Opening an order shows its number, time, items, quantities, prices, total, status and who changed what and when.
+- Staff move an order Received, Preparing, Ready, Collected, and can cancel it before Collected with a reason the customer will see. Collected and Cancelled are final.
+- If two staff change the same order at the same time, only one change wins, and the other person sees what happened.
+- When a customer taps "I got it", staff see it on the order. Staff still mark it Collected.
+- Problem notes from customers go to a problems list with a badge. Staff mark each note handled.
+- A command takes an employee off the staff. They can't sign in after that.
+Write every requirement as "The system shall" or "The system shall not".
+```
+
+Context: one-pager B from Project 1, the B1 to B3 diagrams with their Not drawn lists, the Project 2 build brief (sign-in, sessions, status rules), the constitution's approved additions, and the customer ordering spec.
+
+Default output (`43e7720`): 51 requirements in five stories. B1 to B3 come from one-pager B, B4 ("I got it" and problem notes) and B5 (taking an employee off the staff) are new. It asked two questions.
+
+What I changed after the default (`af8b831`):
+
+| Change | Why |
+|---|---|
+| Q1: Collected and Cancelled show only today's orders; active orders show whatever day they were placed (new FR-B1-18) | Short lists that match a shift, but an order left Ready at closing must not disappear. |
+| Q2: a Sign out control that ends the sign-in at once | On a shared counter computer, the next person must not act under the last person's name. |
+
 ## 3. Clarify
 
 ### 3.1 Customer ordering
@@ -92,3 +122,22 @@ It asked five questions, one at a time, each with a recommended answer. I picked
 | 5 | Do dish cards list ingredients? | A: yes | A | A search for "chicken" has to show why the cordon bleu came up. |
 
 Result: 66 requirements, no open markers, checklist 16 of 16.
+
+### 3.2 Staff order management
+
+Branch: `02-spec-staff`, same Claude Code session as the spec.
+
+```text
+/speckit-clarify Look for anything in the staff order management spec that is still unclear and would change what we store, what staff see, or the tests we write.
+```
+
+Five questions. I took the recommended answer each time, after checking each one (`825025d`).
+
+| # | Question | My answer | Why |
+|---|---|---|---|
+| 1 | Does the customer see anything when staff mark a problem note handled? | B: "The restaurant has seen your note", no staff name | The customer learns the note did something, and nothing new is stored. |
+| 2 | What does an order card on the board show? | B: each dish and its quantity, plus the total | In a rush the kitchen reads the board, not each order. Prices stay in the opened order. |
+| 3 | Does Mark collected ask before it saves? | B: "Mark #12 collected?" with Confirm and Go back | Collected is final, so one slip on a busy counter cannot be undone. |
+| 4 | Are wrong sign-ins limited? | B: 10 wrong tries from one network address in 15 minutes block it for 15 minutes; usernames never lock | It stops guessing, and a stranger cannot lock Luis out by typing his username. |
+| 5 | How does a card show the time of an order from an earlier day? | B: "Yesterday 20:55" or "27 Nov 20:55" | An old forgotten order must not look new. |
+
