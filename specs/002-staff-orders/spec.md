@@ -177,6 +177,7 @@ Every requirement names its story. B4 and B5 are new stories from the approved P
 - **FR-B1-17**: The system shall offer a Sign out control that ends the sign-in at once, so the next request from that browser gets no data and shows the sign-in screen.
 - **FR-B1-19**: The system shall, after 10 refused sign-ins from one network address within 15 minutes, refuse every sign-in from that address for the next 15 minutes, even with a correct password, and show "Too many tries. Wait 15 minutes." whether the username exists or not.
 - **FR-B1-20**: The system shall not lock a username because of wrong sign-ins.
+- **FR-B1-21**: The system shall refuse a staff change sent from another website, even with a valid sign-in.
 
 #### B2. Inspect an order
 

@@ -35,6 +35,7 @@ What I changed after the default:
 | `a57d8b6` | Class diagram: new fields and ProblemNote | The additions need fields Project 2 did not have. |
 | `dcfd910` | Version 1.1.1: rewritten in my own words | Same rules and numbers, plainer words. |
 | `0ef7a40` | Version 1.2.0: "nut free" filter tag and a "Contains nuts" warning | Clarify for customer ordering showed that a "nuts" filter would show a nut-allergic customer only the dishes they must avoid. |
+| `d929ff7` | Version 1.3.0: staff also edit a dish's description, ingredients, tags and "Contains nuts" warning, and each accepted order lowers the stock | The menu admin spec and its clarify answers rely on those edits, and customer ordering Q1 made orders lower the stock. The constitution still said "name and price" and "set by hand". |
 
 ## 2. Specify
 
@@ -130,6 +131,36 @@ What I changed after the default (`0546bc9`):
 | Q2: a note can be sent until the end of the day the order was collected | It matches the staff board, which shows only today's Collected orders. |
 | After that window, the page shows the restaurant's contact in place of the note field (new FR-C5-11) | Without it, a problem found the next morning has no way to be reported from the page. |
 
+### 2.4 Menu admin
+
+Branch: `02-spec-menu-admin`. Output: `specs/004-menu-admin/spec.md`.
+
+```text
+/speckit-specify Menu admin for Mesa Tica. This is new in Project 3 and approved in the constitution. Staff manage the menu from a page on the staff side. What I want:
+- Only signed-in staff can open the menu admin page, with the same sign-in as the staff board.
+- Staff see every dish with its name, description, ingredients, price, tags, the "Contains nuts" warning, stock, sold-out mark and end date.
+- Staff can mark a dish sold out or back in stock.
+- Staff set by hand how many of a dish are left. At 0 the dish shows as sold out on its own.
+- Staff can set or remove an end date for a seasonal dish. After that date customers no longer see it.
+- Staff can change a dish's name, description, ingredients, price and tags, and add new dishes.
+- A change to a dish never changes orders already placed.
+- The customer menu shows a change the next time it loads.
+- Every change records who made it and when.
+- If two staff edit the same dish at the same time, only one change wins, and the other person sees what happened.
+Write every requirement as "The system shall" or "The system shall not".
+```
+
+Context: the constitution's approved additions, the customer ordering spec (stock, tags, "Contains nuts", end dates) and the staff spec (sign-in). Project 2 left menu maintenance out ("handled separately"), so every story here is new.
+
+Default output (`7ac06ef`): 50 requirements in five new stories, M1 to M5. It asked two questions. A first run of this prompt went into an old Claude session by mistake; I set it aside and kept this clean run as the default.
+
+What I changed after the default (`4e4e9d3`):
+
+| Change | Why |
+|---|---|
+| Q1: a typed stock count is refused if orders took some since the page loaded, with "2 were ordered since you opened this. 3 left now." | Otherwise an order can be counted twice or lost without anyone noticing. |
+| Q2: staff set or clear "Contains nuts"; a new dish needs a yes or no; removing it asks first | Allergic customers rely on that warning, so it must never be missing or removed by accident. |
+
 ## 3. Clarify
 
 ### 3.1 Customer ordering
@@ -186,3 +217,33 @@ It asked three questions and then said nothing else was unclear (`b0b15a6`).
 | 2 | What shows when the page comes back from the background? | A: check at once, and warn if the last check is over 5 seconds old | An old status must never look current, even for a moment. |
 | 3 | Do "I got it" and Send work while updates are unavailable? | A: yes, with "Not sent. Try again." if they fail | Signal at a counter is often bad, and the server still checks the real status when they arrive. |
 
+### 3.4 Menu admin
+
+Branch: `02-spec-menu-admin`, same Claude Code session as the spec.
+
+```text
+/speckit-clarify Look for anything in the menu admin spec that is still unclear and would change what we store, what staff see, or the tests we write.
+```
+
+It asked three questions and then said nothing else that mattered was still open (`754a32a`).
+
+| # | Question | My answer | Why |
+|---|---|---|---|
+| 1 | Does a save of the edit form change and check only the fields the employee edited, or every field? | A: only the changed fields, one history entry for each, one new version of the dish per save; a save with no changes sends nothing | A price change must not be refused for an end date or a stock count Luis never touched. |
+| 2 | Is Place order refused when a dish in the cart got "Contains nuts" or a new name, like a price change? | B, plus removed diet tags: refused when the dish got "Contains nuts", a new name, or lost vegan, vegetarian, gluten free or nut free (not spicy) | A dish that loses its gluten free tag is the same safety problem for someone with celiac disease. |
+| 3 | Does every vegan dish also count as vegetarian? | A: picking vegan checks vegetarian too; clearing vegetarian on a vegan dish asks "Remove vegan as well?" | A customer who filters by vegetarian must see every vegan dish. |
+
+What I changed after clarify (`ab4b515`):
+
+```text
+Three fixes, then update the checklist:
+1. Set the Feature Branch line to 02-spec-menu-admin, like the other specs.
+2. Put the FR-M4-16 and FR-M4-17 rule into specs/001-customer-ordering/spec.md: widen FR-A3-10, add the name, warning and diet tags to its cart line, and add a scenario and a success check.
+3. In this spec and in specs/002-staff-orders/spec.md, add: "The system shall refuse a staff change sent from another website, even with a valid sign-in."
+```
+
+| Change | Why |
+|---|---|
+| The Feature Branch line says `02-spec-menu-admin` | Clarify set it to `004-menu-admin`, but every other spec names the branch it is on. |
+| Customer ordering gets the Q2 rule: FR-A3-10 widened, new FR-A3-27, the cart line keeps the name, warning and diet tags, A3 scenario 8 and SC-009 | The rule changes what customer ordering refuses, so its own spec and tests must say it. A later step fixed an earlier spec. |
+| FR-B1-21 in staff orders and FR-M1-10 in menu admin: a staff change sent from another website is refused, even with a valid sign-in | Otherwise a bad website could change prices or orders through a staff member who is signed in. The constitution does not cover it. |
