@@ -1402,3 +1402,61 @@ What is left for me:
 | Commit and push | Nothing is committed. I read the diff, then run `commit-iteration-3b.sh` from the report folder. It makes four commits and pushes `15-accessibility-fix`. |
 | The 8 screenshots | I look at the review page and say "approved" or name the ones that are wrong. Then their rows in `screenshot-review.md` are written (FR-D6-07). |
 | T275a | The VoiceOver pass is still open. It should also listen to where VoiceOver lands after a refused order and a refused change. |
+
+## 11. My screenshot review of iterations 2 and 3
+
+On 2026-12-03 I reviewed all 170 screenshots in two review pages, outside the repo, and approved them:
+
+| When | What I looked at | What I said |
+|---|---|---|
+| 16:52, by voice | All 170 screenshots and the grayscale strip of the status labels: the 156 that iteration 2 changed, the 14 new ones of the 7 new states, and the 16 key images, old and new. They came from the browser run of 2026-12-01 at 21:30 on `14-iteration-2-fixes`, the same look as `744ea4d`. | "The screenshots are approved. I stated that they are approved." |
+| About 18:55, typed | The 8 screenshots that the focus fix changed (section 10), before and after | "all good i did everything and all is good and done" |
+
+Syl gave my words to one helper run in Claude Code (Claude Opus 5.5) on `15-accessibility-fix`, from `484dd13`, to write the review rows and lock the key images again. The run makes no commits: it leaves the changes and a commit script, and I commit and push. Its rules: the rows in the format of `specs/005-design-system/screenshot-review.md`, the 8 focus screenshots recorded in their new form, each image's hash taken from the file the update writes, no approved row changed, nothing deleted, and no Railway or GitHub.
+
+What the run did:
+
+| Step | What it did | Tests |
+|---|---|---|
+| T329, with 001 T312 and 004 T294 | The 156 pass rows have the date 2026-12-03. 14 new pass rows, with me as reviewer, are for the 7 new states at both widths: menu Dish with photo, Dish without photo and Refused: too many orders, and menu admin Photo, Preparing photo, Photo not saved yet and Photo refused. The rows of the 8 focus screenshots are for their new form, with the ring. No approved row changed. | — |
+| T330 | `npx playwright test --update-snapshots` ran once. It wrote again the 15 reference images that failed. Staff Cancelled at 1280 still passed inside the tolerance, so its image of 2026-12-01 stayed, as the review page said. Then 16 new approved rows, each with the SHA-256 of the file in the repo. | The update run: 577 passed. |
+| Ticks and notes | T329 and T330 in 005, T294 in 004 and T312 in 001. Two new notes in `screenshot-review.md` with my words, the times and where the screenshots came from. | — |
+
+The reference images against the screenshots I reviewed:
+
+| Image | Against the screenshot I reviewed |
+|---|---|
+| 14 of the 15 written | Byte for byte the same |
+| Staff Ready at 390 | 24 of 488,280 pixels differ, the corners of the focus ring on "Back to board", as on 2026-12-01 |
+| Staff Cancelled at 1280 | Not written, so it is still the image of 2026-12-01. The screenshot I reviewed differs from it in 18,351 of 1,152,000 pixels, inside the test's tolerance. |
+
+Both suites, before and after:
+
+| Suite | Before (`484dd13`) | After |
+|---|---|---|
+| `npm test` | 332 of 333. FR-D6-07 fails: the screenshots wait for my review. | 333 of 333 in two runs. FR-D6-07 and FR-D6-09 pass. The first run, right after the update run, had 332 of 333: SC-001 FR-A1-14, the 100-user load test with photos, got `ECONNRESET`, the Mac's connection queue from 7.2. |
+| `npm run test:browser` | 562 pass and 15 fail, all on check 12 (FR-D6-08) | 577 pass and 0 fail |
+
+The 171 review screenshots don't come out the same twice (section 9), so the run compared the ones the full browser run drew with the ones I reviewed. 152 are byte for byte the same, and so are the 8 focus screenshots in the run before it. 12 differ by 2 to 57 pixels, each by 1 to 4 steps of 255. In Note seen and Note window closed on the tracking page, at both widths, the order number is 2 higher than in the ones I reviewed (#9 for #7, #10 for #8), because those states place a new order, and its number depends on how many orders the tests before them placed. The other 3 changed more, and each one comes and goes from run to run:
+
+| Screenshot | What changed | Seen before |
+|---|---|---|
+| Menu admin Photo at 390 | Part of the dish form is not drawn | The other of its two versions. `744ea4d` drew this one in 5 of 6 runs on 2026-12-03, and a short run of 8 states drew the one I reviewed. |
+| `/` Refused: closed and Refused: too many orders at 1280 | The message box in the cart is drawn empty | `3cb6f1f`, before the focus fix, drew Menu changed (conflict) at 1280 the same way when the machine was busy. Run alone, Refused: closed drew the one I reviewed 3 of 3 times. A later run of the menu tests drew both as I reviewed them, and Confirmed at 1280 with its box empty the same way. |
+
+No test compares these screenshots. Each state is reached and checked before its screenshot is taken, the message text included, and every check passed.
+
+Where the run went past the tasks:
+
+| Change | Why |
+|---|---|
+| The 16 approved rows were written after the update, not before it as T330's order says | The staff Ready image at 390 differs from run to run, so only the hash of the file the update wrote matches it. The rows and the images go in the same commit. |
+| Staff Cancelled at 1280 has a new approved row, though its image didn't change | I approved it with the other 15. Its row has the hash of the image that stayed. |
+
+What is left for me:
+
+| Task | What is left |
+|---|---|
+| Commit and push | Nothing is committed. I read the diff, then run `commit-approval.sh` from the report folder. It makes two commits and pushes `15-accessibility-fix`. |
+| T275a | The VoiceOver pass, as in sections 9 and 10 |
+| 18 more | The keyboard passes (T121, T168, T225, T275, T295, T313, T331), the quickstarts by hand (T122, T169, T226, T276), the start checks (T125, T172, T229) and the Railway rows (T123, T227, T297, T315) |
