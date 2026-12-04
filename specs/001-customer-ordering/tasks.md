@@ -261,6 +261,13 @@ The automated screen-reader check on 2026-12-03 read Chrome's accessibility tree
 - [X] T339 The test first (FR-AX-02 at 390 px, research R10). In `test/browser/menu-page.test.js`, add `FR-AX-02 at 390 the open phone cart exposes the cart total, a refused quantity, the menu changes, "Placing your order…" and the confirmation to screen readers`: at 390, with the stored Chicken casado cart at ₡4,000 that the Menu changed (conflict) state uses, open View cart, set the quantity to 2, then to 1.5, press Place order and get the menu changes, then press it again with the answer held, then let it go. After each step, Chrome's accessibility tree (`Accessibility.getFullAXTree` over CDP) has a polite live region that is not ignored with that step's text: "Cart total ₡8,000", "Enter a whole number from 1 to 99", the menu changes as `#announce` has them, "Placing your order…", and "Order #{n} placed. Status Received. Pay at pickup.". Run it and see it fail: today Chrome ignores `#announce` while the cart is open.
 - [X] T340 In `public/index.html` and `public/js/menu-page.js` (research R10): a polite live region (`div.vh` with `aria-live="polite"`) inside `dialog#cart-dialog`. `announce(text)` writes to `#announce` as before and, while a dialog is open, to that dialog's region too. The region is emptied when the cart closes, so an old message is not read when it opens again. Nothing visible changes: every screenshot stays the same. Makes T339 pass.
 
+### Focus after a refused order (screen-reader check 2026-12-03)
+
+The automated screen-reader check on 2026-12-03 found that Place order is off while it waits and focus is moved only on a confirmation, so after "menu changed" at 1280 and at 390 (in the phone cart) focus had dropped to the page body. The code does the same after closed, too many orders and Not confirmed yet. A keyboard or screen reader user loses their place. FR-AX-01 and FR-AX-02 already cover this, so no requirement changes. Ian chose this fix on 2026-12-03, knowing that the focus ring then shows in 4 review screenshots at 390: Not confirmed yet, Menu changed (conflict), Refused: closed and Refused: too many orders. Their rows in 005's `screenshot-review.md` are written after he has looked at them, not in these tasks.
+
+- [ ] T345 The test first (FR-AX-01, research R18). In `test/browser/menu-page.test.js`, add `FR-AX-01 at {width} focus goes back to Place order after menu changed, Not confirmed yet and too many orders, and to the cart heading after closed`, at 1280 and at 390: with the stored Chicken casado cart at ₡4,000 that the Menu changed (conflict) state uses, press Place order and get the menu changes; press it again with the answer aborted (Not confirmed yet); again with a `429 too_many_orders`; and again with a `422 closed`, which turns Place order off. After the first three, `document.activeElement` is `#place-order`; after closed it is `#cart-heading`. Run them and see them fail: today focus is on the page body.
+- [ ] T346 In `public/js/menu-page.js` `placeOrder()` (research R18): after any answer but a confirmation, if focus is on the page body or on a control that is off, focus Place order, or the cart heading when Place order is off. The confirmation still focuses "Order #{n}" (T045b). No CSS changes. Makes T345 pass.
+
 ### Done gate for iteration 2
 
 - [X] T311 [P] Add to `specs/001-customer-ordering/quickstart.md` section 2 the rows "Too many orders" (6 curl orders with new submission ids on a server started without `TEST_ORDER_LIMIT`, the 6th `429`; a resend of the 1st `200`; then `grep` the database file and the server log for `127.0.0.1` and find nothing) and "Order limit after a restart" (restart, a 6th order `200`), and to section 3 "Photos on the menu" (a photo saved in menu admin shows on `/` with its name read by VoiceOver; a dish with none shows the placeholder).
@@ -285,7 +292,7 @@ The automated screen-reader check on 2026-12-03 read Chrome's accessibility tree
 - **A4 (Phase 6)**: `menu-filter.js` (T046, T048) needs only Foundational and can start beside A1. The page part needs A1's page.
 - **A5 (Phase 7)**: after A3, since it adds to `validate`, `createOrder` and `Cart`.
 - **Polish (Phase 8)**: after every story.
-- **Iteration 2 (Phase 9)**: after Phase 8. T298 and T299 first (T299 after 004's T282). Photos: T300 and T301 after 004's T285 to T288 and before 004's T291, seen failing; T305 any time; T306 after 004's T291. Order limit: T302, then T303 and T304 seen failing, then T307 → T308 → T309, then T333 seen failing → T334, then T336 (with 002's T337) seen failing → T338. Phone cart messages: T339 seen failing → T340. T310 any time. T311 to T315 last, T312 after every code task in this phase and in 004's M6.
+- **Iteration 2 (Phase 9)**: after Phase 8. T298 and T299 first (T299 after 004's T282). Photos: T300 and T301 after 004's T285 to T288 and before 004's T291, seen failing; T305 any time; T306 after 004's T291. Order limit: T302, then T303 and T304 seen failing, then T307 → T308 → T309, then T333 seen failing → T334, then T336 (with 002's T337) seen failing → T338. Phone cart messages: T339 seen failing → T340. Focus after a refused order: T345 seen failing → T346. T310 any time. T311 to T315 last, T312 after every code task in this phase and in 004's M6.
 
 ### Story order
 
@@ -349,6 +356,7 @@ T305 public/img/icons/dish.svg   T307 src/ordering/order-limit.js   T310 diagram
 T333 test/a3-order-limit.test.js   T334 src/server.js
 T336 test/helpers.js + test/a3-order-limit.test.js   T338 src/server.js
 T339 test/browser/menu-page.test.js   T340 public/index.html + public/js/menu-page.js
+T345 test/browser/menu-page.test.js   T346 public/js/menu-page.js
 ```
 
 ## Implementation strategy

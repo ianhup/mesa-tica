@@ -1330,3 +1330,22 @@ What is left for me:
 | Commit and push | Nothing is committed. I read the diff, then run `commit-iteration-3.sh` from the report folder. It makes four commits and pushes `15-accessibility-fix`. |
 | Issue 2 | I decide: leave focus as it is, or let the focus fix change the 8 screenshots and review them again (FR-D6-07). |
 | T275a | The VoiceOver pass is still open. It should listen to the cart, the panels and the dish form too. |
+
+## 10. Iteration 3: focus after a refused save
+
+Section 9 left issue 2 to me. On 2026-12-03 I chose the fix, knowing that it changes 8 review screenshots by the focus ring. I said "fix it" for issue 2 and "no more fixes" beyond it. Syl wrote the prompt below and gave it to one helper run in Claude Code (Claude Opus 5.5) on the same branch, `15-accessibility-fix`, from `3cb6f1f`. The run makes no commits: it leaves the changes and a commit script, and I commit and push. The details of the issue are in the check report from section 9, outside the repo. The rest of the prompt gave the run its rules: fix only this issue, test first, the commit order, no snapshot update and no change to `specs/005-design-system/screenshot-review.md` (my approval of the changed screens is written later, after I look at them), the app on port 4313 with a data folder outside the repo, no Railway or GitHub, and a short page outside the repo with every changed screenshot before and after.
+
+```text
+ISSUE 2, the only thing to fix: focus is lost after a refused save. The button is disabled while saving and focus isn't put back, so focus drops to the page body. Seen after:
+- a staff move conflict;
+- Confirm cancel with no reason;
+- "menu changed" on `/` at both widths.
+
+Put focus back per the specs' focus rules: the field with the problem, or the button. A previous attempt found that this adds a visible focus ring to 8 review screenshots:
+- at 390: Not confirmed yet, Menu changed (conflict), Refused: closed, Refused: too many orders;
+- at 1280 and 390: staff Change refused, staff Conflict.
+
+That is now accepted, because Ian chose the fix. Don't fix other focus losses or anything else; list them instead.
+```
+
+The requirements were already there (001 FR-AX-01 and FR-AX-02, 002 FR-AX-01 and FR-AX-02), so no requirement changed. The run added tasks T345 and T346 in 001 and T347 and T348 in 002, each test task before its code task, and one sentence in research R18 of 001 and R13 of 002.

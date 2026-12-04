@@ -204,6 +204,13 @@ The automated screen-reader check on 2026-12-03 read Chrome's accessibility tree
 - [X] T341 The test first (FR-AX-02, research R13). In `test/browser/staff-page.test.js`, add `FR-AX-02 the open order panel exposes a saved status change, a refused change and a conflict to screen readers`: open a new order and press Start preparing ("Order #{n} is now Preparing", polite); press Cancel and Confirm cancel with a reason of spaces ("Enter a reason", assertive); press Keep order, let elena mark it ready through the route, and press Mark ready ("Elena changed this order to Ready at {time}", assertive). Add `FR-AX-02 the open problems list exposes a handled note to screen readers`: Mark handled on the demo note ("Note on #{n} marked handled", polite). After each step, Chrome's accessibility tree (`Accessibility.getFullAXTree` over CDP) has a live region that is not ignored with that text. Run them and see them fail: today Chrome ignores both regions while a panel is open.
 - [X] T342 In `public/staff.html` and `public/js/staff-page.js` (research R13): one polite region and one `role="alert"` region (`div.vh`) inside `dialog#panel` and inside `dialog#problems-panel`. `announce` and `alertText` write to `#announce` or `#alert` as before and, while a panel is open, to the matching region in that panel too. An order opened from the problems list is open on top of it, and `dialog#panel` comes first in the page, so the first open panel found is the one on top. A panel's regions are emptied when it closes. Nothing visible changes: every screenshot stays the same. Makes T341 pass.
 
+### Focus after a refused change (screen-reader check 2026-12-03)
+
+The automated screen-reader check on 2026-12-03 found that every move button and Confirm cancel are off while a change saves and focus is put back only after a `200`, so after a conflict and after Confirm cancel with no reason focus had dropped to the page body. The code does the same after any other refusal and when no answer comes. A keyboard or screen reader user loses their place in the order panel. FR-AX-01 and FR-AX-02 already cover this, so no requirement changes. Ian chose this fix on 2026-12-03, knowing that the focus ring then shows in the Change refused and Conflict review screenshots at 1280 and 390. Their rows in 005's `screenshot-review.md` are written after he has looked at them, not in these tasks.
+
+- [ ] T347 The test first (FR-AX-01, research R13). In `test/browser/staff-page.test.js`, add `FR-AX-01 after a refused change, a conflict or no answer, focus is back on the reason field, the pressed button, or the order heading when that button is gone`: open a new order, with the panel's own polls aborted so it keeps what it shows. Press Cancel and Confirm cancel with a reason of spaces (`#cancel-reason`). Type a reason, let elena start preparing through the route, and press Confirm cancel (`#confirm-cancel`, which still shows). Press Keep order, let elena mark it ready, and press Mark ready (`#panel-heading`, since Mark ready is gone). With the status route aborted, press Mark collected and Confirm ("Not saved", Mark collected). After each step, `document.activeElement` is the one named. Run it and see it fail: today focus is on the page body.
+- [ ] T348 In `public/js/staff-page.js` `send()` (research R13): after a refused reason, focus the reason field. After any other refusal, a conflict or no answer, if focus is on the page body or on a control that is off, focus the button for the same move if it still shows, else the order heading. No CSS changes. Makes T347 pass.
+
 ---
 
 ## Dependencies and execution order
@@ -217,7 +224,7 @@ The automated screen-reader check on 2026-12-03 read Chrome's accessibility tree
 - **B3 (Phase 5)**: after B2, since the 409 answer and the moves are part of `getOrder`.
 - **B4 (Phase 6)**: its API part needs B2 (`getOrder`), and FR-B4-02's move to Collected needs B3. It edits the same controller, store and page files as B3, so it comes after B3.
 - **B5 (Phase 7)**: needs B1 (sign-in) and B3 (the status change in FR-B5-03). It touches only `staff-store.js`, a new script and `package.json`, so it can run beside B4.
-- **Polish (Phase 8)**: after every story. T341 seen failing → T342.
+- **Polish (Phase 8)**: after every story. T341 seen failing → T342. T347 seen failing → T348.
 
 ### Story order
 
