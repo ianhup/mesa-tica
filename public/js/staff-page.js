@@ -470,14 +470,27 @@ async function send(to, button) {
   } else if (res?.status === 409) {
     showOrder(body.order); // the typed reason stays in its field
     tell(conflictText(body.order), 'warning');
+    focusBack(to);
+  } else if (res?.status === 422 && /^reason_/.test(body?.reason)) {
+    tell(refusalText(body));
+    fieldError($('cancel-reason'), refusalText(body));
+    $('cancel-reason').focus();
   } else if (res?.status === 422) {
     tell(refusalText(body));
-    if (/^reason_/.test(body?.reason)) fieldError($('cancel-reason'), refusalText(body));
+    focusBack(to);
   } else if (res?.status === 401) {
     showSignIn(ENDED, 'info');
   } else {
     tell(NOT_SAVED); // FR-B3-14: the panel stays as it was
+    focusBack(to);
   }
+}
+
+function focusBack(to) {
+  const now = document.activeElement;
+  if (now && now !== document.body && !now.disabled) return;
+  const pressed = to === 'Cancelled' ? $('confirm-cancel') : moveEl(to);
+  (pressed?.checkVisibility() ? pressed : $('panel-heading')).focus();
 }
 
 // --- Problems (B4): the badge from each board poll, and the list in its own panel, polled every 2 s ---
