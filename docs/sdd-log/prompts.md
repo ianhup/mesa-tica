@@ -1349,3 +1349,56 @@ That is now accepted, because Ian chose the fix. Don't fix other focus losses or
 ```
 
 The requirements were already there (001 FR-AX-01 and FR-AX-02, 002 FR-AX-01 and FR-AX-02), so no requirement changed. The run added tasks T345 and T346 in 001 and T347 and T348 in 002, each test task before its code task, and one sentence in research R18 of 001 and R13 of 002.
+
+What the run did:
+
+| Step | What it did | Tests |
+|---|---|---|
+| Tasks | T345 to T348 and the two research sentences, all unticked. | — |
+| Tests first | Three browser tests with the names in T345 and T347: `/` at 1280, `/` at 390, and the staff order panel. Each reads `document.activeElement` after each refused save. T345 and T347 ticked. | Red: 3 of 3 fail. Each found focus on the page body at its first step: "menu changed" at 1280, "menu changed" at 390, and Confirm cancel with a reason of spaces. |
+| The code | On `/`, after any answer but a confirmation, focus goes to Place order, or to the cart heading when Place order is off. On `/staff`, a refused reason puts focus in the reason field. Any other refusal, a conflict or no answer puts it on the button for the same move if it still shows, else on the order heading. No CSS changed. T346 and T348 ticked. | Green: 3 of 3 pass. |
+
+Both suites, before and after:
+
+| Suite | Before (`3cb6f1f`) | After |
+|---|---|---|
+| `npm test` | 332 of 333. FR-D6-07 fails: screenshots wait for my review. | 332 of 333, the same failure. |
+| `npm run test:browser` | 559 pass and 15 fail. All 15 fail check 12 (FR-D6-08, matches the reference image). | 562 pass and 15 fail. The 3 new tests pass. The same 15 fail check 12, with the same sizes and pixel counts. |
+
+The run also started the app on port 4313, with a data folder outside the repo and the demo passwords, and used real answers from the server, with no routes. A real "menu changed" (the price raised through the staff API) left focus on Place order at 1280 and at 390. Confirm cancel with a reason of spaces left it in the reason field. Start preparing after Elena's move (a real `409`) left it on the order heading. Then the server was stopped and the folder deleted.
+
+No reference image changed, and no snapshot was updated. The full browser run drew the 171 review screenshots again, and the run compared them with the Dec 1 set, counting a screenshot as the same when the old code also draws it (section 9). 8 changed, each by the focus ring where focus now goes back. They are the 8 the first trial found, pixel for pixel the same as the trial's:
+
+| Page | Screenshot | Width | The ring is on |
+|---|---|---|---|
+| `/` | Not confirmed yet | 390 | Place order |
+| `/` | Menu changed (conflict) | 390 | Place order |
+| `/` | Refused: closed | 390 | the cart heading (Place order is off) |
+| `/` | Refused: too many orders | 390 | Place order |
+| `/staff` | Change refused | 1280 and 390 | the reason field |
+| `/staff` | Conflict | 1280 and 390 | the order heading (Start preparing is gone) |
+
+None of them is a key reference image. On `/` at 1280 the four refused screenshots didn't change: the test checks focus there too, but the screenshot at that width shows no ring, as in the trial. One more, menu admin Refused at 1280, came out 11 pixels off Dec 1 in the full run, each by one step of 255 in one color, on the rounded corners of a dish row. The menu admin page loads none of the changed files, and with the fix that state drew the Dec 1 pixels in 15 of 16 runs on its own, so the run didn't count it. The 8 are on a review page outside the repo, before and after, numbered. `screenshot-review.md` was not touched.
+
+Where the run went past the prompt:
+
+| Change | Why |
+|---|---|
+| Focus goes back only when it was dropped: when it is on the page body or on a control that is off | So someone who moved on while the answer was on its way isn't pulled back. The refused reason always gets focus, as the first refused field does in the dish form. |
+| The commit script stages the first versions of the task files and this log from two patches next to it | So each commit has the tasks ticked as they were at that step, as in section 9. |
+
+Other focus losses the run saw in the code and didn't fix, as the prompt said:
+
+| Where | What |
+|---|---|
+| `/staff`, problems list | A Mark handled that fails to save (no answer or a server error). Every Mark handled is off while it saves, and focus isn't put back. |
+| `/staff/menu`, dish form | Save with no answer ("Not saved. Check the connection."). Save is off while it saves, and focus isn't put back. |
+| `/staff/menu`, dish rows | A row save with no answer (Mark sold out, the stock Save, the end date Save or Remove). The busy button is drawn off, and focus isn't put back. |
+
+What is left for me:
+
+| Task | What is left |
+|---|---|
+| Commit and push | Nothing is committed. I read the diff, then run `commit-iteration-3b.sh` from the report folder. It makes four commits and pushes `15-accessibility-fix`. |
+| The 8 screenshots | I look at the review page and say "approved" or name the ones that are wrong. Then their rows in `screenshot-review.md` are written (FR-D6-07). |
+| T275a | The VoiceOver pass is still open. It should also listen to where VoiceOver lands after a refused order and a refused change. |
