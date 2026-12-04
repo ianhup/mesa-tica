@@ -815,6 +815,41 @@ test('FR-A3-24 a 429 with another reason still says "Something went wrong. Try a
   await expect(page.locator('#cart-message')).toHaveText('Something went wrong. Try again.');
 });
 
+const focused = (page) => page.evaluate(() => {
+  const e = document.activeElement;
+  return e?.id ? `#${e.id}` : e?.tagName;
+});
+
+for (const width of WIDTHS) {
+  test(`FR-AX-01 at ${width} focus goes back to Place order after menu changed, Not confirmed yet and too many orders, and to the cart heading after closed`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await storeCart(page, { lines: [{ dishCode: 'M1', quantity: 1, price: 4000, name: 'Chicken casado', containsNuts: false, tags: ['gluten free', 'nut free'], stock: 40 }], submissionId: null, locked: false });
+    await gotoMenu(page, open);
+    await showCart(page);
+    const place = page.locator('#place-order');
+    const answer = async (handler) => {
+      await page.unroute('**/api/orders');
+      await page.route('**/api/orders', handler);
+    };
+    await place.click();
+    await expect(page.locator('#cart-message')).toContainText('Chicken casado now costs ₡4,500 (was ₡4,000)');
+    await expect.poll(() => focused(page), { message: 'menu changed' }).toBe('#place-order');
+    await answer((route) => route.abort());
+    await place.click();
+    await expect(page.locator('#cart-locked')).toHaveText(NOT_CONFIRMED);
+    await expect.poll(() => focused(page), { message: 'Not confirmed yet' }).toBe('#place-order');
+    await answer((route) => route.fulfill({ status: 429, json: { reason: 'too_many_orders' } }));
+    await place.click();
+    await expect(page.locator('#cart-message')).toHaveText(TOO_MANY);
+    await expect.poll(() => focused(page), { message: 'too many orders' }).toBe('#place-order');
+    await answer((route) => route.fulfill({ status: 422, json: { reason: 'closed', nextOpening: { day: 'tomorrow', time: '10:00', at: '2026-12-01T16:00:00.000Z' } } }));
+    await place.click();
+    await expect(page.locator('#cart-message')).toHaveText('We are closed. Opens tomorrow at 10:00');
+    await expect(place).toBeDisabled();
+    await expect.poll(() => focused(page), { message: 'closed' }).toBe('#cart-heading');
+  });
+}
+
 // --- Story A4 ---
 
 const search = (page) => page.getByLabel('Search the menu');

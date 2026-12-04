@@ -1006,3 +1006,42 @@ test('FR-AX-02 the open problems list exposes a handled note to screen readers',
     restoreNote();
   }
 });
+
+const focused = (page) => page.evaluate(() => {
+  const e = document.activeElement;
+  return e?.id ? `#${e.id}` : e?.dataset.to ? `move ${e.dataset.to}` : e?.tagName;
+});
+
+test('FR-AX-01 after a refused change, a conflict or no answer, focus is back on the reason field, the pressed button, or the order heading when that button is gone', async ({ page }) => {
+  await signInPage(page);
+  const n = await freshOrder(page);
+  await openOrder(page, n);
+  await page.route(`**/api/staff/orders/${n}`, (route) => route.abort());
+  const elena = await signIn(server, 'elena');
+  const elenaMoves = async (to) => {
+    const { version } = await (await staffFetch(server, `/api/staff/orders/${n}`, { cookie: apiCookie })).json();
+    const res = await staffFetch(server, `/api/staff/orders/${n}/status`, { method: 'POST', cookie: elena, body: { version, to } });
+    expect(res.status).toBe(200);
+    return (await res.json()).history.at(-1).time.label;
+  };
+  await moveButton(page, 'Cancel').click();
+  await reasonField(page).fill('   ');
+  await panel(page).getByRole('button', { name: 'Confirm cancel' }).click();
+  await expect(panelMessage(page)).toHaveText('Enter a reason');
+  await expect.poll(() => focused(page), { message: 'a reason of spaces' }).toBe('#cancel-reason');
+  await reasonField(page).fill('Out of rice');
+  let label = await elenaMoves('Preparing');
+  await panel(page).getByRole('button', { name: 'Confirm cancel' }).click();
+  await expect(panelMessage(page)).toHaveText(`Elena changed this order to Preparing at ${label}`);
+  await expect.poll(() => focused(page), { message: 'a conflict on Confirm cancel' }).toBe('#confirm-cancel');
+  await panel(page).getByRole('button', { name: 'Keep order' }).click();
+  label = await elenaMoves('Ready');
+  await moveButton(page, 'Mark ready').click();
+  await expect(panelMessage(page)).toHaveText(`Elena changed this order to Ready at ${label}`);
+  await expect.poll(() => focused(page), { message: 'a conflict that takes Mark ready away' }).toBe('#panel-heading');
+  await page.route(STATUS, (route) => route.abort());
+  await moveButton(page, 'Mark collected').click();
+  await confirmDialog(page).getByRole('button', { name: 'Confirm' }).click();
+  await expect(panelMessage(page)).toHaveText(NOT_SAVED);
+  await expect.poll(() => focused(page), { message: 'no answer' }).toBe('move Collected');
+});
