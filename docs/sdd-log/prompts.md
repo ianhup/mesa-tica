@@ -1268,3 +1268,195 @@ What is left for me:
 | The deploy | Check that Railway deploys the new commit. |
 | T315 | Run it again on Railway: every order sends a different fake X-Real-IP and X-Forwarded-For, and the 6th and a 7th with no header must get `429`. |
 | T123 | Run step 3 again on Railway: 10 wrong sign-ins, each with a different fake X-Real-IP and X-Forwarded-For, and the 11th must get `429`. A `200` or `401` means X-Real-IP doesn't hold on Railway either. |
+
+## 9. Iteration 3: the screen-reader check
+
+On 2026-12-03 my assistant, Syl, ran an automated screen-reader check on the four pages, on commit `744ea4d`. It read what Chrome hands to a screen reader (the accessibility tree), ran axe-core, and walked each page with Tab. Nobody listened to anything, so it is not the VoiceOver pass (T275a), which is still open. All 62 states had 0 axe violations, but `/` at 390 px, `/staff` and `/staff/menu` failed on two serious issues that axe doesn't test:
+
+| Issue | What the check found |
+|---|---|
+| Messages in dialogs aren't announced | `#announce` and `#alert` sit outside the dialogs. While the phone cart, the order panel, the problems list or the dish form is open, Chrome hides them, so nothing written to them reaches a screen reader. |
+| Focus is lost after a refused save | Place order and the move buttons are off while they save, and focus isn't put back after a refusal, so it drops to the page body. |
+
+I said "Fix it, and no more fixes." Syl wrote the prompt below from its report and gave it to one helper run in Claude Code (Claude Opus 5.5) on a new branch, `15-accessibility-fix`, from `744ea4d`. The run makes no commits: it leaves the changes and a commit script, and I commit and push. `$REPORT` is the check report, which is outside the repo. The rest of the prompt gave the run its rules: fix only these two issues, test first, the commit order, no visual change (every screenshot must stay the same, or the run stops and says why), the app on port 4313 with a data folder outside the repo, and no Railway or GitHub.
+
+```text
+THE TWO ISSUES (from an automated screen-reader check today; full details, elements and evidence in `$REPORT`, so read it first):
+
+1. **Dialog announcements are silent.** The two live regions `#announce` and `#alert` sit outside the dialogs. While any modal dialog is open, everything outside it is hidden from the accessibility tree, so the messages are never exposed to screen readers. Affected:
+   - the 390 px phone cart: cart total, quantity correction, "Placing your order…", the confirmation, "menu changed";
+   - the staff order panel: status change, "Enter a reason", the conflict message;
+   - the problems panel;
+   - the menu admin dish editor: refused-field alerts, "photo refused", the conflict message.
+
+   This breaks 001 FR-AX-02 at 390 px, 002 FR-AX-02, 004 FR-AX-03 and constitution principle II. Fix it so the messages are exposed while a dialog is open, e.g. a polite and an assertive live region inside each dialog, or moving the shared regions into the open dialog. Use whichever fits the existing code best, with the smallest change.
+
+2. **Focus is lost after a refused save.** The button is disabled while saving and focus isn't put back, so after a staff move conflict, Confirm cancel with no reason, or "menu changed" on `/` at both widths, focus drops to the body. Put focus back on a sensible element per the specs' focus rules: the field with the problem, or the button.
+```
+
+The requirements were already there (001 FR-AX-02, 002 FR-AX-02, 004 FR-AX-03 and constitution II), so no requirement changed. For issue 1 the run added tasks T339 and T340 in 001, T341 and T342 in 002, and T343 and T344 in 004, each test task before its code task, and one sentence in research R10 of 001 and R13 of 002 and 004.
+
+Issue 2 stopped before any task was written. The run first tried the fix on the side: on `/`, focus back on Place order, or on the cart heading when Place order is off; on `/staff`, focus back on the reason field, the pressed button, or the order heading when that button is gone. Then it ran the 12 refused states of the screenshot set. 8 of their review screenshots changed, each by the focus ring where focus now goes back: Not confirmed yet, Menu changed (conflict), Refused: closed and Refused: too many orders at 390, and staff Change refused and Conflict at 1280 and 390. `checkState` puts focus back where it was after its Tab walk, so a focused control always shows its ring in the screenshot, and a fix that leaves focus on the page body is no fix. The prompt says to stop when a screenshot can't stay the same, so the trial was taken out, and this branch has nothing for issue 2.
+
+What the run did for issue 1:
+
+| Step | What it did | Tests |
+|---|---|---|
+| Tasks | T339 to T344 and the three research sentences, all unticked. | — |
+| Tests first | Four browser tests, one per dialog, with the names in T339, T341 and T343. Each reads Chrome's accessibility tree over CDP (`Accessibility.getFullAXTree`) while its dialog is open. T339, T341 and T343 ticked. | Red: 4 of 4 fail. Each found no live region at all at its first step: "Cart total ₡8,000", "Order #6 is now Preparing", "Note on #4 marked handled" and "Enter a name". |
+| The code | A polite region (`div.vh`) in the phone cart, and a polite and a `role="alert"` region in the order panel, the problems list and the dish form. `announce` and `alertText` still write to `#announce` and `#alert`, and also to the region in the open dialog. A dialog's regions are emptied when it closes. No CSS changed. T340, T342 and T344 ticked. | Green: 4 of 4 pass. |
+
+Both suites, before and after:
+
+| Suite | Before (`744ea4d`) | After |
+|---|---|---|
+| `npm test` | 332 of 333. FR-D6-07 fails: screenshots wait for my review. | 332 of 333, the same failure. |
+| `npm run test:browser` | 555 pass and 15 fail, in two runs. All 15 fail check 12 (FR-D6-08, matches the reference image). | 559 pass and 15 fail. The 4 new tests pass. The same 15 fail check 12, with the same sizes and pixel counts. |
+
+No reference image changed, and no snapshot was updated. The 171 review screenshots don't come out the same twice, even on the old code: six runs of the dish form states on `744ea4d` drew 12 of them in two versions each. So the run counted a screenshot as the same when the old code also draws it. In the full run after the fix, 169 of 171 screenshots are pixel for pixel one the old code drew. The other 2, Add form at 1280 and 390, differ from one by 7 and 22 pixels, each by 1 or 2 steps of 255, on the rounded corners of input fields. Six more runs of the dish form with the fix were the same: every new version is within 43 pixels and 4 steps of an old one. Nothing visible changed.
+
+Where the run went past the prompt:
+
+| Change | Why |
+|---|---|
+| A screenshot counts as the same when the old code also draws it | The old code doesn't draw the same pixels twice. |
+| The commit script stages the first versions of the task files and this log from two patches next to it | So each commit has the tasks ticked as they were at that step. |
+| The history and confirm dialogs on `/staff/menu` got no regions | The check lists no message in them. |
+
+What is left for me:
+
+| Task | What is left |
+|---|---|
+| Commit and push | Nothing is committed. I read the diff, then run `commit-iteration-3.sh` from the report folder. It makes four commits and pushes `15-accessibility-fix`. |
+| Issue 2 | I decide: leave focus as it is, or let the focus fix change the 8 screenshots and review them again (FR-D6-07). |
+| T275a | The VoiceOver pass is still open. It should listen to the cart, the panels and the dish form too. |
+
+## 10. Iteration 3: focus after a refused save
+
+Section 9 left issue 2 to me. On 2026-12-03 I chose the fix, knowing that it changes 8 review screenshots by the focus ring. I said "fix it" for issue 2 and "no more fixes" beyond it. Syl wrote the prompt below and gave it to one helper run in Claude Code (Claude Opus 5.5) on the same branch, `15-accessibility-fix`, from `3cb6f1f`. The run makes no commits: it leaves the changes and a commit script, and I commit and push. The details of the issue are in the check report from section 9, outside the repo. The rest of the prompt gave the run its rules: fix only this issue, test first, the commit order, no snapshot update and no change to `specs/005-design-system/screenshot-review.md` (my approval of the changed screens is written later, after I look at them), the app on port 4313 with a data folder outside the repo, no Railway or GitHub, and a short page outside the repo with every changed screenshot before and after.
+
+```text
+ISSUE 2, the only thing to fix: focus is lost after a refused save. The button is disabled while saving and focus isn't put back, so focus drops to the page body. Seen after:
+- a staff move conflict;
+- Confirm cancel with no reason;
+- "menu changed" on `/` at both widths.
+
+Put focus back per the specs' focus rules: the field with the problem, or the button. A previous attempt found that this adds a visible focus ring to 8 review screenshots:
+- at 390: Not confirmed yet, Menu changed (conflict), Refused: closed, Refused: too many orders;
+- at 1280 and 390: staff Change refused, staff Conflict.
+
+That is now accepted, because Ian chose the fix. Don't fix other focus losses or anything else; list them instead.
+```
+
+The requirements were already there (001 FR-AX-01 and FR-AX-02, 002 FR-AX-01 and FR-AX-02), so no requirement changed. The run added tasks T345 and T346 in 001 and T347 and T348 in 002, each test task before its code task, and one sentence in research R18 of 001 and R13 of 002.
+
+What the run did:
+
+| Step | What it did | Tests |
+|---|---|---|
+| Tasks | T345 to T348 and the two research sentences, all unticked. | — |
+| Tests first | Three browser tests with the names in T345 and T347: `/` at 1280, `/` at 390, and the staff order panel. Each reads `document.activeElement` after each refused save. T345 and T347 ticked. | Red: 3 of 3 fail. Each found focus on the page body at its first step: "menu changed" at 1280, "menu changed" at 390, and Confirm cancel with a reason of spaces. |
+| The code | On `/`, after any answer but a confirmation, focus goes to Place order, or to the cart heading when Place order is off. On `/staff`, a refused reason puts focus in the reason field. Any other refusal, a conflict or no answer puts it on the button for the same move if it still shows, else on the order heading. No CSS changed. T346 and T348 ticked. | Green: 3 of 3 pass. |
+
+Both suites, before and after:
+
+| Suite | Before (`3cb6f1f`) | After |
+|---|---|---|
+| `npm test` | 332 of 333. FR-D6-07 fails: screenshots wait for my review. | 332 of 333, the same failure. |
+| `npm run test:browser` | 559 pass and 15 fail. All 15 fail check 12 (FR-D6-08, matches the reference image). | 562 pass and 15 fail. The 3 new tests pass. The same 15 fail check 12, with the same sizes and pixel counts. |
+
+The run also started the app on port 4313, with a data folder outside the repo and the demo passwords, and used real answers from the server, with no routes. A real "menu changed" (the price raised through the staff API) left focus on Place order at 1280 and at 390. Confirm cancel with a reason of spaces left it in the reason field. Start preparing after Elena's move (a real `409`) left it on the order heading. Then the server was stopped and the folder deleted.
+
+No reference image changed, and no snapshot was updated. The full browser run drew the 171 review screenshots again, and the run compared them with the Dec 1 set, counting a screenshot as the same when the old code also draws it (section 9). 8 changed, each by the focus ring where focus now goes back. They are the 8 the first trial found, pixel for pixel the same as the trial's:
+
+| Page | Screenshot | Width | The ring is on |
+|---|---|---|---|
+| `/` | Not confirmed yet | 390 | Place order |
+| `/` | Menu changed (conflict) | 390 | Place order |
+| `/` | Refused: closed | 390 | the cart heading (Place order is off) |
+| `/` | Refused: too many orders | 390 | Place order |
+| `/staff` | Change refused | 1280 and 390 | the reason field |
+| `/staff` | Conflict | 1280 and 390 | the order heading (Start preparing is gone) |
+
+None of them is a key reference image. On `/` at 1280 the four refused screenshots didn't change: the test checks focus there too, but the screenshot at that width shows no ring, as in the trial. One more, menu admin Refused at 1280, came out 11 pixels off Dec 1 in the full run, each by one step of 255 in one color, on the rounded corners of a dish row. The menu admin page loads none of the changed files, and with the fix that state drew the Dec 1 pixels in 15 of 16 runs on its own, so the run didn't count it. The 8 are on a review page outside the repo, before and after, numbered. `screenshot-review.md` was not touched.
+
+Where the run went past the prompt:
+
+| Change | Why |
+|---|---|
+| Focus goes back only when it was dropped: when it is on the page body or on a control that is off | So someone who moved on while the answer was on its way isn't pulled back. The refused reason always gets focus, as the first refused field does in the dish form. |
+| The commit script stages the first versions of the task files and this log from two patches next to it | So each commit has the tasks ticked as they were at that step, as in section 9. |
+
+Other focus losses the run saw in the code and didn't fix, as the prompt said:
+
+| Where | What |
+|---|---|
+| `/staff`, problems list | A Mark handled that fails to save (no answer or a server error). Every Mark handled is off while it saves, and focus isn't put back. |
+| `/staff/menu`, dish form | Save with no answer ("Not saved. Check the connection."). Save is off while it saves, and focus isn't put back. |
+| `/staff/menu`, dish rows | A row save with no answer (Mark sold out, the stock Save, the end date Save or Remove). The busy button is drawn off, and focus isn't put back. |
+
+What is left for me:
+
+| Task | What is left |
+|---|---|
+| Commit and push | Nothing is committed. I read the diff, then run `commit-iteration-3b.sh` from the report folder. It makes four commits and pushes `15-accessibility-fix`. |
+| The 8 screenshots | I look at the review page and say "approved" or name the ones that are wrong. Then their rows in `screenshot-review.md` are written (FR-D6-07). |
+| T275a | The VoiceOver pass is still open. It should also listen to where VoiceOver lands after a refused order and a refused change. |
+
+## 11. My screenshot review of iterations 2 and 3
+
+On 2026-12-03 I reviewed all 170 screenshots in two review pages, outside the repo, and approved them:
+
+| When | What I looked at | What I said |
+|---|---|---|
+| 16:52, by voice | All 170 screenshots and the grayscale strip of the status labels: the 156 that iteration 2 changed, the 14 new ones of the 7 new states, and the 16 key images, old and new. They came from the browser run of 2026-12-01 at 21:30 on `14-iteration-2-fixes`, the same look as `744ea4d`. | "The screenshots are approved. I stated that they are approved." |
+| About 18:55, typed | The 8 screenshots that the focus fix changed (section 10), before and after | "all good i did everything and all is good and done" |
+
+Syl gave my words to one helper run in Claude Code (Claude Opus 5.5) on `15-accessibility-fix`, from `484dd13`, to write the review rows and lock the key images again. The run makes no commits: it leaves the changes and a commit script, and I commit and push. Its rules: the rows in the format of `specs/005-design-system/screenshot-review.md`, the 8 focus screenshots recorded in their new form, each image's hash taken from the file the update writes, no approved row changed, nothing deleted, and no Railway or GitHub.
+
+What the run did:
+
+| Step | What it did | Tests |
+|---|---|---|
+| T329, with 001 T312 and 004 T294 | The 156 pass rows have the date 2026-12-03. 14 new pass rows, with me as reviewer, are for the 7 new states at both widths: menu Dish with photo, Dish without photo and Refused: too many orders, and menu admin Photo, Preparing photo, Photo not saved yet and Photo refused. The rows of the 8 focus screenshots are for their new form, with the ring. No approved row changed. | — |
+| T330 | `npx playwright test --update-snapshots` ran once. It wrote again the 15 reference images that failed. Staff Cancelled at 1280 still passed inside the tolerance, so its image of 2026-12-01 stayed, as the review page said. Then 16 new approved rows, each with the SHA-256 of the file in the repo. | The update run: 577 passed. |
+| Ticks and notes | T329 and T330 in 005, T294 in 004 and T312 in 001. Two new notes in `screenshot-review.md` with my words, the times and where the screenshots came from. | — |
+
+The reference images against the screenshots I reviewed:
+
+| Image | Against the screenshot I reviewed |
+|---|---|
+| 14 of the 15 written | Byte for byte the same |
+| Staff Ready at 390 | 24 of 488,280 pixels differ, the corners of the focus ring on "Back to board", as on 2026-12-01 |
+| Staff Cancelled at 1280 | Not written, so it is still the image of 2026-12-01. The screenshot I reviewed differs from it in 18,351 of 1,152,000 pixels, inside the test's tolerance. |
+
+Both suites, before and after:
+
+| Suite | Before (`484dd13`) | After |
+|---|---|---|
+| `npm test` | 332 of 333. FR-D6-07 fails: the screenshots wait for my review. | 333 of 333 in two runs. FR-D6-07 and FR-D6-09 pass. The first run, right after the update run, had 332 of 333: SC-001 FR-A1-14, the 100-user load test with photos, got `ECONNRESET`, the Mac's connection queue from 7.2. |
+| `npm run test:browser` | 562 pass and 15 fail, all on check 12 (FR-D6-08) | 577 pass and 0 fail |
+
+The 171 review screenshots don't come out the same twice (section 9), so the run compared the ones the full browser run drew with the ones I reviewed. 152 are byte for byte the same, and so are the 8 focus screenshots in the run before it. 12 differ by 2 to 57 pixels, each by 1 to 4 steps of 255. In Note seen and Note window closed on the tracking page, at both widths, the order number is 2 higher than in the ones I reviewed (#9 for #7, #10 for #8), because those states place a new order, and its number depends on how many orders the tests before them placed. The other 3 changed more, and each one comes and goes from run to run:
+
+| Screenshot | What changed | Seen before |
+|---|---|---|
+| Menu admin Photo at 390 | Part of the dish form is not drawn | The other of its two versions. `744ea4d` drew this one in 5 of 6 runs on 2026-12-03, and a short run of 8 states drew the one I reviewed. |
+| `/` Refused: closed and Refused: too many orders at 1280 | The message box in the cart is drawn empty | `3cb6f1f`, before the focus fix, drew Menu changed (conflict) at 1280 the same way when the machine was busy. Run alone, Refused: closed drew the one I reviewed 3 of 3 times. A later run of the menu tests drew both as I reviewed them, and Confirmed at 1280 with its box empty the same way. |
+
+No test compares these screenshots. Each state is reached and checked before its screenshot is taken, the message text included, and every check passed.
+
+Where the run went past the tasks:
+
+| Change | Why |
+|---|---|
+| The 16 approved rows were written after the update, not before it as T330's order says | The staff Ready image at 390 differs from run to run, so only the hash of the file the update wrote matches it. The rows and the images go in the same commit. |
+| Staff Cancelled at 1280 has a new approved row, though its image didn't change | I approved it with the other 15. Its row has the hash of the image that stayed. |
+
+What is left for me:
+
+| Task | What is left |
+|---|---|
+| Commit and push | Nothing is committed. I read the diff, then run `commit-approval.sh` from the report folder. It makes two commits and pushes `15-accessibility-fix`. |
+| T275a | The VoiceOver pass, as in sections 9 and 10 |
+| 18 more | The keyboard passes (T121, T168, T225, T275, T295, T313, T331), the quickstarts by hand (T122, T169, T226, T276), the start checks (T125, T172, T229) and the Railway rows (T123, T227, T297, T315) |

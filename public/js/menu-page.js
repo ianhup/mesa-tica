@@ -18,7 +18,11 @@ function el(tag, attrs = {}, ...children) {
 }
 
 const vh = (text) => el('span', { class: 'vh' }, text);
-const announce = (text) => ($('announce').textContent = text);
+const announce = (text) => {
+  $('announce').textContent = text;
+  const inDialog = document.querySelector('dialog[open] > [aria-live]');
+  if (inDialog) inDialog.textContent = text;
+};
 
 const LAST_KEY = 'mesa-tica.lastConfirmation';
 const WHOLE_NUMBER = 'Enter a whole number from 1 to 99';
@@ -315,7 +319,7 @@ async function placeOrder() {
     renderControls();
     announce(NOT_CONFIRMED);
   } else if (res.status === 200) {
-    confirmed(body);
+    return confirmed(body);
   } else if (res.status === 422 && body?.reason === 'menu_changed') {
     cart.updatePrices(body.dishes);
     menu = { ...menu, dishes: body.dishes };
@@ -340,6 +344,13 @@ async function placeOrder() {
     setCartMessage(message('error', el('p', {}, text)));
     announce(text);
   }
+  focusBack();
+}
+
+function focusBack() {
+  const now = document.activeElement;
+  if (now && now !== document.body && !now.disabled) return;
+  ($('place-order').disabled ? $('cart-heading') : $('place-order')).focus();
 }
 
 // The status kept and shown is always the one at acceptance, Received (FR-A3-18, -25).
@@ -429,6 +440,7 @@ $('view-cart').addEventListener('click', () => {
 });
 $('cart-close').addEventListener('click', () => dialog.close());
 dialog.addEventListener('close', () => {
+  dialog.querySelector(':scope > [aria-live]').textContent = '';
   document.querySelector('.menu-layout').append($('cart'));
   $('view-cart').focus();
 });

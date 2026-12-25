@@ -16,7 +16,13 @@ function el(tag, attrs = {}, ...children) {
   return e;
 }
 
-const announce = (text) => ($('announce').textContent = text);
+const toRegions = (id, selector) => (text) => {
+  $(id).textContent = text;
+  const inDialog = document.querySelector(`dialog[open] > ${selector}`);
+  if (inDialog) inDialog.textContent = text;
+};
+const quiet = (dialog) => dialog.querySelectorAll(':scope > [aria-live], :scope > [role="alert"]').forEach((r) => (r.textContent = ''));
+const announce = toRegions('announce', '[aria-live]');
 
 // A refused field: its problem under it and the error border, or neither (005 FR-D2-07).
 function fieldError(field, text) {
@@ -40,7 +46,7 @@ function keepFocusIn(dialog) {
     }
   });
 }
-const alertText = (text) => ($('alert').textContent = text);
+const alertText = toRegions('alert', '[role="alert"]');
 
 const TIMEOUT_MS = 5000; // a save with no answer by then has failed (research R9); polls are in poll.js
 const COLUMNS = ['Received', 'Preparing', 'Ready'];
@@ -298,6 +304,7 @@ $('panel').addEventListener('close', () => {
   const number = opened;
   opened = null;
   stopOrder();
+  quiet($('panel'));
   // The typed reason is kept only while the order stays open (FR-B3-12).
   cancelling = false;
   $('cancel-form').hidden = true;
@@ -463,14 +470,27 @@ async function send(to, button) {
   } else if (res?.status === 409) {
     showOrder(body.order); // the typed reason stays in its field
     tell(conflictText(body.order), 'warning');
+    focusBack(to);
+  } else if (res?.status === 422 && /^reason_/.test(body?.reason)) {
+    tell(refusalText(body));
+    fieldError($('cancel-reason'), refusalText(body));
+    $('cancel-reason').focus();
   } else if (res?.status === 422) {
     tell(refusalText(body));
-    if (/^reason_/.test(body?.reason)) fieldError($('cancel-reason'), refusalText(body));
+    focusBack(to);
   } else if (res?.status === 401) {
     showSignIn(ENDED, 'info');
   } else {
     tell(NOT_SAVED); // FR-B3-14: the panel stays as it was
+    focusBack(to);
   }
+}
+
+function focusBack(to) {
+  const now = document.activeElement;
+  if (now && now !== document.body && !now.disabled) return;
+  const pressed = to === 'Cancelled' ? $('confirm-cancel') : moveEl(to);
+  (pressed?.checkVisibility() ? pressed : $('panel-heading')).focus();
 }
 
 // --- Problems (B4): the badge from each board poll, and the list in its own panel, polled every 2 s ---
@@ -505,6 +525,7 @@ $('problems').addEventListener('click', () => {
 $('problems-back').addEventListener('click', () => $('problems-panel').close());
 $('problems-panel').addEventListener('close', () => {
   stopProblems();
+  quiet($('problems-panel'));
   takenFirst.clear();
   if (!$('board').hidden) $('problems').focus();
 });
