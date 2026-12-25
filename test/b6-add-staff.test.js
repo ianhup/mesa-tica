@@ -2,6 +2,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
 import { PassThrough } from 'node:stream';
 import { ROOT, makeDataDir, runSetup, openDb, startServer, staffFetch } from './helpers.js';
 import { readPassword } from '../src/staff/read-password.js';
@@ -57,6 +59,7 @@ test('add-staff with a piped password adds the employee, who signs in through th
   } finally {
     await server.close();
   }
+  assertNotOnDisk(dataDir);
 });
 
 test('add-staff leaves an existing or removed employee unchanged, without reading a password', () => {
@@ -99,6 +102,49 @@ test('add-staff migrates a new DB, and takes a 200 character password with no ne
   const { code, output } = addStaff(dataDir, ['ana', 'Ana'], SECRET.padEnd(200, 'x'));
   assert.equal(code, 0, output);
   assert.deepStrictEqual(employees(dataDir).map((e) => e.username), ['ana']);
+});
+
+// Every file under DATA_DIR, the database and its journals included.
+function assertNotOnDisk(dataDir) {
+  for (const entry of fs.readdirSync(dataDir, { recursive: true, withFileTypes: true })) {
+    if (!entry.isFile()) continue;
+    const file = path.join(entry.parentPath, entry.name);
+    assert.ok(!fs.readFileSync(file).includes(SECRET), `${file} holds the password`);
+  }
+}
+
+// The real command, told that the piped stdin is a terminal.
+function addStaffOnTerminal(dataDir, input) {
+  const fakeTerminal = 'data:text/javascript,process.stdin.isTTY=true;process.stdin.setRawMode=()=>{}';
+  const r = spawnSync(
+    process.execPath,
+    ['--disable-warning=ExperimentalWarning', '--import', fakeTerminal, 'scripts/add-staff.js', 'ana', 'Ana'],
+    { cwd: ROOT, env: { ...process.env, DATA_DIR: dataDir }, input, encoding: 'utf8' },
+  );
+  assert.ok(!`${r.stdout}${r.stderr}`.includes(SECRET), 'add-staff output holds the password');
+  return { code: r.status, stdout: r.stdout, stderr: r.stderr };
+}
+
+test('the command on a terminal prompts on stderr only and adds the employee when the entries match', () => {
+  const dataDir = setUp();
+  assert.deepStrictEqual(addStaffOnTerminal(dataDir, `${SECRET}\r${SECRET}\r`), {
+    code: 0,
+    stdout: 'ana is on the staff.\n',
+    stderr: 'Password: \nPassword again: \n',
+  });
+  assert.ok(employees(dataDir).some((e) => e.username === 'ana'));
+  assertNotOnDisk(dataDir);
+});
+
+test('the command on a terminal adds nobody when the entries differ', () => {
+  const dataDir = setUp();
+  const before = employees(dataDir);
+  assert.deepStrictEqual(addStaffOnTerminal(dataDir, `${SECRET}\r${SECRET}x\r`), {
+    code: 1,
+    stdout: '',
+    stderr: "Password: \nPassword again: \nThe passwords don't match. Nothing changed.\n",
+  });
+  assert.deepStrictEqual(employees(dataDir), before);
 });
 
 test('addEmployee reports who already holds the username, and does not swallow a CHECK failure', () => {
@@ -150,9 +196,21 @@ test('on a terminal two different entries give null', async () => {
   assert.equal((await type(`${SECRET}\r`, `${SECRET}x\r`)).password, null);
 });
 
-test('on a terminal an empty entry, Ctrl-C or Ctrl-D gives no password and restores the terminal', async () => {
-  for (const entry of ['\r', '\x04', '\x03', `${SECRET}\x03`]) {
+test('on a terminal an empty entry, Ctrl-C or Ctrl-D gives no password and restores the terminal', { timeout: 5000 }, async () => {
+  for (const entry of ['\r', '\x04', '\x03', `${SECRET}\x03`, `${SECRET}\x04`]) {
     assert.equal((await type(entry)).password, '', JSON.stringify(entry));
     assert.equal((await type(`${SECRET}\r`, entry)).password, '', `second ${JSON.stringify(entry)}`);
   }
+});
+
+test('on a terminal Ctrl-Z does not suspend, which would turn echo back on', async (t) => {
+  const kill = t.mock.method(process, 'kill', () => true); // unfixed, readline stops this process
+  const entry = `${SECRET.slice(0, 3)}\x1a${SECRET.slice(3)}\r`;
+  const { password } = await type(entry, entry);
+  assert.equal(kill.mock.callCount(), 0);
+  assert.equal(password, SECRET);
+});
+
+test('on a terminal Up arrow does not recall the first entry', async () => {
+  assert.equal((await type(`${SECRET}\r`, '\x1b[A\r')).password, '');
 });

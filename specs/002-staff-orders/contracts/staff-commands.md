@@ -27,6 +27,9 @@ The password is read from stdin only, never from an argument or a variable, and 
 characters. On a terminal it is asked twice, without echo, with the prompts on stderr. Piped, it is
 the first line, with no prompt. It is never printed, logged or saved other than as its scrypt hash.
 
+On a terminal, **wait for the prompt before typing or pasting**: anything entered before it appears
+is echoed by the terminal itself, before the command can hide it.
+
 | Case | Output | Exit | Changes |
 |---|---|---|---|
 | new username | `ana is on the staff.` | 0 | one employee, `onStaff = 1` |
