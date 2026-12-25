@@ -1,7 +1,7 @@
 # Contract: Staff Commands
 
-Both are run by whoever runs the server, on the machine with the SQLite file (`$DATA_DIR`). There
-is no staff screen for either (FR-B1-02, FR-B5-01).
+All are run by whoever runs the server, on the machine with the SQLite file (`$DATA_DIR`). There
+is no staff screen for any of them (FR-B1-02, FR-B5-01).
 
 ## `npm run setup` (adds to 001's setup)
 
@@ -17,6 +17,27 @@ is no staff screen for either (FR-B1-02, FR-B5-01).
 | account exists | nothing, and the account isn't changed, not even its password or `onStaff` | 0 |
 
 A password is never printed, logged or saved other than as its scrypt hash (research R2, R11).
+
+## `npm run add-staff -- <username> "<display name>"`
+
+Runs `node scripts/add-staff.js <username> "<display name>"` and migrates the DB first if it needs
+to. The username is 1 to 200 lowercase letters, a to z. The display name is trimmed.
+
+The password is read from stdin only, never from an argument or a variable, and is at most 200
+characters. On a terminal it is asked twice, without echo, with the prompts on stderr. Piped, it is
+the first line, with no prompt. It is never printed, logged or saved other than as its scrypt hash.
+
+| Case | Output | Exit | Changes |
+|---|---|---|---|
+| new username | `ana is on the staff.` | 0 | one employee, `onStaff = 1` |
+| already on the staff | `ana is already on the staff. Nothing changed.` (no password asked) | 1 | none |
+| removed | `ana was removed from the staff. Nothing changed.` (no password asked) | 1 | none |
+| not exactly 2 arguments | `Usage: npm run add-staff -- <username> "<display name>"` | 1 | none |
+| bad username | `The username must be 1 to 200 lowercase letters, a to z.` | 1 | none |
+| empty display name | `The display name must not be empty.` | 1 | none |
+| empty password, Ctrl-C or Ctrl-D | `No password given. Nothing changed.` | 1 | none |
+| password over 200 characters | `The password must be at most 200 characters. Nothing changed.` | 1 | none |
+| the two entries differ | `The passwords don't match. Nothing changed.` | 1 | none |
 
 ## `npm run remove-staff -- <username>`
 
