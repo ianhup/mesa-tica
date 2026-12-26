@@ -11,6 +11,22 @@ export function openDb(dataDir = process.env.DATA_DIR || './data') {
   return db;
 }
 
+// openDb for the staff commands, which never make a database (contracts/staff-commands.md).
+// An empty file counts as none: SQLite would treat it as a new database. Nothing may be
+// created before this check.
+export function openStaffDb() {
+  const set = process.env.DATA_DIR;
+  const dataDir = set || './data';
+  const file = path.resolve(dataDir, 'mesa.sqlite');
+  const stat = fs.statSync(file, { throwIfNoEntry: false });
+  if (!stat?.isFile() || stat.size === 0) {
+    console.error(`No database at ${file}${set ? '' : ' (DATA_DIR is not set)'}. Nothing changed.`);
+    process.exit(1);
+  }
+  if (!set) console.error(`DATA_DIR is not set; using ${file}.`);
+  return openDb(dataDir);
+}
+
 // Each step runs once, in its own transaction, above PRAGMA user_version.
 // Later features append steps; never edit a step that has shipped.
 const MIGRATIONS = [

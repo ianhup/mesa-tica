@@ -1,5 +1,5 @@
 // npm run remove-staff -- <username>: takes an employee off the staff (contracts/staff-commands.md, research R12).
-import { openDb, migrate } from '../src/db.js';
+import { openStaffDb, migrate } from '../src/db.js';
 import { StaffStore } from '../src/data/staff-store.js';
 
 const username = process.argv[2];
@@ -8,7 +8,7 @@ if (!username) {
   process.exit(1);
 }
 
-const db = openDb();
+const db = openStaffDb();
 migrate(db);
 const result = new StaffStore(db).removeEmployee(username);
 db.close();

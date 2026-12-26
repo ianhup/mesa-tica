@@ -7,6 +7,7 @@ import path from 'node:path';
 import { PassThrough } from 'node:stream';
 import { ROOT, makeDataDir, runSetup, openDb, startServer, staffFetch } from './helpers.js';
 import { readPassword } from '../src/staff/read-password.js';
+import { migrate } from '../src/db.js';
 import { StaffStore } from '../src/data/staff-store.js';
 
 const SECRET = 'ana-test-pass';
@@ -97,11 +98,87 @@ test('add-staff refuses wrong arguments, names and passwords, and changes nothin
   assert.deepStrictEqual(employees(dataDir), before);
 });
 
-test('add-staff migrates a new DB, and takes a 200 character password with no newline', () => {
+test('add-staff brings an older DB up to date, and takes a 200 character password with no newline', () => {
   const dataDir = makeDataDir();
+  const db = openDb(dataDir);
+  migrate(db, 1);
+  db.close();
   const { code, output } = addStaff(dataDir, ['ana', 'Ana'], SECRET.padEnd(200, 'x'));
   assert.equal(code, 0, output);
   assert.deepStrictEqual(employees(dataDir).map((e) => e.username), ['ana']);
+});
+
+// Both commands, run by node from cwd, so the project's ./data is never touched. DATA_DIR
+// undefined leaves it unset.
+const COMMANDS = [
+  { script: 'add-staff', args: ['ana', 'Ana'], done: 'ana is on the staff.\n' },
+  { script: 'remove-staff', args: ['luis'], done: 'luis is off the staff.\n' },
+];
+function command({ script, args }, cwd, dataDir) {
+  const env = { ...process.env, DATA_DIR: dataDir };
+  if (dataDir === undefined) delete env.DATA_DIR;
+  const r = spawnSync(
+    process.execPath,
+    ['--disable-warning=ExperimentalWarning', path.join(ROOT, 'scripts', `${script}.js`), ...args],
+    { cwd, env, input: `${SECRET}\n`, encoding: 'utf8' },
+  );
+  return { code: r.status, stdout: r.stdout, stderr: r.stderr };
+}
+
+// The real path, as the command sees its working directory (macOS links /var to /private/var).
+const makeCwd = () => fs.realpathSync(makeDataDir());
+const tree = (dir) => fs.readdirSync(dir, { recursive: true }).sort();
+
+test('add-staff and remove-staff never make a database, and say which file they looked for', () => {
+  const states = {
+    'no folder': () => {},
+    'no file': (dir) => fs.mkdirSync(dir),
+    'empty file': (dir) => {
+      fs.mkdirSync(dir);
+      fs.writeFileSync(path.join(dir, 'mesa.sqlite'), '');
+    },
+    'a file where the folder should be': (dir) => fs.writeFileSync(dir, 'x'),
+  };
+  // [DATA_DIR, the folder it means, the note]
+  const settings = [
+    [undefined, 'data', ' (DATA_DIR is not set)'],
+    ['', 'data', ' (DATA_DIR is not set)'],
+    ['elsewhere', 'elsewhere', ''],
+  ];
+  for (const cmd of COMMANDS) {
+    for (const [state, make] of Object.entries(states)) {
+      for (const [dataDir, folder, note] of settings) {
+        const cwd = makeCwd();
+        make(path.join(cwd, folder));
+        const before = tree(cwd);
+        const label = `${cmd.script}, ${state}, DATA_DIR ${JSON.stringify(dataDir)}`;
+        assert.deepStrictEqual(command(cmd, cwd, dataDir), {
+          code: 1,
+          stdout: '',
+          stderr: `No database at ${path.join(cwd, folder, 'mesa.sqlite')}${note}. Nothing changed.\n`,
+        }, label);
+        assert.deepStrictEqual(tree(cwd), before, label);
+      }
+    }
+  }
+});
+
+test('with DATA_DIR not set and ./data/mesa.sqlite there, both commands use it and say so', () => {
+  for (const cmd of COMMANDS) {
+    const cwd = makeCwd();
+    runSetup(path.join(cwd, 'data'));
+    assert.deepStrictEqual(command(cmd, cwd, undefined), {
+      code: 0,
+      stdout: cmd.done,
+      stderr: `DATA_DIR is not set; using ${path.join(cwd, 'data', 'mesa.sqlite')}.\n`,
+    });
+  }
+});
+
+test('with DATA_DIR set and a database there, neither command says anything more', () => {
+  for (const cmd of COMMANDS) {
+    assert.deepStrictEqual(command(cmd, makeCwd(), setUp()), { code: 0, stdout: cmd.done, stderr: '' });
+  }
 });
 
 // Every file under DATA_DIR, the database and its journals included.

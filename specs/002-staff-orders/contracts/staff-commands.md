@@ -18,6 +18,18 @@ is no staff screen for any of them (FR-B1-02, FR-B5-01).
 
 A password is never printed, logged or saved other than as its scrypt hash (research R2, R11).
 
+## Which database `add-staff` and `remove-staff` use
+
+Both use `$DATA_DIR/mesa.sqlite`, or `./data/mesa.sqlite` when `DATA_DIR` is not set or empty. They
+never make a database: only `npm run setup` and the server do. The lines below go to stderr, with
+the file's absolute path, after the argument checks.
+
+| Case | Output | Exit | Changes |
+|---|---|---|---|
+| no file there, or an empty one | `No database at /abs/data/mesa.sqlite (DATA_DIR is not set). Nothing changed.` (`(DATA_DIR is not set)` only when it isn't; no password asked) | 1 | none, no file or folder made |
+| database there, `DATA_DIR` not set | `DATA_DIR is not set; using /abs/data/mesa.sqlite.`, then the command goes on | the command's | the command's |
+| database there, `DATA_DIR` set | nothing extra | the command's | the command's |
+
 ## `npm run add-staff -- <username> "<display name>"`
 
 Runs `node scripts/add-staff.js <username> "<display name>"` and migrates the DB first if it needs

@@ -1,6 +1,6 @@
 // npm run add-staff -- <username> "<display name>": adds an employee (contracts/staff-commands.md).
 // The password comes from stdin only and is never printed or logged.
-import { openDb, migrate } from '../src/db.js';
+import { openStaffDb, migrate } from '../src/db.js';
 import { StaffStore } from '../src/data/staff-store.js';
 import { hashPassword } from '../src/staff/password.js';
 import { readPassword } from '../src/staff/read-password.js';
@@ -18,7 +18,7 @@ const [username, displayName] = [args[0], args[1].trim()];
 if (!/^[a-z]{1,200}$/.test(username)) refuse('The username must be 1 to 200 lowercase letters, a to z.');
 if (!displayName) refuse('The display name must not be empty.');
 
-const db = openDb();
+const db = openStaffDb();
 migrate(db);
 const store = new StaffStore(db);
 
