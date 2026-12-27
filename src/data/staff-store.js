@@ -40,6 +40,25 @@ export class StaffStore {
     this.db.prepare('DELETE FROM Session WHERE id = ?').run(sessionId);
   }
 
+  // Who holds username: 'already_on_staff', 'removed' or null.
+  takenBy(username) {
+    const e = this.db.prepare('SELECT onStaff FROM Employee WHERE username = ?').get(username);
+    if (!e) return null;
+    return e.onStaff === 1 ? 'already_on_staff' : 'removed';
+  }
+
+  // 'added', or takenBy's answer with nothing changed, also when another process added it first.
+  // Not INSERT OR IGNORE, which would swallow a CHECK failure too.
+  addEmployee(username, displayName, passwordHash) {
+    const { changes } = this.db
+      .prepare(
+        `INSERT INTO Employee (username, displayName, passwordHash, onStaff) VALUES (?, ?, ?, 1)
+         ON CONFLICT(username) DO NOTHING`,
+      )
+      .run(username, displayName, passwordHash);
+    return changes === 1 ? 'added' : this.takenBy(username);
+  }
+
   // Takes an employee off the staff (research R12, FR-B5-01): 'removed', 'already_removed' or 'unknown'.
   // The row is kept, so the history still names them (FR-B5-04).
   removeEmployee(username) {
